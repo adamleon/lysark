@@ -301,6 +301,44 @@ async function goToLine(page, n) {
   await page.waitForTimeout(400)
 }
 
+/**
+ * Holding a panel page as it starts: a page asks for the deck's script (assets/main-*.js) once it
+ * has its files and has begun to start the deck, and says 'shown' only once it has it. Armed, the
+ * next request for it waits until released (or 60 s); the editor server asks `wait` before each
+ * file it serves.
+ */
+const deckHold = (() => {
+  let armed = false
+  let asked = () => {}
+  let release = () => {}
+  return {
+    /** hold the next page that starts; resolves once it asks for the script (it then has its files) */
+    arm() {
+      armed = true
+      return new Promise((done) => {
+        asked = done
+      })
+    },
+    /** let the held page go on, and hold no other */
+    release() {
+      armed = false
+      release()
+    },
+    async wait(rel) {
+      if (!armed || !/^assets\/main-[^/]+\.js$/.test(rel ?? '')) return
+      armed = false
+      asked()
+      await new Promise((done) => {
+        const timer = setTimeout(done, 60_000)
+        release = () => {
+          clearTimeout(timer)
+          done()
+        }
+      })
+    },
+  }
+})()
+
 function freePort() {
   return new Promise((done) => {
     const server = createServer().listen(0, '127.0.0.1', () => {
@@ -645,7 +683,9 @@ async function checkNavigation(page, course, { check, tab, quickOpen }) {
  * with no navigation before it (0.4.1 stays on the first; the 0.4.2 first built lost the slide
  * at the second Ctrl+S, which sends nothing new); (2) another slide typed, a slide
  * chosen in the panel, then Ctrl+S: the preview stays on the slide chosen, found in the new text;
- * (3) another slide typed, then ▷: the new slide. Then the typed slides are deleted and the file
+ * (3) another slide typed, then ▷: the new slide; (4) the preview on a slide, a slide typed above
+ * it and saved, and while the page loaded afresh for that is starting (held there), another slide
+ * typed after it and saved: the preview starts on the slide it was on. Then the typed slides are deleted and the file
  * saved (also when a page never settled, which skips the steps after it), and the cursor goes to
  * the first slide, which the preview follows, as the steps after this expect. Returns the deck's
  * frame.
@@ -774,15 +814,56 @@ async function checkTypedSlides(page, course, frame, { check, tab }) {
     )
     if (!next.frame) return false
     frame = next.frame
+
+    // (4) the cursor into 'control-loop', which the preview follows; a slide typed above it, the
+    // cursor back in it, and Ctrl+S. Then, while the page loaded afresh for that is starting (held
+    // there), another slide typed after it, the cursor back in it, and Ctrl+S: that page loads
+    // afresh before it has said 'shown', and the next starts on 'control-loop', found in the
+    // newest text (up to the 0.4.2 first built, a slide later: the slide, counted in the text the
+    // page was starting with, was read as counted in the text shown before it)
+    const shownId = 'control-loop'
+    const inSlide = (id) => parts().find((p) => p.id === id).close + 2
+    await tab('slides.md').click()
+    await page.waitForTimeout(400)
+    await goToLine(page, inSlide(shownId))
+    const before = parts().findIndex((p) => p.id === shownId)
+    const followed = await frame
+      .waitForFunction((n) => window.__lysark.engine.currentIndex === n && !window.__lysark.sceneManager.busy, before, { timeout: 20_000 })
+      .then(() => true, () => false)
+    await typeSlide(parts()[before].open, 'typed-four', '## Typed four')
+    await goToLine(page, inSlide(shownId))
+    await page.waitForTimeout(600)
+    await mark(frame)
+    const asked = deckHold.arm()
+    await page.keyboard.press('Control+S')
+    const held = await Promise.race([asked.then(() => true), new Promise((done) => setTimeout(() => done(false), 30_000))])
+    await typeSlide(parts()[parts().length - 1].open, 'typed-five', '## Typed five')
+    await goToLine(page, inSlide(shownId))
+    await page.waitForTimeout(600)
+    await page.keyboard.press('Control+S')
+    next = await restarted()
+    deckHold.release()
+    const after = parts().findIndex((p) => p.id === shownId)
+    // the newest text's slides: the held page, which a lost second save would leave to start
+    // after its hold, has the first text's, and starts on the slide either way
+    const newest = JSON.stringify(next.state?.ids) === JSON.stringify(parts().map((p) => p.id))
+    check(
+      followed && held && newest && next.state?.slide === after + 1 && next.state.navigations === 1 && next.state.id === shownId,
+      `the preview on '${shownId}' (slide ${before + 1}${followed ? '' : ', not reached'}), a slide typed above it and saved, then, while the page loaded afresh for it was starting (${held ? 'held there' : 'not seen'}), another typed after it and saved: the preview started on '${shownId}', slide ${after + 1} of the newest text: ${where(next.state)}` +
+        (next.state && !newest ? `; its slides aren't the newest text's: ${JSON.stringify(next.state.ids)}` : ''),
+    )
+    if (!next.frame) return false
+    frame = next.frame
     return true
   }
   if (!(await steps())) check(false, 'a page never settled: the steps after it skipped, and the typed slides deleted')
+  deckHold.release()
 
   // the typed slides deleted, the last first, and the file saved: the text as it was (also when
   // a step above failed, so the steps after this one find it)
   await tab('slides.md').click()
   await page.waitForTimeout(400)
-  for (const id of ['typed-three', 'typed-two', 'typed-one'].filter((id) => current.includes(`id: ${id}`))) {
+  for (const id of ['typed-five', 'typed-four', 'typed-three', 'typed-two', 'typed-one'].filter((id) => current.includes(`id: ${id}`))) {
     const at = current.indexOf(`id: ${id}`) - 1
     await goToLine(page, at + 1)
     for (let k = 0; k < 5; k++) await page.keyboard.press('Shift+ArrowDown')
@@ -1316,7 +1397,7 @@ async function checkExtension(editorDir) {
   const html = readFileSync(join(editorDir, 'index.html'), 'utf8')
   const protocol = editorProtocol(html)
   const lines = []
-  const site = await serveEditor(editorDir)
+  const site = await serveEditor(editorDir, 0, { wait: deckHold.wait })
   const namedViews = knowsNamedViews(editorDir)
   const poses = knowsPoses(editorDir)
   const objects = knowsObjects(editorDir)
@@ -1349,6 +1430,8 @@ async function checkExtension(editorDir) {
   } catch (err) {
     lines.push(`✗ check failed: ${String(err?.message ?? err).split('\n')[0]}`)
   } finally {
+    // a step that threw while the hold was armed mustn't hold the next editor's first page
+    deckHold.release()
     await browser?.close()
     stopTestWeb?.()
     stopServer(site)

@@ -262,9 +262,11 @@ class Preview {
   private include = includePatterns([])
   private includeKey = '[]'
   /**
-   * the slide the runtime shows, counted in the text it shows; before the
-   * first 'shown', the slide to start on (the first 'source' names it, and the
-   * deck starts there), which follows the cursor meanwhile
+   * the slide the runtime shows, counted in the text it shows, or, from a
+   * page's 'ready' until its 'shown' (and while a page that replaced it before
+   * then loads), in the text that page starts with: textOf(booting ?? shown).
+   * Before the first 'shown', the slide to start on (the first 'source' names
+   * it, and the deck starts there), which follows the cursor meanwhile
    */
   private slide: number
   /**
@@ -278,7 +280,12 @@ class Preview {
   private latest: number | null = null
   private accepted: number | null = null
   private shown: number | null = null
-  /** the text a fresh page is starting with, from its 'ready' until its 'shown' */
+  /**
+   * the text a fresh page is starting with, from its 'ready' until its 'shown'.
+   * `slide` counts in it meanwhile, so it stays while a page that replaces this
+   * one loads, until that page's 'ready' (a Ctrl+S while a page starts has it
+   * load afresh before it says 'shown')
+   */
   private booting: number | null = null
   /** reading and numbering the files, one at a time */
   private queue: Promise<void> = Promise.resolve()
@@ -534,7 +541,7 @@ class Preview {
     this.renderFailed = false
     this.readyTimedOut = false
     this.pageReady = false
-    this.booting = null
+    // (booting stays: `slide` counts in it until the new page's 'ready')
     this.note.newPage()
     this.panel.webview.html = panelPage({ base, ...assets, render: this.renders })
     clearTimeout(this.readyTimer)
@@ -569,7 +576,8 @@ class Preview {
   private send(seq: number): number {
     const files = this.texts.get(seq)!
     const text = files['slides.md']
-    const showing = this.textOf(this.shown)
+    // `slide` counts in the text the panel shows, or the one a page is starting with
+    const showing = this.textOf(this.booting ?? this.shown)
     const found = showing === undefined ? this.slide : matchSlide(showing, text, this.slide)
     const slide = this.note.slideIn(text) ?? (found >= 0 ? found : this.slide)
     if (this.protocol >= 3) this.post({ type: 'lysark:source', files, seq, slide, protocol: this.protocol })

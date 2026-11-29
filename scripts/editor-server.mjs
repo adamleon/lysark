@@ -21,10 +21,14 @@ const TYPES = {
   '.png': 'image/png',
 }
 
-/** start serving `editorDir` on 127.0.0.1 (port 0 picks a free one); resolves to the server */
-export async function serveEditor(editorDir, port = 0) {
+/**
+ * start serving `editorDir` on 127.0.0.1 (port 0 picks a free one); resolves to the server.
+ * `wait`, if given, is called with each file's path in the folder before it is served, and the
+ * answer waits for the promise it returns (the extension check holds a page as it starts)
+ */
+export async function serveEditor(editorDir, port = 0, { wait } = {}) {
   const root = resolve(editorDir)
-  const server = createServer((req, res) => {
+  const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x')
     let path
     try {
@@ -45,6 +49,11 @@ export async function serveEditor(editorDir, port = 0) {
     if (!file || !file.startsWith(root + sep) || !existsSync(file) || !statSync(file).isFile()) {
       res.writeHead(404, headers).end()
       return
+    }
+    if (wait) {
+      await wait(rel)
+      // the page that asked may be gone meanwhile, or the server stopped
+      if (!res.socket || res.socket.destroyed) return
     }
     res.writeHead(200, { ...headers, 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' })
     res.end(readFileSync(file))
