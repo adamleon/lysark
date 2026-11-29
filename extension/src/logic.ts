@@ -4,6 +4,7 @@
  */
 
 import { slideAtLine, slideRanges } from '../../src/compiler/slide-ranges'
+import { matchSlide } from '../../src/editor/slide-match'
 
 export { matchSlide, singleEdit } from '../../src/editor/slide-match'
 
@@ -18,18 +19,190 @@ export function editorShowing<E extends { document: unknown }>(document: unknown
 }
 
 /**
+ * The slide (0-based) the cursor is in at `line` (0-based) of `text`, counted
+ * as the compiler splits slides, so a `---` in a code block or a slide's
+ * closing `---` counts as that slide. null when there is no cursor (`null`),
+ * the cursor is above the first slide, or the text doesn't split into slides
+ * right now.
+ */
+export function cursorSlide(text: string, line: number | null): number | null {
+  if (line === null) return null
+  try {
+    const index = slideAtLine(slideRanges(text), line)
+    return index >= 0 ? index : null
+  } catch {
+    return null
+  }
+}
+
+/**
  * The slide a new preview opens on (0-based): the one the cursor is in at
- * `line` (0-based) of `text`, counted as the compiler splits slides, so the
- * first text the preview gets names it and the deck starts there. Slide 0
- * when there is no cursor (`null`), the cursor is above the first slide, or
- * the text doesn't split into slides right now (the preview then says why).
+ * `line` (0-based) of `text` (cursorSlide), so the first text the preview
+ * gets names it and the deck starts there. Slide 0 when there is no cursor
+ * (`null`), the cursor is above the first slide, or the text doesn't split
+ * into slides right now (the preview then says why).
  */
 export function startingSlide(text: string, line: number | null): number {
-  if (line === null) return 0
+  return cursorSlide(text, line) ?? 0
+}
+
+/**
+ * What a cursor move to `line` (0-based) of the document's `text` asks of a
+ * panel showing the text `showing` (undefined: it shows none yet): the slide
+ * to show, counted in `showing`; 'not-shown' when the panel can't show it (a
+ * slide it doesn't have yet, new or edited and not saved, or a text that
+ * doesn't split into slides right now, so the slide is unknown); 'no-slide'
+ * above the first slide.
+ */
+export function cursorMove(text: string, line: number, showing: string | undefined): number | 'not-shown' | 'no-slide' {
+  let index: number
   try {
-    return Math.max(0, slideAtLine(slideRanges(text), line))
+    index = slideAtLine(slideRanges(text), line)
   } catch {
-    return 0
+    return 'not-shown'
+  }
+  if (index < 0) return 'no-slide'
+  if (showing === undefined) return index
+  const target = matchSlide(text, showing, index)
+  return target >= 0 ? target : 'not-shown'
+}
+
+/** gotos kept while their echo hasn't come back (a goto to the slide the page already shows has none) */
+const GOTOS_KEPT = 16
+
+/**
+ * Following the cursor into a slide just typed (extension 0.4.2,
+ * docs/slide-navigation.md). The preview follows each cursor move to a slide
+ * the panel has; a move into one it doesn't have yet (typed and not saved) is
+ * dropped. This remembers that move (the note), so that the next Ctrl+S or ▷
+ * names the cursor's slide in the files it sends (the aim) and the deck
+ * starts there, instead of on the slide the panel showed. A move the panel
+ * follows, a move above the first slide, a slide chosen in the panel, or an
+ * edit the panel makes forgets it, so it never overrides where you went in
+ * the panel. `E` is an editor (vscode.TextEditor), kept only to read its
+ * cursor again.
+ */
+export class CursorNote<E> {
+  /** the last cursor move the panel couldn't follow: its editor, its line, and the document's version then */
+  private note: { editor: E; line: number; version: number } | null = null
+  /**
+   * what Ctrl+S or ▷ found the note to mean: the cursor's slide, counted in
+   * `text` (the document's text then), and the note it came from
+   */
+  private aim: { text: string; slide: number; from: object } | null = null
+  /** the slides of the gotos posted to the page whose echo (its 'slide' message) hasn't come, oldest first */
+  private gotos: number[] = []
+
+  /** a move is noted */
+  get pending(): boolean {
+    return this.note !== null
+  }
+
+  /**
+   * A cursor move in `editor` to `line` of the document's `text` (at
+   * `version`), the panel showing `showing`: the slide the panel should go to
+   * (counted in `showing`), or null. A move the panel can't follow is noted;
+   * any other forgets the note.
+   */
+  moved(editor: E, text: string, version: number, line: number, showing: string | undefined): number | null {
+    const move = cursorMove(text, line, showing)
+    if (move === 'not-shown') {
+      this.note = { editor, line, version }
+      return null
+    }
+    this.forget()
+    return move === 'no-slide' ? null : move
+  }
+
+  /** forget the note: a slide chosen in the panel, or an edit it made */
+  forget(): void {
+    this.note = null
+    this.aim = null
+  }
+
+  /**
+   * Ctrl+S or ▷, with the document's text `text` at `version`: if a move is
+   * noted, aim at the slide the cursor is in now. The cursor is the noted
+   * editor's (`lineOf` gives its primary cursor's line while it shows the
+   * document), or else the noted line, if the document hasn't changed since.
+   * No slide there (above the first, or a text that doesn't split) aims at
+   * nothing, and the files name the slide the panel shows, as before 0.4.2.
+   * The note stays until the panel shows the slide, so a text refused for an
+   * error aims again at the next Ctrl+S.
+   */
+  resolve(text: string, version: number, lineOf: (editor: E) => number | undefined): void {
+    if (!this.note) return
+    const line = lineOf(this.note.editor) ?? (this.note.version === version ? this.note.line : null)
+    const slide = cursorSlide(text, line)
+    this.aim = slide === null ? null : { text, slide, from: this.note }
+  }
+
+  /** nothing was sent after all: no aim (the note stays) */
+  unaim(): void {
+    this.aim = null
+  }
+
+  /**
+   * The slide to name in files whose slides.md is `text`: the aim, found in
+   * that text (it may differ from the text the aim was found in, through
+   * typing after Ctrl+S, or a refused text); null for the slide the panel
+   * shows, as before 0.4.2.
+   */
+  slideIn(text: string): number | null {
+    if (!this.aim) return null
+    const slide = matchSlide(this.aim.text, text, this.aim.slide)
+    return slide >= 0 ? slide : null
+  }
+
+  /**
+   * The page shows `text` at slide `index` ('shown'): if the aim is in that
+   * text, it is done (and the note it came from, unless a newer move was
+   * noted meanwhile), and the slide to go to is returned when the page isn't
+   * on it (it took the files in place, without loading afresh). null
+   * otherwise; an aim the text lacks (an older text) stays.
+   */
+  shown(text: string, index: number): number | null {
+    const slide = this.slideIn(text)
+    if (slide === null) return null
+    if (this.note === this.aim!.from) this.note = null
+    this.aim = null
+    return slide === index ? null : slide
+  }
+
+  /** the extension posted a goto to `slide` */
+  posted(slide: number): void {
+    this.gotos.push(slide)
+    if (this.gotos.length > GOTOS_KEPT) this.gotos.shift()
+  }
+
+  /**
+   * a new panel page: gotos posted to the old one won't echo. Also once a page
+   * has started: a goto it got while starting only went into its address, where
+   * the deck started (one it got after the deck was there echoes the slide it
+   * starts on, which panelWent takes as no news)
+   */
+  newPage(): void {
+    this.gotos = []
+  }
+
+  /**
+   * The page went to slide `index` (its 'slide' message, sent on every change
+   * of its address), the extension believing it on `believed`. true if you
+   * chose it in the panel, which forgets the note. false for the echo of a
+   * goto the extension posted (also one that comes after a later move was
+   * noted), or for the slide the extension believes it on (a page starting).
+   */
+  panelWent(index: number, believed: number): boolean {
+    const echo = this.gotos.indexOf(index)
+    if (echo >= 0) {
+      // that goto, and older ones that had no echo (the page was there already)
+      this.gotos.splice(0, echo + 1)
+      return false
+    }
+    if (index === believed) return false
+    this.gotos = []
+    this.forget()
+    return true
   }
 }
 

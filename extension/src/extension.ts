@@ -1,9 +1,9 @@
 import * as vscode from 'vscode'
-import { slideAtLine, slideRanges } from '../../src/compiler/slide-ranges'
 import { setCameraView, type CameraView } from '../../src/editor/camera-edit'
 import { EDITOR_PROTOCOL, editorAssets, editorProtocol, messagePage, panelPage } from '../../src/editor/panel-page.js'
 import {
   bytesToBase64,
+  CursorNote,
   editorShowing,
   editorUrl,
   fileProblem,
@@ -36,7 +36,8 @@ import { registerNavigation, type NavigationExports } from './navigation'
  * folded settings blocks, a separator on each slide, and an outline of the
  * slides' own headings, through a plugin for VS Code's Markdown extension.
  * From 0.4.1 the preview opens on the slide the cursor is in, and a file too
- * large to read is answered with its size.
+ * large to read is answered with its size. From 0.4.2 Ctrl+S and ▷ show the
+ * slide the cursor went into while the panel didn't have it (just typed).
  */
 
 /** the message versions this extension speaks */
@@ -91,11 +92,11 @@ export function activate(context: vscode.ExtensionContext): NavigationExports {
       }
       if (preview?.document === document) {
         // ▷ again: show the current text, or load the panel afresh (and retry
-        // a preview that didn't load), on the slide it shows. Not the cursor's:
-        // the panel shows another slide where you went in the panel, which a
-        // reload shouldn't undo, or when the cursor is in a slide the panel
-        // didn't have (just typed), until the cursor moves again
-        // (docs/slide-navigation.md, "▷ again keeps the slide the panel shows")
+        // a preview that didn't load), on the slide it shows where you went in
+        // the panel, which a reload shouldn't undo. On the cursor's slide when
+        // the cursor went into one the panel didn't have (just typed), as
+        // Ctrl+S does from 0.4.2 (docs/slide-navigation.md, "▷ again keeps the
+        // slide you went to in the panel")
         preview.panel.reveal(vscode.ViewColumn.Beside, true)
         preview.refresh(true)
         return
@@ -266,6 +267,11 @@ class Preview {
    * deck starts there), which follows the cursor meanwhile
    */
   private slide: number
+  /**
+   * a cursor move the panel couldn't follow (into a slide just typed), which
+   * the next Ctrl+S or ▷ follows (0.4.2); and the gotos whose echo hasn't come
+   */
+  private readonly note = new CursorNote<vscode.TextEditor>()
   private seq = 0
   private readonly texts = new Map<number, Files>()
   /** the last text sent, the last one the runtime accepted, and the one it shows */
@@ -372,6 +378,8 @@ class Preview {
             : e.reason === vscode.TextDocumentChangeReason.Redo
               ? (p: { before: string; after: string }) => previous === p.before && text === p.after
               : null
+        // (an undo isn't Ctrl+S: a cursor move noted stays for the next one, and
+        // these files name the slide the panel shows)
         if (across && this.panelEdits.some((p) => p.uri === key && across(p))) {
           this.sendDocument(e.document === this.document ? 'live' : 'last')
         }
@@ -385,7 +393,7 @@ class Preview {
       // or a command such as Go to Line or a search result. An edit, such as a
       // saved view, also moves it, with no kind; that doesn't count.
       vscode.window.onDidChangeTextEditorSelection((e) => {
-        if (e.kind !== undefined && e.textEditor.document === this.document) this.followCursor(e.selections[0].active.line)
+        if (e.kind !== undefined && e.textEditor.document === this.document) this.followCursor(e.textEditor, e.selections[0].active.line)
       }),
       vscode.workspace.onDidCloseTextDocument((d) => {
         if (d === this.document) this.panel.dispose()
@@ -409,18 +417,22 @@ class Preview {
   }
 
   /**
-   * Show the lecture's current files, and retry a preview that didn't load.
-   * `reload` (▷): if the files haven't changed, load a version 3 panel afresh
-   * anyway, which reads the images again.
+   * Show the lecture's current files, and retry a preview that didn't load
+   * (Ctrl+S on slides.md, and ▷). `reload` (▷): if the files haven't changed,
+   * load a version 3 panel afresh anyway, which reads the images again. Either
+   * way, a cursor move into a slide the panel didn't have is followed now: the
+   * files name the cursor's slide (CursorNote).
    */
   refresh(reload = false): void {
     if (this.stalled) {
-      this.sendDocument('live')
+      this.sendDocument('live', true)
       this.retry()
       return
     }
     void this.queued(async () => {
-      if (!(await this.update('live')) && reload && this.protocol >= 3 && this.everReady && !this.disposed) void this.render()
+      if (await this.update('live', true)) return
+      if (reload && this.protocol >= 3 && this.everReady && !this.disposed) void this.render()
+      else this.note.unaim() // nothing sent
     })
   }
 
@@ -512,6 +524,7 @@ class Preview {
     this.readyTimedOut = false
     this.pageReady = false
     this.booting = null
+    this.note.newPage()
     this.panel.webview.html = panelPage({ base, ...assets, render: this.renders })
     clearTimeout(this.readyTimer)
     this.readyTimer = setTimeout(() => {
@@ -534,13 +547,20 @@ class Preview {
     return typeof seq === 'number' ? this.texts.get(seq)?.['slides.md'] : undefined
   }
 
-  /** send files `seq`, asking for the slide shown now, found in that text; returns that slide */
+  /**
+   * send files `seq`, asking for the slide shown now, found in that text, or
+   * (0.4.2) the cursor's slide that Ctrl+S or ▷ aimed at, if it is in that
+   * text; returns that slide. Only a page starting with these files goes to
+   * it: a running page keeps its slide, and loads afresh for new text (then
+   * the files are sent again, from onReady), or answers 'shown' for text it
+   * took in place
+   */
   private send(seq: number): number {
     const files = this.texts.get(seq)!
     const text = files['slides.md']
     const showing = this.textOf(this.shown)
     const found = showing === undefined ? this.slide : matchSlide(showing, text, this.slide)
-    const slide = found >= 0 ? found : this.slide
+    const slide = this.note.slideIn(text) ?? (found >= 0 ? found : this.slide)
     if (this.protocol >= 3) this.post({ type: 'lysark:source', files, seq, slide, protocol: this.protocol })
     else this.post({ type: 'lysark:source', text, seq, slide, protocol: this.protocol })
     return slide
@@ -574,18 +594,27 @@ class Preview {
    * slides.md as it is now, unsaved typing included (its Ctrl+S, ▷, an edit to
    * it). `last`: slides.md as last sent, with the other files as they are now
    * (a scene file saved or edited, files created or deleted), so typing in
-   * slides.md still waits for its own Ctrl+S.
+   * slides.md still waits for its own Ctrl+S. `aim` (Ctrl+S, ▷; only with
+   * `live`): follow a cursor move noted into a slide the panel didn't have.
    */
-  private sendDocument(slides: 'live' | 'last'): void {
+  private sendDocument(slides: 'live' | 'last', aim = false): void {
     void this.queued(async () => {
-      await this.update(slides)
+      await this.update(slides, aim)
     })
   }
 
   /** (run queued) number the lecture's files and send them, if they differ from the latest; true if they did */
-  private async update(slides: 'live' | 'last'): Promise<boolean> {
+  private async update(slides: 'live' | 'last', aim = false): Promise<boolean> {
     // chosen now, when it runs, not when it was queued: an update queued before it may have sent newer text
-    const files = await this.gather(slides === 'last' ? this.textOf(this.latest) : undefined)
+    const text = slides === 'last' ? this.textOf(this.latest) : this.document.getText()
+    // the cursor's slide in this very text, read with it. Never for 'last': the
+    // cursor is in the document's text, not the one last sent
+    if (aim && slides === 'live' && text !== undefined) {
+      this.note.resolve(text, this.document.version, (editor) =>
+        editor.document === this.document && vscode.window.visibleTextEditors.includes(editor) ? editor.selection.active.line : undefined,
+      )
+    }
+    const files = await this.gather(text)
     if (this.disposed) return false
     const last = this.latest === null ? undefined : this.texts.get(this.latest)
     if (last && JSON.stringify(last) === JSON.stringify(files)) return false
@@ -716,22 +745,23 @@ class Preview {
     for (const seq of [...this.texts.keys()]) if (seq < oldest) this.texts.delete(seq)
   }
 
-  private followCursor(line: number): void {
-    const text = this.document.getText()
-    let index: number
-    try {
-      index = slideAtLine(slideRanges(text), line)
-    } catch {
-      return // the text doesn't split into slides right now; the preview says why on save
-    }
+  private followCursor(editor: vscode.TextEditor, line: number): void {
     // counted in the text the panel shows, or is starting with
     const showing = this.textOf(this.booting ?? this.shown)
-    const target = index < 0 || showing === undefined ? index : matchSlide(text, showing, index)
-    // -1: a slide the preview doesn't have yet (new or edited, not saved)
-    if (target >= 0 && target !== this.slide) {
-      this.slide = target
-      // a page still loading starts on this slide anyway ('source' names it)
-      if (this.pageReady) this.post({ type: 'lysark:goto', slide: target })
+    // null: above the first slide; or a slide the preview doesn't have yet (new
+    // or edited, not saved) or a text that doesn't split into slides right now,
+    // which is noted for the next Ctrl+S or ▷ (0.4.2)
+    const target = this.note.moved(editor, this.document.getText(), this.document.version, line, showing)
+    if (target !== null && target !== this.slide) this.goto(target)
+  }
+
+  /** show `slide` (counted in the text the panel shows, or is starting with) */
+  private goto(slide: number): void {
+    this.slide = slide
+    // a page still loading starts on this slide anyway ('source' names it)
+    if (this.pageReady) {
+      this.post({ type: 'lysark:goto', slide })
+      this.note.posted(slide)
     }
   }
 
@@ -742,11 +772,18 @@ class Preview {
         break
       case 'lysark:shown':
         if (this.texts.has(message.seq)) {
+          // a page that has started: a goto it got while starting went into its start, with no echo
+          if (this.booting === message.seq) this.note.newPage()
           this.shown = message.seq
           this.booting = null
           this.everReady = true
           if (Number.isInteger(message.index)) this.slide = message.index!
           this.accepted = Math.max(this.accepted ?? message.seq, message.seq)
+          // the cursor's slide that Ctrl+S or ▷ aimed at, if this text has it: a page
+          // that started with these files is on it; one that took them in place (only
+          // views, poses or objects' places changed) stays where it was, so it goes there now
+          const aimed = Number.isInteger(message.index) ? this.note.shown(this.textOf(message.seq)!, message.index!) : null
+          if (aimed !== null) this.goto(aimed)
           this.prune()
         }
         break
@@ -760,6 +797,9 @@ class Preview {
         break
       case 'lysark:slide':
         if (Number.isInteger(message.index) && message.seq !== null && this.texts.has(message.seq)) {
+          // a slide chosen in the panel forgets a cursor move noted; the echo of
+          // a goto (every change of the page's address sends this) doesn't
+          this.note.panelWent(message.index, this.slide)
           this.shown = message.seq
           this.slide = message.index
         }
@@ -767,6 +807,8 @@ class Preview {
       case 'lysark:save-view':
         // version 2: the extension writes the view
         if (this.protocol === 2 && Number.isInteger(message.slide) && message.slide >= 0 && isCameraView(message.view)) {
+          // the panel's edit, on the slide it shows: a cursor move noted is forgotten
+          this.note.forget()
           void this.saveView(message.slide, this.textOf(message.seq), message.view)
         }
         break
@@ -786,7 +828,12 @@ class Preview {
       case 'lysark:list':
       case 'lysark:edit':
       case 'lysark:ask':
-        if (this.protocol >= 3 && isInt(message.id)) void this.answer(message)
+        if (this.protocol >= 3 && isInt(message.id)) {
+          // an edit the panel asks for (V, P, a drag) is your work in the panel, on the
+          // slide it shows: a cursor move noted is forgotten (reads come by themselves)
+          if (message.type === 'lysark:edit') this.note.forget()
+          void this.answer(message)
+        }
         break
     }
   }

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   bytesToBase64,
+  CursorNote,
+  cursorMove,
+  cursorSlide,
   editorShowing,
   editorUrl,
   fileProblem,
@@ -70,6 +73,277 @@ describe('startingSlide', () => {
   it('counts lines the same with \\r\\n line endings and a byte order mark', () => {
     const crlf = `﻿${lines.join('\r\n')}`
     expect([0, 3, 7, 13, 15, 18].map((line) => startingSlide(crlf, line))).toEqual([0, 0, 1, 1, 2, 2])
+  })
+})
+
+describe('cursorSlide', () => {
+  const text = ['', '---', 'id: a', '---', '# A', '---', 'id: b', '---', '## B'].join('\n')
+
+  it('is the slide at the line, as startingSlide counts it', () => {
+    expect([1, 2, 3, 4].map((line) => cursorSlide(text, line))).toEqual([0, 0, 0, 0])
+    expect([5, 8, 30].map((line) => cursorSlide(text, line))).toEqual([1, 1, 1])
+  })
+
+  it('is no slide (not slide 0) above the first slide, in a text that does not split, or with no cursor', () => {
+    expect(cursorSlide(text, 0)).toBeNull()
+    expect(cursorSlide(`${text}\n---\nid: c\n`, 5)).toBeNull()
+    expect(cursorSlide(text, null)).toBeNull()
+  })
+})
+
+describe('cursorMove', () => {
+  const shown = ['---', 'id: a', '---', '# A', '---', 'id: b', '---', '## B', ''].join('\n')
+  // a slide typed between the two: the panel doesn't have it yet
+  const typed = ['---', 'id: a', '---', '# A', '---', 'id: new', '---', '## New', '---', 'id: b', '---', '## B', ''].join('\n')
+
+  it('follows a move to a slide the panel has, counted in its text', () => {
+    expect(cursorMove(typed, 3, shown)).toBe(0)
+    expect(cursorMove(typed, 11, shown)).toBe(1)
+    // a panel that shows no text yet (still loading) follows to the slide in the document
+    expect(cursorMove(typed, 7, undefined)).toBe(1)
+  })
+
+  it("can't show a slide the panel doesn't have, or one in a text that doesn't split", () => {
+    expect(cursorMove(typed, 7, shown)).toBe('not-shown')
+    expect(cursorMove(`${shown}---\nid: half\n`, 3, shown)).toBe('not-shown')
+  })
+
+  it('finds no slide above the first one', () => {
+    expect(cursorMove(`\n\n${shown}`, 0, shown)).toBe('no-slide')
+  })
+})
+
+describe('CursorNote', () => {
+  // the text the panel shows: three slides, the second without an id
+  const lines = ['---', 'id: first', '---', '# One', '', '---', 'scene: arm', '---', '## Two', '', '---', 'id: third', '---', '## Three', '']
+  const shown = lines.join('\n')
+  /** `shown` with a slide typed after slide `after` (0-based), line by line */
+  const typing = (after: number, typed: string[]) => {
+    const starts = lines.flatMap((l, k) => (l === '---' && (k === 0 || lines[k - 1] === '') ? [k] : []))
+    const at = after + 1 < starts.length ? starts[after + 1] : lines.length
+    return { text: [...lines.slice(0, at), ...typed, ...lines.slice(at)].join('\n'), firstLine: at }
+  }
+  const newSlide = ['---', 'id: new', '---', '## New', '']
+  const { text: typed, firstLine } = typing(0, newSlide)
+  const inNew = firstLine + 3 // its heading line
+  const editor = { id: 'editor' }
+  /** the noted editor shows the document with its cursor on `line` */
+  const cursorAt = (line: number) => (e: typeof editor) => (e === editor ? line : undefined)
+  const hidden = () => undefined
+
+  it('notes a move into a new slide, and Ctrl+S then names that slide, until the panel shows it', () => {
+    const note = new CursorNote<typeof editor>()
+    expect(note.moved(editor, typed, 7, inNew, shown)).toBeNull()
+    expect(note.pending).toBe(true)
+    // a note alone names nothing: only Ctrl+S or ▷ does
+    expect(note.slideIn(typed)).toBeNull()
+    // Ctrl+S: the cursor's slide in the text sent
+    note.resolve(typed, 7, cursorAt(inNew))
+    expect(note.slideIn(typed)).toBe(1)
+    // the page loads afresh and the files go again on 'ready': the same slide
+    expect(note.slideIn(typed)).toBe(1)
+    // the page started there: done
+    expect(note.shown(typed, 1)).toBeNull()
+    expect(note.pending).toBe(false)
+    expect(note.slideIn(typed)).toBeNull()
+  })
+
+  it('a move the panel follows forgets the note', () => {
+    const note = new CursorNote<typeof editor>()
+    note.moved(editor, typed, 7, inNew, shown)
+    // into slide 'third', which the panel has: slide 2 of its text
+    expect(note.moved(editor, typed, 7, typed.split('\n').indexOf('## Three'), shown)).toBe(2)
+    expect(note.pending).toBe(false)
+    note.resolve(typed, 7, cursorAt(inNew))
+    expect(note.slideIn(typed)).toBeNull()
+  })
+
+  it('a slide chosen in the panel forgets the note, also after Ctrl+S aimed', () => {
+    const note = new CursorNote<typeof editor>()
+    note.moved(editor, typed, 7, inNew, shown)
+    expect(note.panelWent(2, 0)).toBe(true)
+    expect(note.pending).toBe(false)
+    note.moved(editor, typed, 7, inNew, shown)
+    note.resolve(typed, 7, cursorAt(inNew))
+    expect(note.panelWent(2, 0)).toBe(true)
+    expect(note.slideIn(typed)).toBeNull()
+  })
+
+  it("the echo of the extension's own goto is no choice, also when it comes after a move was noted", () => {
+    const note = new CursorNote<typeof editor>()
+    // the cursor went to slide 2, then 1 (followed), then into the new slide (noted)
+    note.posted(2)
+    note.posted(1)
+    note.moved(editor, typed, 7, inNew, shown)
+    // the echoes come late: each is the slide a goto asked for
+    expect(note.panelWent(2, 1)).toBe(false)
+    expect(note.panelWent(1, 1)).toBe(false)
+    expect(note.pending).toBe(true)
+    // the slide the extension believes the page on (a page starting) is no news either
+    expect(note.panelWent(1, 1)).toBe(false)
+    expect(note.pending).toBe(true)
+    // but slide 0 now is a choice
+    expect(note.panelWent(0, 1)).toBe(true)
+    expect(note.pending).toBe(false)
+  })
+
+  it('a goto with no echo (the page was there already) is passed by a later echo', () => {
+    const note = new CursorNote<typeof editor>()
+    note.posted(2)
+    note.posted(0)
+    expect(note.panelWent(0, 0)).toBe(false)
+    // the goto to 2 is gone with it, so going to 2 in the panel is a choice
+    note.moved(editor, typed, 7, inNew, shown)
+    expect(note.panelWent(2, 0)).toBe(true)
+  })
+
+  it("a new page's slides are choices: gotos to the old page don't echo", () => {
+    const note = new CursorNote<typeof editor>()
+    note.posted(2)
+    note.newPage()
+    note.moved(editor, typed, 7, inNew, shown)
+    expect(note.panelWent(2, 0)).toBe(true)
+  })
+
+  it('an edit the panel makes forgets the note and the aim', () => {
+    const note = new CursorNote<typeof editor>()
+    note.moved(editor, typed, 7, inNew, shown)
+    note.resolve(typed, 7, cursorAt(inNew))
+    note.forget()
+    expect(note.pending).toBe(false)
+    expect(note.slideIn(typed)).toBeNull()
+  })
+
+  it('a cursor above the first slide forgets the note and never aims at slide 0', () => {
+    const blank = `\n\n${typed}`
+    const note = new CursorNote<typeof editor>()
+    expect(note.moved(editor, blank, 7, inNew + 2, shown)).toBeNull()
+    expect(note.pending).toBe(true)
+    // moved above the first slide: no slide to show, and nothing noted
+    expect(note.moved(editor, blank, 7, 0, shown)).toBeNull()
+    expect(note.pending).toBe(false)
+    // noted, but at Ctrl+S the cursor is above the first slide (moved there by an undo, say)
+    note.moved(editor, blank, 7, inNew + 2, shown)
+    note.resolve(blank, 8, cursorAt(1))
+    expect(note.slideIn(blank)).toBeNull()
+    expect(note.pending).toBe(true)
+  })
+
+  it("notes a move in a text that doesn't split, and aims only once it splits", () => {
+    const half = typing(0, ['---', 'id: new']).text // the new --- pairs with the next slide's
+    const note = new CursorNote<typeof editor>()
+    expect(note.moved(editor, half, 3, firstLine + 1, shown)).toBeNull()
+    expect(note.pending).toBe(true)
+    // Ctrl+S on the half-typed text: no slide, and never slide 0 (the panel then says why)
+    note.resolve(half, 3, cursorAt(firstLine + 1))
+    expect(note.slideIn(half)).toBeNull()
+    expect(note.slideIn(shown)).toBeNull()
+    // finished and saved: the new slide
+    note.resolve(typed, 7, cursorAt(inNew))
+    expect(note.slideIn(typed)).toBe(1)
+  })
+
+  it('a text refused for an error keeps the note, so the next Ctrl+S aims again', () => {
+    const bad = typing(0, ['---', 'id: new', 'scene: nowhere', '---', '## New', '']).text
+    const note = new CursorNote<typeof editor>()
+    note.moved(editor, bad, 4, inNew + 1, shown)
+    note.resolve(bad, 4, cursorAt(inNew + 1))
+    expect(note.slideIn(bad)).toBe(1)
+    // the page keeps the old text and shows it again (a reload by ▷, say): the aim isn't in it
+    expect(note.shown(shown, 0)).toBeNull()
+    expect(note.pending).toBe(true)
+    // fixed and saved
+    note.moved(editor, typed, 5, inNew, shown)
+    note.resolve(typed, 5, cursorAt(inNew))
+    expect(note.shown(typed, 1)).toBeNull()
+    expect(note.pending).toBe(false)
+  })
+
+  it('files sent with slides.md as last sent name the aim found in that text, never a slide from the cursor', () => {
+    const note = new CursorNote<typeof editor>()
+    note.moved(editor, typed, 7, inNew, shown)
+    // a scene file saved: slides.md as last sent (the panel's), no Ctrl+S: nothing named
+    expect(note.slideIn(shown)).toBeNull()
+    // after Ctrl+S, a scene file saved: the same slides.md, the same slide
+    note.resolve(typed, 7, cursorAt(inNew))
+    expect(note.slideIn(`${typed}`)).toBe(1)
+  })
+
+  it('finds the slide in a text sent that differs from the document', () => {
+    const note = new CursorNote<typeof editor>()
+    note.moved(editor, typed, 7, inNew, shown)
+    // Ctrl+S, then typing in slide 'third' before the page loaded afresh: the files sent again
+    // on its 'ready' are those of Ctrl+S, and the slide stays the one found then
+    note.resolve(typed, 7, cursorAt(inNew))
+    expect(note.slideIn(typed)).toBe(1)
+    // ▷ later, with more typing, reloading a page whose text is older: found in that text by its id
+    const more = typed.replace('## Three', '## Three, edited')
+    note.resolve(more, 9, cursorAt(inNew))
+    expect(note.slideIn(typed)).toBe(1)
+    // a slide that differs between the two can't be found: the slide the panel shows, as before
+    const edited = typed.replace('## New', '## New, edited')
+    note.resolve(edited, 10, cursorAt(inNew))
+    expect(note.slideIn(typed)).toBeNull()
+    expect(note.slideIn(edited)).toBe(1)
+  })
+
+  it('a page that took the files in place goes to the slide aimed at', () => {
+    const note = new CursorNote<typeof editor>()
+    note.moved(editor, typed, 7, inNew, shown)
+    note.resolve(typed, 7, cursorAt(inNew))
+    expect(note.shown(typed, 0)).toBe(1)
+    expect(note.pending).toBe(false)
+  })
+
+  it('a move noted after Ctrl+S stays when the panel shows the slide aimed at', () => {
+    const note = new CursorNote<typeof editor>()
+    note.moved(editor, typed, 7, inNew, shown)
+    note.resolve(typed, 7, cursorAt(inNew))
+    // typing on in the new slide while the page loads afresh
+    const more = typed.replace('## New', '## New slide')
+    note.moved(editor, more, 8, inNew, shown)
+    expect(note.shown(typed, 1)).toBeNull()
+    expect(note.pending).toBe(true)
+    expect(note.slideIn(typed)).toBeNull()
+  })
+
+  it("reads the noted editor's cursor now; with no editor showing the document, the noted line if the text is the same", () => {
+    const note = new CursorNote<typeof editor>()
+    note.moved(editor, typed, 7, inNew, shown)
+    // the cursor moved since by an edit (no move event): its line now counts
+    const third = typed.split('\n').indexOf('## Three')
+    note.resolve(typed, 7, cursorAt(third))
+    expect(note.slideIn(typed)).toBe(3)
+    // focus in the panel or another file's editor: the line noted, in the same text
+    note.resolve(typed, 7, hidden)
+    expect(note.slideIn(typed)).toBe(1)
+    // the text changed since: that line may be elsewhere now, so no aim
+    note.resolve(typed.replace('# One', '# One\n'), 8, hidden)
+    expect(note.slideIn(typed)).toBeNull()
+  })
+
+  it('nothing sent after all drops the aim, not the note', () => {
+    const note = new CursorNote<typeof editor>()
+    note.moved(editor, typed, 7, inNew, shown)
+    note.resolve(typed, 7, cursorAt(inNew))
+    note.unaim()
+    expect(note.slideIn(typed)).toBeNull()
+    expect(note.pending).toBe(true)
+  })
+
+  it('counts the same with \\r\\n line endings', () => {
+    const crlf = typed.replace(/\n/g, '\r\n')
+    const shownCrlf = shown.replace(/\n/g, '\r\n')
+    const note = new CursorNote<typeof editor>()
+    expect(note.moved(editor, crlf, 7, inNew, shownCrlf)).toBeNull()
+    expect(note.moved(editor, crlf, 7, 3, shownCrlf)).toBe(0)
+    note.moved(editor, crlf, 7, inNew, shownCrlf)
+    note.resolve(crlf, 7, cursorAt(inNew))
+    expect(note.slideIn(crlf)).toBe(1)
+    // the panel's text with \n (the document's line endings changed): found by id and text
+    expect(note.slideIn(typed)).toBe(1)
+    expect(note.shown(crlf, 1)).toBeNull()
+    expect(note.pending).toBe(false)
   })
 })
 
