@@ -182,14 +182,17 @@ needs no npm:
 On a shared PC, commit before you leave. github.dev keeps uncommitted work in that browser's
 storage.
 
-Until step 3 delivers the extension, the preview is `npm run dev` from a clone, as described in
-`SETUP.md`:
+Step 3 delivered the extension, and the course's `SETUP.md` describes the two ways above
+(rewritten 2026-11-29). The panel loads the course's editor from the site, so it needs the
+internet; `npm run dev` from a clone stays as the preview without it, in `SETUP.md`'s optional
+last section:
 
 1. Once per computer: install Node.js LTS and Git (npm needs Git to fetch the engine from its
    tag), clone the course repo (in VS Code: Clone Repository), and run `npm install`.
 2. Each time: pull first (in VS Code: Source Control, Sync), because fixes made in github.dev or on
-   another computer are not in the clone until you do. Run `npm run dev` and pick the lecture from
-   the list; the preview updates on every save. Commit and push when done.
+   another computer are not in the clone until you do, then run `npm install`, which installs the
+   engine the pull may have moved the course to. Run `npm run dev` and pick the lecture from the
+   list; the preview updates on every save. Commit and push when done.
 
 ### A lecture that needs a new widget or new scene code
 
@@ -198,9 +201,9 @@ writing the lecture. From step 3, a scene that only arranges existing robots and
 scene file in the lecture folder, not engine work.
 
 Neither the course repo's `npm run dev` nor the extension's preview shows engine changes in
-progress; both use a released engine (the pinned one, or with the bundled fallback, the
-extension's own). Instead, clone the engine next to the course repo and run the
-engine's dev server on the lecture folder (`npm run dev -- ../ais2105-lectures/lectures/04-x`),
+progress; both use the released engine the course pins. Instead, clone the engine next to the
+course repo and run the engine's dev server on the lecture folder
+(`npm run dev -- ../ais2105-lectures/lectures/04-x`),
 which step 1 makes possible. When it works, tag the engine and update the course's pin.
 
 Until step 2 is done, new engine features are frozen, so a lecture that needs a new scene reuses an
@@ -265,9 +268,12 @@ here: it is only useful together with a Lysark course.
 
 ### Preview and editing
 
-- **Live preview.** The panel recompiles the lecture as you type. While the text is invalid it
-  keeps showing the last valid version, with the error. The panel follows the cursor to the slide
-  being edited, and clicking a slide in the panel moves the cursor there.
+- **Live preview.** The panel follows the cursor to the slide being edited, and takes the
+  lecture's text when you save with Ctrl+S or press ▷ (auto-save doesn't count, so typing doesn't
+  reload it); the panel's own edits show at once. While the text is invalid it keeps showing the
+  last valid version, with the error. *Planned as recompiling as you type, with a click in the
+  panel moving the cursor to the text; those two wait in section 7, "Slide editing in the panel"
+  (2026-11-09).*
 - **Writing edits.** Scene files are YAML (section 8), like each slide's frontmatter.
   Writing "into the current slide" means into that slide's frontmatter block, found by its `---`
   fences as the compiler finds it. Values are changed through the `yaml` library's low-level API
@@ -285,7 +291,8 @@ Build order, each item useful on its own:
 3. **Pose the robot.** Set joints with sliders, or drag the tool and let IK solve the joints. Save
    as a named pose.
 4. **Move and rotate objects** with drag handles.
-5. **Add assets** from `assets/` to the scene.
+5. **Add assets** from `assets/` to the scene. *Parked (the author, 2026-11-29) in section 7:
+   a model is added by hand in the scene file (scene files step 8), and M places it.*
 
 The scene file format is designed in work-order step 3 (section 6), right after the test and
 before item 2, since saving a view already writes to a scene file. Its starting point is v1's model: slides
@@ -443,7 +450,8 @@ file passed the offline check, and all three rendered.
 
 How the test version works: [step-3-editor-test.md](step-3-editor-test.md).
 
-**Status (2026-10-16): the test is done; the thin host works.** The extension (publisher `simply-wyvern`) shows
+**Status: done on 2026-11-29** (the last entry below). The test was done on 2026-10-16, and the
+thin host works. The extension (publisher `simply-wyvern`) shows
 the live lecture in a panel whose code comes from the course's Pages site, follows the cursor,
 updates on save, and saves a camera view into the slide as a text edit. Course CI publishes the
 panel's code at `_lysark/editor/`. One change to the plan: the test goes straight to the
@@ -583,6 +591,18 @@ HTTPS server.
   start the deck a slide off, if the first save had added or removed a slide above the one shown.
   No engine change. [slide-navigation.md](slide-navigation.md), "The panel's slide across a
   reload".
+- `SETUP.md` rewritten for the extension (2026-11-29, course repo): github.dev with nothing
+  installed, or desktop VS Code with a clone and Git but no Node, then the preview's gotchas
+  (click in the panel before its keys, Ctrl+Z in the file's text, Save All before committing),
+  and `npm run dev` as an optional preview without the internet. Editor item 5, adding assets in
+  the panel, is parked in section 7 (the author, 2026-11-29). Section 5's live preview is built
+  as the panel following the cursor and updating on Ctrl+S; preview as you type and a click in
+  the panel moving the cursor wait in section 7 with slide editing (2026-11-09). **Step 3 is
+  done (2026-11-29)**, and with it the work order's steps. Next are section 7's editor panel
+  aids (H, C, and the suggested A and engine version in the hint), which the author asked for
+  once the scene-file steps were done, each its own small change; the rest of section 7 waits
+  for a lecture that needs it. Step 1's deferred check, a second computer set up from
+  `SETUP.md` alone, now covers both ways and still waits for a second computer.
 
 ## 7. Postponed
 
@@ -643,6 +663,12 @@ where noted.
   panel jumping to the text, preview as you type, undo from the panel. Visual editing of slides
   (a slide sorter, a layout picker, editing on the slide) goes against section 8's "No full visual
   slide editor" and is at minimum priority.
+- **Adding assets in the panel** (section 5, editor item 5; parked by the author on 2026-11-29):
+  pick a model from the lecture folder or `assets/` in the panel and have it written into the
+  scene file as an object. Today a model is an object written by hand in the scene file: its
+  name, a `model:` path and, as the file needs, `unit:`, `up:` and `material: file`
+  ([scene-files.md](scene-files.md#models)). M then places it with the drag handles, so the panel
+  would save little until a lecture uses many models.
 
 ## 8. Decisions
 

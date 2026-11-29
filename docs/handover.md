@@ -5,7 +5,16 @@ are in [docs/lysark-v2.md](lysark-v2.md); how the runtime works is in
 [docs/lysark-design.md](lysark-design.md); working style and the working agreement
 are in the repo-root [CLAUDE.md](../CLAUDE.md).
 
-## Where the project is (2026-11-27)
+## Where the project is (2026-11-29)
+
+**Step 3 is done (2026-11-29), and with it the steps of [lysark-v2.md](lysark-v2.md).** The
+course's `SETUP.md` is rewritten for the extension (github.dev, or desktop VS Code with a clone
+and no Node), editor item 5 (adding assets in the panel) is parked in section 7, and extension
+0.4.3 is on the Marketplace. Next: lysark-v2.md section 7's editor panel aids (H, C, and the
+suggested A and engine version in the hint), due now that the scene-file steps are done. Also
+open: the pendulum's shadow fix (5267707) is on main and not tagged, and goes out with the next
+engine release; and step 1's check of `SETUP.md` on a second computer, when one is available.
+The paragraphs below, up to "Proposals (not built)", are the history up to here.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -926,10 +935,12 @@ See [step-1-split.md](step-1-split.md) for the full `lysark` command.
 
 ## Next steps
 
-Follow [lysark-v2.md](lysark-v2.md) section 6: step 3 (the extension and the visual
-editor) is under way. Its test needs the author (see "Where the project is"); then the
-scene file format, then the editor items in the order of section 5. When a second computer is available, run step 1's
-deferred `SETUP.md` check. The backlog is lysark-v2.md section 7, the only one; the old
+The steps of [lysark-v2.md](lysark-v2.md) section 6 are done (step 3, 2026-11-29). Next are
+section 7's editor panel aids (H, C), each its own small change under the working agreement. The
+rest of section 7 waits for a lecture that needs it, and the proposals above wait for the
+author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
+for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of
+postponed features; the proposals above are smaller fixes from reviews, not yet in it. The old
 `ideas.md` is archived in
 [docs/archive/](archive/), and its unbuilt items, plus the mesh polish and GLB ideas
 that used to be listed here, are in that section.
