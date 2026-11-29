@@ -525,8 +525,9 @@ first try failed the same way and the second published, so the site's PDF now ma
 HTML. The v2.14.1 publish (46120458896) needed the second try too. The retries can go once the upstream fix (actions/deploy-pages#455) is in a release the
 course uses.
 
-**Extension 0.4.2, built 2026-11-29** in three local commits (6cd6254, 6ea21f2 and the version
-commit), not pushed. The author asked for it on 2026-11-28 ("yes, build 0.4.2"), from the review
+**Extension 0.4.2, built 2026-11-29** in three local commits (6cd6254, 6ea21f2, 0733912) and six
+after their review (3d9c4e9, b4c39be, 48a0e4a, 3294a49, 6fe43b5 and the one with this sentence),
+not pushed. The author asked for it on 2026-11-28 ("yes, build 0.4.2"), from the review
 of 0.4.1. With the cursor in a slide the panel doesn't have yet, Ctrl+S and ▷ start the panel on
 that slide instead of the one it showed, unless a slide was chosen in the panel since
 ([slide-navigation.md](slide-navigation.md), "Following the cursor into a slide just typed"). The
@@ -562,9 +563,44 @@ chosen in the panel after typing a second is kept by Ctrl+S, `control-loop` as s
 text; a slide typed and ▷ start on it, slide 6; the typed slides deleted, 13 slides again) and
 v2.12.0's (32 checks, the same three); with 0.4.1's extension.ts the same check fails the first
 and third (`{"slide":1,"navigations":1}`, and slide 5). `npm run package` in extension/ as CI
-runs it (vsce 3.9.2: lysark-0.4.2.vsix, 6 files, 48.18 KB, written outside the repo). Next: the
-main session pushes; engine CI must pass, and its extension job builds `lysark-0.4.2.vsix`; the
-author uploads it to the Marketplace. No engine tag: the engine stays 2.14.1. To try by hand:
+runs it (vsce 3.9.2: lysark-0.4.2.vsix, 6 files, 48.18 KB, written outside the repo).
+
+Two reviews of 0.4.2 (behaviour and races; checks, tests and docs) found one bug that mattered,
+and each finding was checked; none of the fixes changes what the author approved. A second
+Ctrl+S with nothing new while the panel loads afresh (Ctrl+S twice out of habit; ▷ twice with an
+engine before v2.4.0) dropped the aim, so the page started on the old slide as in 0.4.1: now the
+aim stays while the files last sent are on their way to the page, and a page that already shows
+them goes to the cursor's slide at once (3d9c4e9). In the same commit, a second Ctrl+S after more
+typing in the new slide no longer has the page start on the old slide with the text it accepted
+(which lacks the slide as typed since) before it loads afresh for the newer one: `CursorNote`
+keeps an aim per text sent and not yet shown (newest first, at most 4, one per text), and the
+`shown` of a text ends its aim and the older ones. A cursor move made while the panel loads
+counts against the old page's text, so it stayed noted after the new page started even when that
+page had its slide: at each `shown`, `recheck` tries the noted move again against the text shown
+and follows it if it can (b4c39be). The `newPage` comment was wrong about a goto echoed just
+after a page starts (it counts as a choice in the panel, which errs on the panel's side; keeping
+the gotos would take a later choice of that slide for an echo): fixed, no change in behaviour,
+with tests for three rules no test held and a test renamed for what it checks (48a0e4a).
+check-extension's step (1) now presses Ctrl+S again once the first save's files have reached the
+page and before it has loaded afresh: a fixed 150 ms wait let VS Code join the second Ctrl+S to
+the first save still on its way, and the editor never looks unsaved there (the browser versions'
+auto-save); its typed slides are deleted also when a page never settles (3294a49). Engines
+v2.3.x and v2.4.x report a slide reached by a link in the panel with the slide it left, so a link
+there isn't a choice in the panel: said in the docs (no course runs them), with the wording fixes
+(6fe43b5). Checked after the fixes: npx tsc --noEmit; vitest (615, from 607: 8 more in
+logic.test.ts, 53 there; each of 17 mutations of CursorNote fails them); the extension's build
+(133.6 kB) and tsc; editor-build, check-editor in Chromium (46 s) and Firefox (45 s); build:demo
+(4,276.47 kB) and check:demo (12 slides, 0 errors, 0 requests, GPU memory back to 0 geometries
+and 1 texture); Baneplanlegging (4,258.44 kB; 15 slides, 0 and 0; the course repo unchanged, at
+91fd68f locally); check-extension with this editor (202 s, 35 checks: Ctrl+S, and again once its
+files reached the page, `{"slide":2,"navigations":1,"id":"typed-one"}`; `control-loop` kept as
+slide 5; ▷ on slide 6; 13 slides again) and v2.12.0's (203 s, 32 checks, the same three); with
+0733912's extension the new step (1) fails (`{"slide":1,"navigations":1,"id":"title"}`);
+`npm run package` as CI runs it (lysark-0.4.2.vsix, 6 files, 48.37 KB, written outside the repo).
+A second Ctrl+S with more typing during the reload is in the unit tests only: whether the first
+page shows the old slide can't be told from the page that replaces it. Next: the main session
+pushes; engine CI must pass, and its extension job builds `lysark-0.4.2.vsix`; the author uploads
+it to the Marketplace. No engine tag: the engine stays 2.14.1. To try by hand:
 slide-navigation.md, "How to check it".
 
 Proposals (not built):
@@ -765,7 +801,7 @@ keep it green.
 
 See [step-1-split.md](step-1-split.md) for the full `lysark` command.
 
-- `npm run dev` — preview the demo · `npm test` — vitest (**607**) · `npm run typecheck`
+- `npm run dev` — preview the demo · `npm test` — vitest (**615**) · `npm run typecheck`
   (a worktree under `.claude/worktrees/` adds its own copy of the tests to the count; leave it
   out with `npx vitest run --exclude ".claude/**"`)
 - `npm run build:demo` → `dist/demo.html` · `npm run check:demo` — Playwright
