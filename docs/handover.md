@@ -639,11 +639,20 @@ Marketplace already has 0.4.2.
 its `vsix` artifact 49,447 bytes), and the author uploaded it: the Marketplace lists 0.4.3 from
 20:23 UTC. The course needs nothing; it stays on v2.14.1.
 
+**The pendulum's shadow warnings, fixed 2026-11-29** (the author's yes, from the proposal
+here). The pendulum scene set `castShadow` on everything under its root, the stage included, so
+on its hemisphere light, which has no shadow; three.js warned `THREE.WebGLShadowMap: … has no
+shadow` every frame it drew the shadow map, about 60 a second while the slide was open (the
+proposal's "about 45" was one short visit). src/scenes/pendulum.ts now sets it on the pendulum's
+own parts only, as arm.ts and agilus.ts do for their robots; the grid and the shadow-catching
+ground no longer go into the shadow map either. Checked on the demo, built before and after:
+about 240 warnings in 4 s on each pendulum slide before, none after, and no other console
+messages; `pendulum-cut` (the pendulum at rest) screenshots the same to the pixel, ground
+shadows and grid included, in 4 runs (the old build is pixel-stable too); a fifth differed only
+on the swinging parts, left moving by the script's quick pass through the slides. Not released: no
+course lecture uses the pendulum (the demo does), so it goes out with the next engine release.
+
 Proposals (not built):
-- From step 9's hands-on test: entering the pendulum scene logs about 45 `THREE.WebGLShadowMap:
-  … has no shadow` warnings (in the demo too). src/scenes/pendulum.ts sets `castShadow` on every
-  node under its root, the stage's lights included, and three warns for a light without a
-  shadow; setting it on meshes only would end them. Warnings, so `lysark check` passes.
 - From step 2: course CI installs Chromium (~27 s) even when no lecture changed. The
   HTML job could skip the install, and the offline check, when `lysark site` has
   nothing to build.
