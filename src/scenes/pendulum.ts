@@ -39,10 +39,15 @@ function build(): SceneInstance {
   bob.position.y = -0.7
   pivot.add(hub, rod, bob)
 
-  root.add(base, column, boom, pivot)
-  root.traverse((obj) => {
-    obj.castShadow = true
-  })
+  // only the pendulum's own parts cast shadows: the stage under root has a
+  // hemisphere light, which can't, and three warns for it every frame
+  const parts = [base, column, boom, pivot]
+  for (const part of parts) {
+    part.traverse((obj) => {
+      obj.castShadow = true
+    })
+  }
+  root.add(...parts)
 
   const defaultGains = { swing: { kp: 9, ki: 0, kd: 0.5 } }
   const channels: Record<string, PidChannel> = {
