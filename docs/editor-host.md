@@ -168,7 +168,7 @@ sends `slide` for a change of its address before the deck has moved, so a slide 
 in the panel comes with the slide it left and isn't taken as a choice; the extension's own
 `goto`, the panel's arrow keys and its overview move the deck first and are reported right.
 
-Extension 0.4.3 (built 2026-11-29, not yet released) speaks the same messages. It fixes the
+Extension 0.4.3 (on the Marketplace 2026-11-29) speaks the same messages. It fixes the
 `slide` that `source` names after a second Ctrl+S while a page is starting. That page answers
 `accepted` before its `shown`. The slide is now found in the text it was starting with, not in
 the text shown before it, which put the deck a slide off when the first save added or removed a

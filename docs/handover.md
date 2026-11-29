@@ -635,6 +635,10 @@ after its hold (the step now requires the newest text's slides); the hold could 
 the next editor's run; and the `slide` field's comment. The version is 0.4.3 because the
 Marketplace already has 0.4.2.
 
+**0.4.3 released (2026-11-29).** Pushed (78f75c8..4bc817e), engine CI passed (run 46299374480,
+its `vsix` artifact 49,447 bytes), and the author uploaded it: the Marketplace lists 0.4.3 from
+20:23 UTC. The course needs nothing; it stays on v2.14.1.
+
 Proposals (not built):
 - From step 9's hands-on test: entering the pendulum scene logs about 45 `THREE.WebGLShadowMap:
   … has no shadow` warnings (in the demo too). src/scenes/pendulum.ts sets `castShadow` on every

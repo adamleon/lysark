@@ -578,7 +578,7 @@ HTTPS server.
   found that a second Ctrl+S while the panel loads lost the slide: fixed, and a cursor move made
   meanwhile is followed once the new page has started. No engine change: it works with every
   engine from v2.3.0, the course's v2.14.1 included. [slide-navigation.md](slide-navigation.md).
-- Extension 0.4.3 (built 2026-11-29, not yet released; the author said yes on 2026-11-29). It
+- Extension 0.4.3 (on the Marketplace 2026-11-29; the author said yes on 2026-11-29). It
   fixes an older bug, there since 0.2.0: a second Ctrl+S while the panel loaded afresh could
   start the deck a slide off, if the first save had added or removed a slide above the one shown.
   No engine change. [slide-navigation.md](slide-navigation.md), "The panel's slide across a
