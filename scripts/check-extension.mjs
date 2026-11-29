@@ -641,11 +641,14 @@ async function checkNavigation(page, course, { check, tab, quickOpen }) {
  * Following the cursor into a slide just typed (extension 0.4.2, docs/slide-navigation.md), with
  * the preview open on the first slide and following the cursor, as VS Code shows it: (1) a slide
  * typed after the one shown, a line at a time (the preview stays on the first meanwhile), then
- * Ctrl+S: the preview loads afresh and starts on the new slide, with no navigation before it
- * (0.4.1 stays on the first); (2) another slide typed, a slide chosen in the panel, then Ctrl+S:
- * the preview stays on the slide chosen, found in the new text; (3) another slide typed, then ▷:
- * the new slide. Then the typed slides are deleted and the file saved, and the cursor goes to the
- * first slide, which the preview follows, as the steps after this expect. Returns the deck's frame.
+ * Ctrl+S, and Ctrl+S again once the page has the files: the preview starts on the new slide,
+ * with no navigation before it (0.4.1 stays on the first; the 0.4.2 first built lost the slide
+ * at the second Ctrl+S, which sends nothing new); (2) another slide typed, a slide
+ * chosen in the panel, then Ctrl+S: the preview stays on the slide chosen, found in the new text;
+ * (3) another slide typed, then ▷: the new slide. Then the typed slides are deleted and the file
+ * saved (also when a page never settled, which skips the steps after it), and the cursor goes to
+ * the first slide, which the preview follows, as the steps after this expect. Returns the deck's
+ * frame.
  */
 async function checkTypedSlides(page, course, frame, { check, tab }) {
   // the editor's text, kept here as it is typed (the course's slides.md as the steps before left it)
@@ -690,63 +693,96 @@ async function checkTypedSlides(page, course, frame, { check, tab }) {
   }
   const where = (state) => JSON.stringify(state && { slide: state.slide, navigations: state.navigations, id: state.id })
 
-  // (1) a slide typed after the first, then Ctrl+S
-  const one = await typeSlide(parts()[1].open, 'typed-one', '## Typed one')
-  const meanwhile = await frame.evaluate(() => window.__lysark.engine.currentIndex + 1).catch(() => null)
-  await mark(frame)
-  await page.keyboard.press('Control+S')
-  let next = await restarted()
-  check(
-    meanwhile === 1 && next.state?.slide === one + 1 && next.state.navigations === 1 && next.state.id === 'typed-one',
-    `a slide typed after slide 1, a line at a time (the preview stayed on slide ${meanwhile}), then Ctrl+S: the preview started on the new slide ${one + 1}, with no other first: ${where(next.state)}`,
-  )
-  if (!next.frame) return null
-  frame = next.frame
+  /** a deck that loaded afresh after the marked one has settled */
+  const settledAfresh = async () => {
+    for (const f of page.frames()) if (await f.evaluate(deckState).catch(() => null)) return true
+    return false
+  }
+  let next
+  /** steps (1) to (3); false if a page never settled, which skips the rest */
+  const steps = async () => {
+    // (1) a slide typed after the first, then Ctrl+S, and Ctrl+S again, as out of habit, once the
+    // first save is done (VS Code joins a save asked for while one is on its way) and before the
+    // page loaded afresh for it has started: the second sends nothing new, and the files on their
+    // way must still name the slide
+    const one = await typeSlide(parts()[1].open, 'typed-one', '## Typed one')
+    const meanwhile = await frame.evaluate(() => window.__lysark.engine.currentIndex + 1).catch(() => null)
+    await mark(frame)
+    await frame
+      .evaluate(() => {
+        window.__sourceCame = false
+        window.addEventListener('message', (e) => {
+          if (e.data?.type === 'lysark:source') window.__sourceCame = true
+        })
+      })
+      .catch(() => {})
+    await page.keyboard.press('Control+S')
+    // the first save is done once the page gets its files, and it then compiles them before it
+    // answers and the panel loads afresh (VS Code's auto-save of the browser versions has saved
+    // the typing already, so the editor never looks unsaved)
+    const came = await frame
+      .waitForFunction(() => window.__sourceCame, null, { timeout: 20_000, polling: 10 })
+      .then(() => true, () => false)
+    const early = !(await settledAfresh())
+    await page.keyboard.press('Control+S')
+    next = await restarted()
+    check(
+      meanwhile === 1 && came && early && next.state?.slide === one + 1 && next.state.navigations === 1 && next.state.id === 'typed-one',
+      `a slide typed after slide 1, a line at a time (the preview stayed on slide ${meanwhile}), then Ctrl+S, and again once its files reached the page (${came ? 'they did' : 'not seen'}, ${early ? 'before' : 'after'} the page loaded afresh started): the preview started on the new slide ${one + 1}, with no other first: ${where(next.state)}`,
+    )
+    if (!next.frame) return false
+    frame = next.frame
 
-  // (2) another slide typed, then a slide chosen in the panel (as a link to it does), then Ctrl+S
-  const two = await typeSlide(parts()[one + 1].open, 'typed-two', '## Typed two')
-  const chosenId = 'control-loop'
-  // counted in the text the panel shows, which lacks 'typed-two'
-  const chosen = parts().filter((p) => p.id !== 'typed-two').findIndex((p) => p.id === chosenId)
-  await frame.evaluate((n) => {
-    location.hash = `#${n + 1}`
-  }, chosen)
-  const went = await frame
-    .waitForFunction((n) => window.__lysark.engine.currentIndex === n && !window.__lysark.sceneManager.busy, chosen, { timeout: 20_000 })
-    .then(() => true, () => false)
-  await page.waitForTimeout(800)
-  // back to the editor without moving its cursor, which is still in the new slide
+    // (2) another slide typed, then a slide chosen in the panel (as a link to it does), then Ctrl+S
+    const two = await typeSlide(parts()[one + 1].open, 'typed-two', '## Typed two')
+    const chosenId = 'control-loop'
+    // counted in the text the panel shows, which lacks 'typed-two'
+    const chosen = parts().filter((p) => p.id !== 'typed-two').findIndex((p) => p.id === chosenId)
+    await frame.evaluate((n) => {
+      location.hash = `#${n + 1}`
+    }, chosen)
+    const went = await frame
+      .waitForFunction((n) => window.__lysark.engine.currentIndex === n && !window.__lysark.sceneManager.busy, chosen, { timeout: 20_000 })
+      .then(() => true, () => false)
+    await page.waitForTimeout(800)
+    // back to the editor without moving its cursor, which is still in the new slide
+    await tab('slides.md').click()
+    await page.waitForTimeout(500)
+    await mark(frame)
+    await page.keyboard.press('Control+S')
+    next = await restarted()
+    const stayed = parts().findIndex((p) => p.id === chosenId)
+    check(
+      went && next.state?.slide === stayed + 1 && next.state.navigations === 1 && next.state.id === chosenId,
+      `another slide typed (slide ${two + 1}), slide ${chosen + 1} '${chosenId}' chosen in the panel, then Ctrl+S: the preview stayed on '${chosenId}', slide ${stayed + 1} of the new text: ${where(next.state)}`,
+    )
+    if (!next.frame) return false
+    frame = next.frame
+
+    // (3) another slide typed after the one shown, then ▷
+    const three = await typeSlide(parts()[stayed + 1].open, 'typed-three', '## Typed three')
+    await mark(frame)
+    await page.keyboard.press('F1')
+    await page.waitForSelector('.quick-input-widget input', { timeout: 10_000 })
+    await page.keyboard.type('Open Lysark Preview', { delay: 10 })
+    await page.waitForTimeout(600)
+    await page.keyboard.press('Enter')
+    next = await restarted()
+    check(
+      next.state?.slide === three + 1 && next.state.navigations === 1 && next.state.id === 'typed-three',
+      `another slide typed after the one shown, then ▷: the preview started on the new slide ${three + 1}: ${where(next.state)}`,
+    )
+    if (!next.frame) return false
+    frame = next.frame
+    return true
+  }
+  if (!(await steps())) check(false, 'a page never settled: the steps after it skipped, and the typed slides deleted')
+
+  // the typed slides deleted, the last first, and the file saved: the text as it was (also when
+  // a step above failed, so the steps after this one find it)
   await tab('slides.md').click()
-  await page.waitForTimeout(500)
-  await mark(frame)
-  await page.keyboard.press('Control+S')
-  next = await restarted()
-  const stayed = parts().findIndex((p) => p.id === chosenId)
-  check(
-    went && next.state?.slide === stayed + 1 && next.state.navigations === 1 && next.state.id === chosenId,
-    `another slide typed (slide ${two + 1}), slide ${chosen + 1} '${chosenId}' chosen in the panel, then Ctrl+S: the preview stayed on '${chosenId}', slide ${stayed + 1} of the new text: ${where(next.state)}`,
-  )
-  if (!next.frame) return null
-  frame = next.frame
-
-  // (3) another slide typed after the one shown, then ▷
-  const three = await typeSlide(parts()[stayed + 1].open, 'typed-three', '## Typed three')
-  await mark(frame)
-  await page.keyboard.press('F1')
-  await page.waitForSelector('.quick-input-widget input', { timeout: 10_000 })
-  await page.keyboard.type('Open Lysark Preview', { delay: 10 })
-  await page.waitForTimeout(600)
-  await page.keyboard.press('Enter')
-  next = await restarted()
-  check(
-    next.state?.slide === three + 1 && next.state.navigations === 1 && next.state.id === 'typed-three',
-    `another slide typed after the one shown, then ▷: the preview started on the new slide ${three + 1}: ${where(next.state)}`,
-  )
-  if (!next.frame) return null
-  frame = next.frame
-
-  // the typed slides deleted, the last first, and the file saved: the text as it was
-  for (const id of ['typed-three', 'typed-two', 'typed-one']) {
+  await page.waitForTimeout(400)
+  for (const id of ['typed-three', 'typed-two', 'typed-one'].filter((id) => current.includes(`id: ${id}`))) {
     const at = current.indexOf(`id: ${id}`) - 1
     await goToLine(page, at + 1)
     for (let k = 0; k < 5; k++) await page.keyboard.press('Shift+ArrowDown')
