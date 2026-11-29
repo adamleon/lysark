@@ -388,6 +388,30 @@ describe('CursorNote', () => {
     expect(note.pending).toBe(false)
   })
 
+  it('a move noted against the old text, while the panel loads afresh, is followed once the new text is shown', () => {
+    const note = new CursorNote<typeof editor>()
+    const two = typing(0, [...newSlide, '---', 'id: other', '---', '## Other', ''])
+    const other = two.text.split('\n').indexOf('## Other')
+    note.moved(editor, two.text, 7, two.firstLine + 3, shown)
+    note.resolve(two.text, 7, cursorAt(two.firstLine + 3))
+    // then the cursor to the other new slide, which the old page's text lacks too
+    note.moved(editor, two.text, 7, other, shown)
+    // the new page started on the aim; the cursor is in a slide it has: there, and the note is done
+    expect(note.shown(two.text, 1)).toBeNull()
+    expect(note.pending).toBe(true)
+    expect(note.recheck(two.text, 7, cursorAt(other), two.text)).toBe(2)
+    expect(note.pending).toBe(false)
+    // a slide still not in the text shown (typed on in it): the note stays
+    note.moved(editor, typed, 7, inNew, shown)
+    expect(note.recheck(typed.replace('## New', '## New slide'), 8, cursorAt(inNew), typed)).toBeNull()
+    expect(note.pending).toBe(true)
+    // no cursor to read (another editor, the text changed): the note stays
+    expect(note.recheck(typed, 9, hidden, typed)).toBeNull()
+    expect(note.pending).toBe(true)
+    // nothing noted: nothing to follow
+    expect(new CursorNote<typeof editor>().recheck(typed, 7, cursorAt(inNew), typed)).toBeNull()
+  })
+
   it('a page that took the files in place goes to the slide aimed at', () => {
     const note = new CursorNote<typeof editor>()
     note.moved(editor, typed, 7, inNew, shown)

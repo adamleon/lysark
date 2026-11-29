@@ -185,6 +185,22 @@ export class CursorNote<E> {
     return done.slide === index ? null : done.slide
   }
 
+  /**
+   * The page shows `text` (its 'shown'), the document's text being `document`
+   * at `version`: a move noted against an older text (while the panel loaded
+   * afresh, it counts in the text the old page showed) may be to a slide this
+   * one has. If so, the slide (counted in `text`), and the move counts as
+   * followed: the note and aims are forgotten. Else null, and the note stays.
+   */
+  recheck(document: string, version: number, lineOf: (editor: E) => number | undefined, text: string): number | null {
+    const line = this.lineNow(version, lineOf)
+    if (line === null) return null
+    const move = cursorMove(document, line, text)
+    if (typeof move !== 'number') return null
+    this.forget()
+    return move
+  }
+
   /** the extension posted a goto to `slide` */
   posted(slide: number): void {
     this.gotos.push(slide)

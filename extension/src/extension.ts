@@ -794,8 +794,12 @@ class Preview {
           // that started with them is on it; one that took them in place (only
           // views, poses or objects' places changed) stays where it was, so it goes there now
           const text = this.textOf(message.seq)!
-          const aimed = Number.isInteger(message.index) ? this.note.shown(text, message.index!) : null
-          if (aimed !== null) this.goto(aimed)
+          let target = Number.isInteger(message.index) ? this.note.shown(text, message.index!) : null
+          // a move noted against the text the old page showed, while this one loaded,
+          // to a slide this one has: followed now
+          const now = this.note.recheck(this.document.getText(), this.document.version, this.cursorLine, text)
+          if (now !== null) target = now
+          if (target !== null && target !== this.slide) this.goto(target)
           this.prune()
         }
         break
