@@ -525,7 +525,57 @@ first try failed the same way and the second published, so the site's PDF now ma
 HTML. The v2.14.1 publish (46120458896) needed the second try too. The retries can go once the upstream fix (actions/deploy-pages#455) is in a release the
 course uses.
 
+**Extension 0.4.2, built 2026-11-29** in three local commits (6cd6254, 6ea21f2 and the version
+commit), not pushed. The author asked for it on 2026-11-28 ("yes, build 0.4.2"), from the review
+of 0.4.1. With the cursor in a slide the panel doesn't have yet, Ctrl+S and ▷ start the panel on
+that slide instead of the one it showed, unless a slide was chosen in the panel since
+([slide-navigation.md](slide-navigation.md), "Following the cursor into a slide just typed"). The
+decisions are `CursorNote` in extension/src/logic.ts. A cursor move the panel can't follow
+(`cursorMove`: a slide its text lacks, or a text that doesn't split) is noted with its editor,
+line and the document's version; a move it follows, or one above the first slide, forgets it.
+Ctrl+S on slides.md and ▷, also when they retry a stalled preview, find the cursor's slide in the
+very text they send (the aim): the noted editor's primary cursor while it shows the document,
+else the noted line if the version is unchanged; above the first slide or in a text that doesn't
+split there is none, never slide 1. Every set of files sent names the aim, found by `matchSlide`
+in its text (so typing on while the page reloads, or a refused text in between, doesn't lose it),
+and otherwise the panel's slide as before. A running page ignores the slide: it answers
+`accepted`, is loaded afresh, and starts on the slide the files its `ready` gets name; a page
+that took the files in place gets a goto on its `shown`, so both end on the slide. The first
+`shown` of a text with the slide ends the aim, and the note, unless a newer one was noted. The
+page sends `lysark:slide` on every change of its address, the extension's own gotos included, so
+the extension keeps the gotos it posted until their echo (16 at most, none kept across a new page
+or a page's start); a `lysark:slide` that is neither an echo nor the slide it believes the page on
+is a choice in the panel and forgets the note, as does an edit the panel asks for (V, P, a drag).
+Files with slides.md as last sent never look at the cursor; undo or redo of a panel edit doesn't
+either (an undo isn't Ctrl+S; the note stays); a text refused for an error keeps the note. One
+thing the description to the author didn't say: matchSlide knows a slide by its `id:` and its
+text, so typing in any slide's text counts, with or without an `id:`; slide-navigation.md says
+so. No engine change: every engine from v2.3.0 starts a page on the slide its first files name,
+and check-extension shows it with v2.12.0's editor. Checked: npx tsc --noEmit; vitest (607, from
+585: 22 new in logic.test.ts; each of 10 mutations of CursorNote fails them); the extension's
+build (133.0 kB) and tsc; editor-build, check-editor in Chromium (61 s) and Firefox (56 s);
+build:demo (4,276.47 kB) and check:demo (12 slides, 0 errors, 0 requests, GPU memory back to 0
+geometries and 1 texture); Baneplanlegging (4,258.44 kB; 15 slides, 0 and 0; the course repo
+unchanged); check-extension (447 s for two editors) with this editor (35 checks: a slide typed
+after slide 1 and Ctrl+S start the reloaded deck on it, `{"slide":2,"navigations":1}`; a slide
+chosen in the panel after typing a second is kept by Ctrl+S, `control-loop` as slide 5 of the new
+text; a slide typed and ▷ start on it, slide 6; the typed slides deleted, 13 slides again) and
+v2.12.0's (32 checks, the same three); with 0.4.1's extension.ts the same check fails the first
+and third (`{"slide":1,"navigations":1}`, and slide 5). `npm run package` in extension/ as CI
+runs it (vsce 3.9.2: lysark-0.4.2.vsix, 6 files, 48.18 KB, written outside the repo). Next: the
+main session pushes; engine CI must pass, and its extension job builds `lysark-0.4.2.vsix`; the
+author uploads it to the Marketplace. No engine tag: the engine stays 2.14.1. To try by hand:
+slide-navigation.md, "How to check it".
+
 Proposals (not built):
+- From 0.4.2 (found while building it, there since 0.3.0): the Preview's `slide` counts in the
+  text the page shows, or, from its `ready` until its `shown`, in the text it starts with, but
+  `send()` always finds it from the text shown. When a second Ctrl+S comes while the panel loads
+  afresh for the first (its files reach the page as it starts, the page answers `accepted`, and
+  it loads afresh again), the slide is found from the wrong text, and the deck starts one slide
+  off if the first save added or removed a slide above it. A slide that 0.4.2 aims at carries its
+  own text and isn't affected. The fix: keep the number of the text `slide` counts in, set
+  wherever `slide` is set, and find it from that text in `send()`.
 - From step 9's hands-on test: entering the pendulum scene logs about 45 `THREE.WebGLShadowMap:
   … has no shadow` warnings (in the demo too). src/scenes/pendulum.ts sets `castShadow` on every
   node under its root, the stage's lights included, and three warns for a light without a
@@ -715,7 +765,7 @@ keep it green.
 
 See [step-1-split.md](step-1-split.md) for the full `lysark` command.
 
-- `npm run dev` — preview the demo · `npm test` — vitest (**585**) · `npm run typecheck`
+- `npm run dev` — preview the demo · `npm test` — vitest (**607**) · `npm run typecheck`
   (a worktree under `.claude/worktrees/` adds its own copy of the tests to the count; leave it
   out with `npx vitest run --exclude ".claude/**"`)
 - `npm run build:demo` → `dist/demo.html` · `npm run check:demo` — Playwright

@@ -570,6 +570,13 @@ HTTPS server.
   without it (extension 0.4.0), the v2.14.0 words. The message version stays 3, so the two can
   be released in either order. [slide-navigation.md](slide-navigation.md),
   [editor-host.md](editor-host.md).
+- Extension 0.4.2 (built 2026-11-29, not yet released; the author asked for it on 2026-11-28,
+  from the review of 0.4.1). The preview follows the cursor into a slide just typed: with the
+  cursor in a slide the panel doesn't have yet (new, or changed and not saved), Ctrl+S and ▷
+  start the panel on that slide instead of the one it showed, unless a slide was chosen in the
+  panel since. ▷ on an open preview still keeps the slide you went to in the panel. No engine
+  change: it works with every engine from v2.3.0, the course's v2.14.1 included.
+  [slide-navigation.md](slide-navigation.md).
 
 ## 7. Postponed
 

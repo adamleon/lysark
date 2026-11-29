@@ -152,10 +152,18 @@ changes nothing above. It adds finding one's way in a lecture's `slides.md`: fol
 blocks, a separator on each slide, and an outline of the slides' own headings
 ([slide-navigation.md](slide-navigation.md)). It needs no engine change.
 
-Extension 0.4.1 (built 2026-11-27, not yet released) speaks the same messages too. The preview
-opens on the slide the cursor is in ([slide-navigation.md](slide-navigation.md)), with every
-engine from v2.3.0, and a file over 32 MB is answered with its size (`bytes`, above), which
-engine v2.14.1's panel says. Neither needs the other first.
+Extension 0.4.1 (built 2026-11-27, on the Marketplace 2026-11-28) speaks the same messages too.
+The preview opens on the slide the cursor is in ([slide-navigation.md](slide-navigation.md)),
+with every engine from v2.3.0, and a file over 32 MB is answered with its size (`bytes`, above),
+which engine v2.14.1's panel says. Neither needs the other first.
+
+Extension 0.4.2 (built 2026-11-29, not yet released) speaks the same messages and changes
+nothing above. When the cursor went into a slide the panel didn't have (just typed), Ctrl+S and
+▷ name the cursor's slide in `source`'s `slide`, which a page starts on; a page that took the
+files in place gets a `goto` there after its `shown`; and a `slide` message is taken as a slide
+chosen in the panel unless it is the echo of the extension's own `goto`
+([slide-navigation.md](slide-navigation.md), "Following the cursor into a slide just typed").
+Every engine from v2.3.0 works with it, so it needs no engine change.
 
 ## Tested
 
@@ -177,8 +185,11 @@ engine v2.14.1's panel says. Neither needs the other first.
   model of 32,000,001 bytes it makes in the course named as 32.000001 MB by engine v2.14.1's
   panel; and with v2.14.0's, the release courses run until they update: the preview opening on
   the cursor's slide, and that model named in v2.14.0's words (`is larger than 32 MB: VS Code's
-  editor reads at most 32 MB per file`). Not in CI: its first run downloads VS Code (about 55 MB),
-  and the workbench's markup changes between VS Code builds. Run it before an extension release.
+  editor reads at most 32 MB per file`). For extension 0.4.2 (2026-11-29), with this editor and
+  v2.12.0's: a slide typed, then Ctrl+S, starting the page on it; a slide chosen in the panel
+  after typing kept by Ctrl+S; and a slide typed, then ▷. Not in CI: its first run downloads VS
+  Code (about 55 MB), and the workbench's markup changes between VS Code builds. Run it before an
+  extension release.
 - Unit tests for the extension's path rules, image paths and loading, and the view change.
 
 ## Limits
