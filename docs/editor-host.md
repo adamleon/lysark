@@ -163,7 +163,10 @@ nothing above. When the cursor went into a slide the panel didn't have (just typ
 files in place gets a `goto` there after its `shown`; and a `slide` message is taken as a slide
 chosen in the panel unless it is the echo of the extension's own `goto`
 ([slide-navigation.md](slide-navigation.md), "Following the cursor into a slide just typed").
-Every engine from v2.3.0 works with it, so it needs no engine change.
+Every engine from v2.3.0 works with it, so it needs no engine change. Before v2.5.0 the runtime
+sends `slide` for a change of its address before the deck has moved, so a slide reached by a link
+in the panel comes with the slide it left and isn't taken as a choice; the extension's own
+`goto`, the panel's arrow keys and its overview move the deck first and are reported right.
 
 ## Tested
 

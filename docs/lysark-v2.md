@@ -574,9 +574,10 @@ HTTPS server.
   from the review of 0.4.1). The preview follows the cursor into a slide just typed: with the
   cursor in a slide the panel doesn't have yet (new, or changed and not saved), Ctrl+S and ▷
   start the panel on that slide instead of the one it showed, unless a slide was chosen in the
-  panel since. ▷ on an open preview still keeps the slide you went to in the panel. No engine
-  change: it works with every engine from v2.3.0, the course's v2.14.1 included.
-  [slide-navigation.md](slide-navigation.md).
+  panel since. ▷ on an open preview still keeps the slide you went to in the panel. Its review
+  found that a second Ctrl+S while the panel loads lost the slide: fixed, and a cursor move made
+  meanwhile is followed once the new page has started. No engine change: it works with every
+  engine from v2.3.0, the course's v2.14.1 included. [slide-navigation.md](slide-navigation.md).
 
 ## 7. Postponed
 

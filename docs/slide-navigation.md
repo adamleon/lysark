@@ -189,13 +189,13 @@ before. Every engine from v2.3.0 does this with the first files, so it needs no 
 
 **▷ again keeps the slide you went to in the panel.** The panel follows each move of the cursor
 to a slide it has, so it shows a slide other than the cursor's in two cases. One: you went there
-in the panel itself (its arrow keys, a click). ▷ on an open preview is how you load it again (to
-read the images again, say), and taking you back to the cursor would undo where you went, so ▷
-keeps that slide; moving the cursor once (an arrow key, a click in the text) brings the panel to
-the cursor's slide. Two: the cursor is in a slide the panel doesn't have yet, one you have just
-typed or are still typing. In 0.4.0 and 0.4.1 the panel stayed on the slide it showed, also
-after Ctrl+S or ▷ gave it the new slide; from 0.4.2 ▷ and Ctrl+S show the cursor's slide then
-(next section). A preview that never loaded starts, when ▷ retries it, on the cursor's slide,
+in the panel itself (its arrow keys, its overview, a link). ▷ on an open preview is how you load
+it again (to read the images again, say), and taking you back to the cursor would undo where you
+went, so ▷ keeps that slide; moving the cursor once (an arrow key, a click in the text) brings the
+panel to the cursor's slide. Two: the cursor is in a slide the panel doesn't have yet, one you
+have just typed or are still typing. In 0.4.0 and 0.4.1 the panel stayed on the slide it showed,
+also after Ctrl+S or ▷ gave it the new slide; from 0.4.2 ▷ and Ctrl+S show the cursor's slide
+then (next section). A preview that never loaded starts, when ▷ retries it, on the cursor's slide,
 since the cursor-following kept that slide while it waited.
 
 ## Following the cursor into a slide just typed (extension 0.4.2)
@@ -204,11 +204,11 @@ The review of 0.4.1 proposed it (above), and the author asked for it on 2026-11-
 0.4.2"). It is in extension 0.4.2, with no engine change.
 
 **What you see.** Type a new slide and press Ctrl+S: the preview loads afresh on the new slide,
-directly, without showing the slide it was on first. ▷ does the same. If you choose a slide in
-the panel after typing (its arrow keys, a click, a link), or move the cursor to a slide the panel
-has, Ctrl+S and ▷ keep the panel where it is, as before. A view, pose or object saved from the
-panel (V, P, a drag) is going there in the panel too. The change you notice: Ctrl+S can switch
-the panel's slide.
+directly, without showing the slide it was on first. ▷ does the same, and so does Ctrl+S pressed
+again while the panel loads. If you choose a slide in the panel after typing (its arrow keys, its
+overview, a link), or move the cursor to a slide the panel has, Ctrl+S and ▷ keep the panel where
+it is, as before. A view, pose or object saved from the panel (V, P, a drag) counts as going
+there in the panel too. The change you notice: Ctrl+S can switch the panel's slide.
 
 It is the same for typing in a slide that is already there. The preview knows a slide by its
 `id:` and its text, so a slide whose text you are changing is one the panel doesn't have until
@@ -232,7 +232,13 @@ the decisions; the Preview in `extension/src/extension.ts` calls it.
   Above the first slide, or in a text that doesn't split, there is no slide, and the files name
   the panel's slide, as before: never slide 1. Every set of files sent while the aim stands names
   the aim's slide, found in that set's text by `matchSlide` (its `id:` and text), and the panel's
-  slide when it isn't there.
+  slide when it isn't there. Each text sent keeps its own aim until the page shows it (at most 4,
+  the newest first): a second Ctrl+S while the panel loads afresh for the first, after more
+  typing in the new slide, has the page start with the first text, which lacks the slide as typed
+  since, and then load afresh for the second, and each starts on its own aim. A Ctrl+S that sends
+  nothing new (the files as last sent: Ctrl+S twice, out of habit) keeps the aim while those
+  files are on their way to the page (it is loading or starting, a `shown` is still to come, or it
+  refused them); a page that already shows them goes to the aim's slide at once.
 - *What the page does with it.* A running page doesn't go to the slide the files name. For new
   text it answers `accepted`, the extension loads the panel afresh, and the files go again on its
   `ready`, to a page that puts their slide into its address before the deck starts (every engine
@@ -240,28 +246,37 @@ the decisions; the Preview in `extension/src/extension.ts` calls it.
   The aim was found when Ctrl+S was pressed, so typing on in the new slide while the panel loads
   doesn't lose it. A page that takes the files in place (only views, poses or objects' places
   changed, as after V) answers `shown` with the slide it stays on; then the extension posts a
-  goto to the aim's slide, so Ctrl+S does the same either way. The first `shown` of a text that
-  has the aim's slide ends the aim, and the note with it, unless a newer move was noted meanwhile
-  (you went on typing in the new slide): that one stays for the next Ctrl+S.
+  goto to the aim's slide, so Ctrl+S does the same either way. The `shown` of a text ends its aim
+  and the older ones, and the note with them, unless a newer move was noted meanwhile (you went
+  on typing in the new slide) or a newer aim, still on its way, came from it: that one stays for
+  the next Ctrl+S. A move made while the panel loads afresh counts against the text the old page
+  showed, which may lack the slide; at each `shown` a noted move is tried again against the text
+  shown (`recheck`), and if that text has the cursor's slide, the panel goes there and the note is
+  done, as for any move it follows.
 - *A slide chosen in the panel.* The page sends `lysark:slide` on every change of its address,
   also those the extension's own gotos cause. So the extension keeps the gotos it posted (up to
-  16, and none from before the page started: those went into its address, with no echo) and
-  takes a `lysark:slide` for one of them as its echo, not a choice, also when it comes after a
-  later move was noted; one for the slide the extension believes the page is on (a page
-  starting) is no news either. Any other forgets the note. So does an edit the panel asks for (V,
-  P, Shift+V, Shift+P, a drag with M; with an engine before v2.4.0, V): you were working in the
-  panel, on the slide it shows.
+  16, and none from before the page said it had started: those went into its address, with no
+  echo or one with the slide it started on) and takes a `lysark:slide` for one of them as its
+  echo, not a choice, also when it comes after a later move was noted; one for the slide the
+  extension believes the page is on (a page starting) is no news either. Any other forgets the
+  note. (A goto that reaches the deck in the moment after it started, before its `shown` came,
+  echoes its own slide and so counts as a choice: the note is forgotten, which errs on the
+  panel's side.) So does an edit the panel asks for (V, P, Shift+V, Shift+P, a drag with M; with
+  an engine before v2.4.0, V): you were working in the panel, on the slide it shows.
 - *What doesn't use it.* Files sent with `slides.md` as last sent (a scene file saved, files
   created or deleted) never look at the cursor, which is in the document's text, not the one last
   sent; they name the aim's slide only if Ctrl+S or ▷ found one. Undoing or redoing an edit the
   panel made sends `slides.md` at once, as before, naming the panel's slide: an undo isn't Ctrl+S,
   and the note stays for the next one. A text refused for an error (the panel keeps its deck and
-  says why) keeps the note: fixing it and saving again goes to the slide the cursor is in then. A
-  Ctrl+S that sends nothing (the files as last sent) changes nothing.
+  says why) keeps the note and its aim: fixing it and saving again goes to the slide the cursor
+  is in then, and a scene file saved that fixes it starts on the aim.
 - *Engines.* The slide named in the files is all the page gets, and every engine from v2.3.0
   (messages version 2, which sends `slides.md` alone, and version 3) starts a page on it and
   answers `accepted` or `shown` as above; the v2.12.0 editor does exactly what v2.14.1 does
-  (`scripts/check-extension.mjs`, below). So no engine change.
+  (`scripts/check-extension.mjs`, below). So no engine change. One difference before v2.5.0:
+  those engines report a slide reached by a link in the panel (or a change of its address) with
+  the slide it left, so a link there doesn't count as a choice in the panel, and Ctrl+S goes to
+  the cursor's slide anyway; its arrow keys and overview do count. The course is on v2.14.1.
 
 **Limits.** With `slides.md` in two editors, the cursor that counts is the one in the editor
 where you last moved it, not the one you press Ctrl+S in: clicking another editor's tab doesn't
@@ -303,12 +318,17 @@ Proposals for the author; none of these is in 0.4.0, 0.4.1 or 0.4.2.
   markdown-it only the slides' headings. For 0.4.2, `extension/src/logic.test.ts`: a move into a
   new slide noted, and Ctrl+S then naming that slide until the panel shows it; a move followed,
   a slide chosen in the panel and an edit the panel makes forgetting it; the echo of the
-  extension's own goto not taken for a choice, also after a later move was noted, and a goto
-  with no echo passed by a later one; a cursor above the first slide, and a text that doesn't
-  split, never giving slide 1; a refused text keeping the note; files with `slides.md` as last
-  sent naming nothing from the cursor; the slide found in a text sent that differs from the
-  document; a page that took the files in place sent to the slide; a move noted after Ctrl+S
-  kept; the noted editor's cursor, or the noted line; and `\r\n` line endings.
+  extension's own goto not taken for a choice, also after a later move was noted, a goto with
+  no echo passed by a later one or ended by a choice, and the last 16 kept; a cursor above the
+  first slide, and a text that doesn't split, never giving slide 1; a refused text keeping the
+  note and its aim; a note alone naming nothing until Ctrl+S (only Ctrl+S and ▷ resolve it, in
+  `extension.ts`, so files with `slides.md` as last sent never read the cursor); the slide found
+  in a text sent that differs from the document; a second Ctrl+S while the panel loads, with
+  nothing new (the aim kept, and a page that shows the files sent to it) and after more typing
+  (each text on its own aim, the older ended with the newer's `shown`), one aim per text and at
+  most 4; a page that took the files in place sent to the slide; a move noted after Ctrl+S kept,
+  and followed once a text shown has its slide; the noted editor's cursor, or the noted line;
+  and `\r\n` line endings. Each of 17 mutations of `CursorNote` fails them.
 - **The real extension in VS Code for the web:** `node scripts/check-extension.mjs <editor dir>`
   starts by opening the demo lecture's `slides.md` and requires: every settings block folded
   (its opening `---` shown, its settings and closing `---` not, every other line shown); each
@@ -325,12 +345,15 @@ Proposals for the author; none of these is in 0.4.0, 0.4.1 or 0.4.2.
   slide with no navigation before or after its start (the engine counts them), and the preview to
   follow the cursor back to slide 1. With the v2.12.0 editor too: it starts on the slide the
   first files name, as every engine from v2.3.0 does. Then (0.4.2), with the preview on slide 1:
-  a slide typed after it, a line at a time (the preview stays on slide 1 meanwhile), then Ctrl+S:
-  the preview loads afresh and starts on the new slide 2, with one navigation; another slide
-  typed after that one, slide `control-loop` chosen in the panel, then Ctrl+S: the preview starts
-  on `control-loop`, now one slide further down; another slide typed after it, then ▷: the new
-  slide. The typed slides are deleted again and the file saved, and the deck must have its slides
-  as before, the preview following the cursor back to slide 1. With the v2.12.0 editor too.
+  a slide typed after it, a line at a time (the preview stays on slide 1 meanwhile), then Ctrl+S,
+  and Ctrl+S again once the page has the files, before it loaded afresh for them (the second
+  sends nothing new; VS Code joins a Ctrl+S pressed while a save is on its way to the first):
+  the preview loads afresh and starts on the new slide 2, with one navigation; another slide typed
+  after that one, slide `control-loop` chosen in the panel, then Ctrl+S: the preview starts on
+  `control-loop`, now one slide further down; another slide typed after it, then ▷: the new
+  slide. The typed slides are deleted again and the file saved (also when a page never settled,
+  which skips the steps after it), and the deck must have its slides as before, the preview
+  following the cursor back to slide 1. With the v2.12.0 editor too.
 - **By hand, in github.dev on Baneplanlegging** (done for 0.4.0 on 2026-11-14): open
   `slides.md`. Every settings block is folded and each slide starts with its separator. The
   Outline view (in the Explorer) lists `# Baneplanlegging` and the 15 slide titles. Try the
@@ -338,7 +361,7 @@ Proposals for the author; none of these is in 0.4.0, 0.4.1 or 0.4.2.
   folded), and a new slide typed between two others (the blocks after it stay folded). For
   0.4.1: close the preview, put the cursor in slide 4, and press ▷: the preview opens on slide 4.
   For 0.4.2, with the preview open on slide 4: type a new slide after slide 4 (`---`, `id: test`,
-  `---`, `## Test`) and press Ctrl+S: the preview shows the new slide 5 (`## Test`), not slide 4
-  first. Type a line in it, click into the panel and press → (slide 6), click back into the text
-  without moving the cursor (the tab), and press Ctrl+S: the preview stays on slide 6. Type a line
-  in slide 5 again and press ▷: slide 5. Delete the test slide and save.
+  `---`, `## Test`) and press Ctrl+S, and again half a second later: the preview shows the new
+  slide 5 (`## Test`), not slide 4 first. Type a line in it, click into the panel and press → (slide 6), click back into
+  the text without moving the cursor (the tab), and press Ctrl+S: the preview stays on slide 6.
+  Type a line in slide 5 again and press ▷: slide 5. Delete the test slide and save.
