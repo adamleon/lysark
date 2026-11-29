@@ -157,7 +157,7 @@ The preview opens on the slide the cursor is in ([slide-navigation.md](slide-nav
 with every engine from v2.3.0, and a file over 32 MB is answered with its size (`bytes`, above),
 which engine v2.14.1's panel says. Neither needs the other first.
 
-Extension 0.4.2 (built 2026-11-29, not yet released) speaks the same messages and changes
+Extension 0.4.2 (on the Marketplace 2026-11-29) speaks the same messages and changes
 nothing above. When the cursor went into a slide the panel didn't have (just typed), Ctrl+S and
 ▷ name the cursor's slide in `source`'s `slide`, which a page starts on; a page that took the
 files in place gets a `goto` there after its `shown`; and a `slide` message is taken as a slide
@@ -167,6 +167,12 @@ Every engine from v2.3.0 works with it, so it needs no engine change. Before v2.
 sends `slide` for a change of its address before the deck has moved, so a slide reached by a link
 in the panel comes with the slide it left and isn't taken as a choice; the extension's own
 `goto`, the panel's arrow keys and its overview move the deck first and are reported right.
+
+Extension 0.4.3 (built 2026-11-29, not yet released) speaks the same messages. It fixes the
+`slide` that `source` names after a second Ctrl+S while a page is starting. That page answers
+`accepted` before its `shown`. The slide is now found in the text it was starting with, not in
+the text shown before it, which put the deck a slide off when the first save added or removed a
+slide above (from 0.2.0). Every engine from v2.3.0 works with it.
 
 ## Tested
 

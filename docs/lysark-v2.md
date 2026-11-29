@@ -570,7 +570,7 @@ HTTPS server.
   without it (extension 0.4.0), the v2.14.0 words. The message version stays 3, so the two can
   be released in either order. [slide-navigation.md](slide-navigation.md),
   [editor-host.md](editor-host.md).
-- Extension 0.4.2 (built 2026-11-29, not yet released; the author asked for it on 2026-11-28,
+- Extension 0.4.2 (on the Marketplace 2026-11-29; the author asked for it on 2026-11-28,
   from the review of 0.4.1). The preview follows the cursor into a slide just typed: with the
   cursor in a slide the panel doesn't have yet (new, or changed and not saved), Ctrl+S and ▷
   start the panel on that slide instead of the one it showed, unless a slide was chosen in the
@@ -578,6 +578,11 @@ HTTPS server.
   found that a second Ctrl+S while the panel loads lost the slide: fixed, and a cursor move made
   meanwhile is followed once the new page has started. No engine change: it works with every
   engine from v2.3.0, the course's v2.14.1 included. [slide-navigation.md](slide-navigation.md).
+- Extension 0.4.3 (built 2026-11-29, not yet released; the author said yes on 2026-11-29). It
+  fixes an older bug, there since 0.2.0: a second Ctrl+S while the panel loaded afresh could
+  start the deck a slide off, if the first save had added or removed a slide above the one shown.
+  No engine change. [slide-navigation.md](slide-navigation.md), "The panel's slide across a
+  reload".
 
 ## 7. Postponed
 

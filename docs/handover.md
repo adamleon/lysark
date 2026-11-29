@@ -603,15 +603,39 @@ pushes; engine CI must pass, and its extension job builds `lysark-0.4.2.vsix`; t
 it to the Marketplace. No engine tag: the engine stays 2.14.1. To try by hand:
 slide-navigation.md, "How to check it".
 
+**0.4.2 released (2026-11-29).** Pushed (25481e3..78f75c8), engine CI passed (run 46271821092,
+its `vsix` artifact 49,444 bytes), and the author uploaded it: the Marketplace lists 0.4.2 from
+18:36 UTC. The course needs nothing; it stays on v2.14.1.
+
+**Extension 0.4.3, built 2026-11-29:** the older bug that was a proposal here, fixed after the
+author's yes ("yes, fix the send() bug too"). The Preview's `slide` counts in the text the page
+shows, or, from a page's `ready` until its `shown`, in the text that page starts with. A second
+Ctrl+S with new text while that page starts has it answer `accepted` before its `shown`, and
+`render()` cleared `booting`, so the next page's files read `slide` as counted in the text shown
+before, a slide off when the first save had added or removed a slide above it. The one-line fix
+proposed to the author (`send()` reading `booting ?? shown`) would not have been enough: a page
+that has its first files ignores the slide in later ones, so the slide that matters is the one
+the next page's `ready` gets, after `render()` has cleared `booting`. Built: `booting` stays
+across `render()` until the next page's `ready` (or a `shown`), and `send()` reads `slide` from
+`textOf(booting ?? shown)`, the text `followCursor` already used. `slide` always counts in that
+text, so no field of its own is needed (the proposal's design). The bug is there from 0.2.0
+(4d729f3), not 0.3.0 as the proposal said; a slide 0.4.2 aims at carries its own text and was
+never affected. check-extension step (4) shows it: the preview on `control-loop`, a slide typed
+above it and saved, and while the page loaded afresh for that is starting, another typed after
+it and saved; the next page must start on `control-loop` with the newest text's slides. The page
+is held there by its editor server, which keeps back `assets/main-*.js`: a page fetches it only
+once it has its files (`serveEditor`'s new `wait` option, scripts/editor-server.mjs; the hold
+is released in `checkExtension`'s `finally`, so a step that throws can't hold the next editor's
+first page). With 78f75c8's extension.ts the step fails, `{"slide":7,"navigations":1,
+"id":"typed-three"}`, the slide after it, and the other 35 checks pass. A review (the state
+machine; the check and docs; each finding verified by a second agent) found no bug in the fix,
+and four things now fixed: the docs said 0.3.0; step (4) could pass with the bug if VS Code
+joined the second Ctrl+S into an auto-save, since the held page then starts on the right slide
+after its hold (the step now requires the newest text's slides); the hold could stay armed into
+the next editor's run; and the `slide` field's comment. The version is 0.4.3 because the
+Marketplace already has 0.4.2.
+
 Proposals (not built):
-- From 0.4.2 (found while building it, there since 0.3.0): the Preview's `slide` counts in the
-  text the page shows, or, from its `ready` until its `shown`, in the text it starts with, but
-  `send()` always finds it from the text shown. When a second Ctrl+S comes while the panel loads
-  afresh for the first (its files reach the page as it starts, the page answers `accepted`, and
-  it loads afresh again), the slide is found from the wrong text, and the deck starts one slide
-  off if the first save added or removed a slide above it. A slide that 0.4.2 aims at carries its
-  own text and isn't affected. The fix: keep the number of the text `slide` counts in, set
-  wherever `slide` is set, and find it from that text in `send()`.
 - From step 9's hands-on test: entering the pendulum scene logs about 45 `THREE.WebGLShadowMap:
   … has no shadow` warnings (in the demo too). src/scenes/pendulum.ts sets `castShadow` on every
   node under its root, the stage's lights included, and three warns for a light without a

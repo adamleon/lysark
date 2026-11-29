@@ -253,6 +253,15 @@ the decisions; the Preview in `extension/src/extension.ts` calls it.
   showed, which may lack the slide; at each `shown` a noted move is tried again against the text
   shown (`recheck`), and if that text has the cursor's slide, the panel goes there and the note is
   done, as for any move it follows.
+- *The panel's slide across a reload* (wrong from 0.2.0, fixed in 0.4.3). Without an aim, the
+  files name the panel's slide. It counts in the text the page shows or, from a new page's
+  `ready` until its `shown`, in the text that page starts with. A second Ctrl+S with new text
+  while that page is starting has it answer `accepted` before its `shown`, and the panel loads
+  afresh again. The slide still counted in the text that page was starting with, but the next
+  page's files read it as counted in the text shown before. If the first save had added or
+  removed a slide above it, the deck started a slide off. Now the slide keeps counting in the
+  text being started until the next page's `ready` (the Preview's `booting` stays across the
+  reload), and every set of files reads it from that text.
 - *A slide chosen in the panel.* The page sends `lysark:slide` on every change of its address,
   also those the extension's own gotos cause. So the extension keeps the gotos it posted (up to
   16, and none from before the page said it had started: those went into its address, with no
@@ -286,7 +295,7 @@ where the edit left it.
 
 ## Not built
 
-Proposals for the author; none of these is in 0.4.0, 0.4.1 or 0.4.2.
+Proposals for the author; none of these is in 0.4.0 to 0.4.3.
 
 - **Fold every block each time the file opens.** Today VS Code folds the blocks the first time a
   lecture opens in an editor and then keeps the folds as you left them, which the prototype
@@ -351,7 +360,13 @@ Proposals for the author; none of these is in 0.4.0, 0.4.1 or 0.4.2.
   the preview loads afresh and starts on the new slide 2, with one navigation; another slide typed
   after that one, slide `control-loop` chosen in the panel, then Ctrl+S: the preview starts on
   `control-loop`, now one slide further down; another slide typed after it, then ▷: the new
-  slide. The typed slides are deleted again and the file saved (also when a page never settled,
+  slide. Then the cursor goes into `control-loop`, which the preview follows. A slide is typed
+  above it, the cursor goes back into it, and Ctrl+S is pressed. While the page loaded afresh for
+  that is starting, another slide is typed after `control-loop`, the cursor goes back, and Ctrl+S
+  is pressed again. The check holds the page there: its editor server keeps back the deck's
+  script, `assets/main-*.js`, which a page fetches only once it has its files. The next page must
+  start on `control-loop`, found in the newest text; before the fix it started on the slide
+  after it. The typed slides are deleted again and the file saved (also when a page never settled,
   which skips the steps after it), and the deck must have its slides as before, the preview
   following the cursor back to slide 1. With the v2.12.0 editor too.
 - **By hand, in github.dev on Baneplanlegging** (done for 0.4.0 on 2026-11-14): open
