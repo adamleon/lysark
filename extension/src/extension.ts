@@ -421,7 +421,10 @@ class Preview {
    * (Ctrl+S on slides.md, and ▷). `reload` (▷): if the files haven't changed,
    * load a version 3 panel afresh anyway, which reads the images again. Either
    * way, a cursor move into a slide the panel didn't have is followed now: the
-   * files name the cursor's slide (CursorNote).
+   * files name the cursor's slide (CursorNote). If the files are those last
+   * sent, the slide is named in them while they are on their way to the page
+   * (a second Ctrl+S while the panel loads afresh, say); a page that already
+   * shows them goes there now.
    */
   refresh(reload = false): void {
     if (this.stalled) {
@@ -432,8 +435,16 @@ class Preview {
     void this.queued(async () => {
       if (await this.update('live', true)) return
       if (reload && this.protocol >= 3 && this.everReady && !this.disposed) void this.render()
-      else this.note.unaim() // nothing sent
+      else if (this.showsLatest) {
+        const aimed = this.note.shown(this.textOf(this.shown)!, this.slide)
+        if (aimed !== null) this.goto(aimed)
+      }
     })
+  }
+
+  /** the page has started with the files last sent, or taken them, and said so ('shown') */
+  private get showsLatest(): boolean {
+    return this.pageReady && this.booting === null && this.latest !== null && this.shown === this.latest
   }
 
   /** a notification's Retry: only if the preview still needs it, not after it recovered */
@@ -609,11 +620,7 @@ class Preview {
     const text = slides === 'last' ? this.textOf(this.latest) : this.document.getText()
     // the cursor's slide in this very text, read with it. Never for 'last': the
     // cursor is in the document's text, not the one last sent
-    if (aim && slides === 'live' && text !== undefined) {
-      this.note.resolve(text, this.document.version, (editor) =>
-        editor.document === this.document && vscode.window.visibleTextEditors.includes(editor) ? editor.selection.active.line : undefined,
-      )
-    }
+    if (aim && slides === 'live' && text !== undefined) this.note.resolve(text, this.document.version, this.cursorLine)
     const files = await this.gather(text)
     if (this.disposed) return false
     const last = this.latest === null ? undefined : this.texts.get(this.latest)
@@ -755,6 +762,10 @@ class Preview {
     if (target !== null && target !== this.slide) this.goto(target)
   }
 
+  /** the line of `editor`'s primary cursor while it shows the document (CursorNote) */
+  private readonly cursorLine = (editor: vscode.TextEditor): number | undefined =>
+    editor.document === this.document && vscode.window.visibleTextEditors.includes(editor) ? editor.selection.active.line : undefined
+
   /** show `slide` (counted in the text the panel shows, or is starting with) */
   private goto(slide: number): void {
     this.slide = slide
@@ -779,10 +790,11 @@ class Preview {
           this.everReady = true
           if (Number.isInteger(message.index)) this.slide = message.index!
           this.accepted = Math.max(this.accepted ?? message.seq, message.seq)
-          // the cursor's slide that Ctrl+S or ▷ aimed at, if this text has it: a page
-          // that started with these files is on it; one that took them in place (only
+          // the cursor's slide that Ctrl+S or ▷ aimed at, if in these files: a page
+          // that started with them is on it; one that took them in place (only
           // views, poses or objects' places changed) stays where it was, so it goes there now
-          const aimed = Number.isInteger(message.index) ? this.note.shown(this.textOf(message.seq)!, message.index!) : null
+          const text = this.textOf(message.seq)!
+          const aimed = Number.isInteger(message.index) ? this.note.shown(text, message.index!) : null
           if (aimed !== null) this.goto(aimed)
           this.prune()
         }

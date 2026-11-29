@@ -69,6 +69,8 @@ export function cursorMove(text: string, line: number, showing: string | undefin
 
 /** gotos kept while their echo hasn't come back (a goto to the slide the page already shows has none) */
 const GOTOS_KEPT = 16
+/** aims kept for texts sent and not shown yet (one the page accepted, one it starts with, the latest, one it refused) */
+const AIMS_KEPT = 4
 
 /**
  * Following the cursor into a slide just typed (extension 0.4.2,
@@ -86,10 +88,14 @@ export class CursorNote<E> {
   /** the last cursor move the panel couldn't follow: its editor, its line, and the document's version then */
   private note: { editor: E; line: number; version: number } | null = null
   /**
-   * what Ctrl+S or ▷ found the note to mean: the cursor's slide, counted in
-   * `text` (the document's text then), and the note it came from
+   * what Ctrl+S or ▷ found the note to mean, newest first: the cursor's slide,
+   * counted in `text` (the document's text then, which is the text sent), and
+   * the note it came from. Each stays until the page shows its text, or a
+   * newer one's: a second Ctrl+S while the panel loads afresh for the first
+   * has the page start with the first text and then load afresh for the
+   * second, and each text starts on its own aim.
    */
-  private aim: { text: string; slide: number; from: object } | null = null
+  private aims: Array<{ text: string; slide: number; from: object }> = []
   /** the slides of the gotos posted to the page whose echo (its 'slide' message) hasn't come, oldest first */
   private gotos: number[] = []
 
@@ -117,56 +123,66 @@ export class CursorNote<E> {
   /** forget the note: a slide chosen in the panel, or an edit it made */
   forget(): void {
     this.note = null
-    this.aim = null
+    this.aims = []
   }
 
   /**
-   * Ctrl+S or ▷, with the document's text `text` at `version`: if a move is
-   * noted, aim at the slide the cursor is in now. The cursor is the noted
-   * editor's (`lineOf` gives its primary cursor's line while it shows the
-   * document), or else the noted line, if the document hasn't changed since.
-   * No slide there (above the first, or a text that doesn't split) aims at
-   * nothing, and the files name the slide the panel shows, as before 0.4.2.
-   * The note stays until the panel shows the slide, so a text refused for an
-   * error aims again at the next Ctrl+S.
+   * The noted cursor's line now: the noted editor's (`lineOf` gives its
+   * primary cursor's line while it shows the document), or else the noted
+   * line, if the document (now at `version`) hasn't changed since.
+   */
+  private lineNow(version: number, lineOf: (editor: E) => number | undefined): number | null {
+    if (!this.note) return null
+    return lineOf(this.note.editor) ?? (this.note.version === version ? this.note.line : null)
+  }
+
+  /**
+   * Ctrl+S or ▷, sending the document's text `text` at `version`: if a move
+   * is noted, aim at the slide the cursor is in now (lineNow). No slide there
+   * (above the first, or a text that doesn't split) aims at nothing new, and
+   * the files name the slide the panel shows, as before 0.4.2 (aims at texts
+   * still on their way stay). The note stays until the panel shows the slide,
+   * so a text refused for an error aims again at the next Ctrl+S.
    */
   resolve(text: string, version: number, lineOf: (editor: E) => number | undefined): void {
     if (!this.note) return
-    const line = lineOf(this.note.editor) ?? (this.note.version === version ? this.note.line : null)
-    const slide = cursorSlide(text, line)
-    this.aim = slide === null ? null : { text, slide, from: this.note }
-  }
-
-  /** nothing was sent after all: no aim (the note stays) */
-  unaim(): void {
-    this.aim = null
+    const slide = cursorSlide(text, this.lineNow(version, lineOf))
+    if (slide === null) return
+    // a Ctrl+S that sends nothing new aims again at the same text: one aim per text
+    this.aims = [{ text, slide, from: this.note }, ...this.aims.filter((aim) => aim.text !== text)].slice(0, AIMS_KEPT)
   }
 
   /**
-   * The slide to name in files whose slides.md is `text`: the aim, found in
-   * that text (it may differ from the text the aim was found in, through
-   * typing after Ctrl+S, or a refused text); null for the slide the panel
-   * shows, as before 0.4.2.
+   * The slide to name in files whose slides.md is `text`: the newest aim
+   * found in that text (it may differ from the text an aim was found in, an
+   * older text on its way, typing after Ctrl+S, or a refused text); null for
+   * the slide the panel shows, as before 0.4.2.
    */
   slideIn(text: string): number | null {
-    if (!this.aim) return null
-    const slide = matchSlide(this.aim.text, text, this.aim.slide)
-    return slide >= 0 ? slide : null
+    for (const aim of this.aims) {
+      const slide = matchSlide(aim.text, text, aim.slide)
+      if (slide >= 0) return slide
+    }
+    return null
   }
 
   /**
-   * The page shows `text` at slide `index` ('shown'): if the aim is in that
-   * text, it is done (and the note it came from, unless a newer move was
-   * noted meanwhile), and the slide to go to is returned when the page isn't
-   * on it (it took the files in place, without loading afresh). null
-   * otherwise; an aim the text lacks (an older text) stays.
+   * The page shows `text` at slide `index` ('shown'; also a Ctrl+S that sent
+   * nothing new, when the page shows the files last sent): the aim found in
+   * that very text is done, with the older ones (the page is past their
+   * texts), and so is the note it came from, unless a newer move was noted
+   * meanwhile or a newer aim, still on its way, came from it. Returns the
+   * aim's slide when the page isn't on it (it took the files in place, without
+   * loading afresh), else null. Aims at other texts (newer ones on their way,
+   * a refused one) stay.
    */
   shown(text: string, index: number): number | null {
-    const slide = this.slideIn(text)
-    if (slide === null) return null
-    if (this.note === this.aim!.from) this.note = null
-    this.aim = null
-    return slide === index ? null : slide
+    const at = this.aims.findIndex((aim) => aim.text === text)
+    if (at < 0) return null
+    const done = this.aims[at]
+    this.aims = this.aims.slice(0, at)
+    if (this.note === done.from && !this.aims.some((aim) => aim.from === done.from)) this.note = null
+    return done.slide === index ? null : done.slide
   }
 
   /** the extension posted a goto to `slide` */

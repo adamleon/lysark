@@ -280,11 +280,112 @@ describe('CursorNote', () => {
     const more = typed.replace('## Three', '## Three, edited')
     note.resolve(more, 9, cursorAt(inNew))
     expect(note.slideIn(typed)).toBe(1)
-    // a slide that differs between the two can't be found: the slide the panel shows, as before
+    expect(note.slideIn(more)).toBe(1)
+    // a slide that differs between the text aimed in and the text sent can't be found there: the
+    // slide the panel shows, as before
+    const fresh = new CursorNote<typeof editor>()
     const edited = typed.replace('## New', '## New, edited')
-    note.resolve(edited, 10, cursorAt(inNew))
+    fresh.moved(editor, edited, 10, inNew, shown)
+    fresh.resolve(edited, 10, cursorAt(inNew))
+    expect(fresh.slideIn(typed)).toBeNull()
+    expect(fresh.slideIn(edited)).toBe(1)
+  })
+
+  it('a second Ctrl+S with changes while the panel loads afresh: each text starts on its own aim', () => {
+    const note = new CursorNote<typeof editor>()
+    note.moved(editor, typed, 7, inNew, shown)
+    // Ctrl+S: the page accepts the text and loads afresh
+    note.resolve(typed, 7, cursorAt(inNew))
+    // typing on in the new slide (each keystroke a move the old page's text can't follow), Ctrl+S
+    const more = typed.replace('## New', '## New slide')
+    note.moved(editor, more, 8, inNew, shown)
+    note.resolve(more, 8, cursorAt(inNew))
+    // the new page starts with the text it accepted, which lacks the slide as typed since: the older
+    // aim names it there, so no other slide is shown first; then the newer text, on its own aim
+    expect(note.slideIn(typed)).toBe(1)
+    expect(note.slideIn(more)).toBe(1)
+    // the first page started: its aim is done, the newer one (still on its way) and the note stay
+    expect(note.shown(typed, 1)).toBeNull()
+    expect(note.pending).toBe(true)
+    expect(note.slideIn(more)).toBe(1)
     expect(note.slideIn(typed)).toBeNull()
-    expect(note.slideIn(edited)).toBe(1)
+    // the page loaded afresh for the newer text started there: done
+    expect(note.shown(more, 1)).toBeNull()
+    expect(note.pending).toBe(false)
+  })
+
+  it("a second Ctrl+S on a text that doesn't split, while the panel loads afresh, keeps the aim at the first", () => {
+    const note = new CursorNote<typeof editor>()
+    note.moved(editor, typed, 7, inNew, shown)
+    note.resolve(typed, 7, cursorAt(inNew))
+    // a slide begun under the new one (its --- pairs with the next slide's), and Ctrl+S: the text
+    // doesn't split, so no slide to aim at in it
+    const half = typed.replace('\n---\nscene: arm', '\n---\nid: half\n---\nscene: arm')
+    const inHalf = half.split('\n').indexOf('id: half')
+    expect(cursorSlide(half, inHalf)).toBeNull()
+    note.moved(editor, half, 8, inHalf, shown)
+    note.resolve(half, 8, cursorAt(inHalf))
+    expect(note.slideIn(half)).toBeNull()
+    // the page starts with the text it accepted, on the new slide (the half one it then refuses)
+    expect(note.slideIn(typed)).toBe(1)
+  })
+
+  it('the note stays while a newer aim from it is on its way', () => {
+    const note = new CursorNote<typeof editor>()
+    note.moved(editor, typed, 7, inNew, shown)
+    note.resolve(typed, 7, cursorAt(inNew))
+    // the document changed with no move (another extension's edit), Ctrl+S again
+    const more = typed.replace('## Three', '## Three, edited')
+    note.resolve(more, 8, cursorAt(inNew))
+    expect(note.shown(typed, 1)).toBeNull()
+    expect(note.pending).toBe(true)
+    expect(note.shown(more, 1)).toBeNull()
+    expect(note.pending).toBe(false)
+  })
+
+  it('a page that shows a newer text ends the older aims too', () => {
+    const note = new CursorNote<typeof editor>()
+    note.moved(editor, typed, 7, inNew, shown)
+    note.resolve(typed, 7, cursorAt(inNew))
+    const more = typed.replace('## New', '## New slide')
+    note.moved(editor, more, 8, inNew, shown)
+    note.resolve(more, 8, cursorAt(inNew))
+    // the page accepted the newer text before loading afresh, and started with it: past both
+    expect(note.shown(more, 1)).toBeNull()
+    expect(note.slideIn(typed)).toBeNull()
+    expect(note.pending).toBe(false)
+  })
+
+  it('keeps one aim per text, and a few texts', () => {
+    const note = new CursorNote<typeof editor>()
+    note.moved(editor, typed, 7, inNew, shown)
+    note.resolve(typed, 7, cursorAt(inNew))
+    const more = typed.replace('## New', '## New slide')
+    note.moved(editor, more, 8, inNew, shown)
+    // Ctrl+S again and again with nothing changed: the aim at the older text stays
+    for (let k = 0; k < 6; k++) note.resolve(more, 8, cursorAt(inNew))
+    expect(note.slideIn(typed)).toBe(1)
+    // texts sent one after another, none shown: the oldest are dropped
+    for (let k = 0; k < 4; k++) {
+      const text = typed.replace('## New', `## New ${k}`)
+      note.moved(editor, text, 9 + k, inNew, shown)
+      note.resolve(text, 9 + k, cursorAt(inNew))
+    }
+    expect(note.slideIn(typed)).toBeNull()
+    expect(note.slideIn(typed.replace('## New', '## New 0'))).toBe(1)
+  })
+
+  it('a Ctrl+S that sends nothing new keeps the aim for the files on their way; a page that shows them goes there', () => {
+    const note = new CursorNote<typeof editor>()
+    note.moved(editor, typed, 7, inNew, shown)
+    note.resolve(typed, 7, cursorAt(inNew))
+    // Ctrl+S again while the page loads afresh: the files are those last sent
+    note.resolve(typed, 7, cursorAt(inNew))
+    expect(note.slideIn(typed)).toBe(1)
+    expect(note.pending).toBe(true)
+    // the page already shows those files, on slide 0 (it took them in place): the slide now
+    expect(note.shown(typed, 0)).toBe(1)
+    expect(note.pending).toBe(false)
   })
 
   it('a page that took the files in place goes to the slide aimed at', () => {
@@ -318,17 +419,12 @@ describe('CursorNote', () => {
     note.resolve(typed, 7, hidden)
     expect(note.slideIn(typed)).toBe(1)
     // the text changed since: that line may be elsewhere now, so no aim
-    note.resolve(typed.replace('# One', '# One\n'), 8, hidden)
-    expect(note.slideIn(typed)).toBeNull()
-  })
-
-  it('nothing sent after all drops the aim, not the note', () => {
-    const note = new CursorNote<typeof editor>()
-    note.moved(editor, typed, 7, inNew, shown)
-    note.resolve(typed, 7, cursorAt(inNew))
-    note.unaim()
-    expect(note.slideIn(typed)).toBeNull()
-    expect(note.pending).toBe(true)
+    const later = new CursorNote<typeof editor>()
+    later.moved(editor, typed, 7, inNew, shown)
+    const changed = typed.replace('# One', '# One\n')
+    later.resolve(changed, 8, hidden)
+    expect(later.slideIn(changed)).toBeNull()
+    expect(later.slideIn(typed)).toBeNull()
   })
 
   it('counts the same with \\r\\n line endings', () => {
