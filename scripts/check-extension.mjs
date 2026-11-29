@@ -12,8 +12,9 @@
 // README.md and a slides.md at the course's top keep their own headings, and
 // the first slide typed into a new lecture stays open), puts the cursor in a
 // later slide and opens the preview, which must start on that slide with no
-// slide shown before it (extension 0.4.1), and, by the runtime's message
-// version:
+// slide shown before it (extension 0.4.1), types new slides, which Ctrl+S and
+// ▷ must show, starting there, but not after a slide was chosen in the panel
+// (extension 0.4.2), and, by the runtime's message version:
 //
 //   3  images shown from both folders, and with models (v2.13.0) models from
 //      both folders shown in the scene, and from v2.14.0 those with material:
@@ -636,6 +637,147 @@ async function checkNavigation(page, course, { check, tab, quickOpen }) {
   await page.waitForTimeout(800)
 }
 
+/**
+ * Following the cursor into a slide just typed (extension 0.4.2, docs/slide-navigation.md), with
+ * the preview open on the first slide and following the cursor, as VS Code shows it: (1) a slide
+ * typed after the one shown, a line at a time (the preview stays on the first meanwhile), then
+ * Ctrl+S: the preview loads afresh and starts on the new slide, with no navigation before it
+ * (0.4.1 stays on the first); (2) another slide typed, a slide chosen in the panel, then Ctrl+S:
+ * the preview stays on the slide chosen, found in the new text; (3) another slide typed, then ▷:
+ * the new slide. Then the typed slides are deleted and the file saved, and the cursor goes to the
+ * first slide, which the preview follows, as the steps after this expect. Returns the deck's frame.
+ */
+async function checkTypedSlides(page, course, frame, { check, tab }) {
+  // the editor's text, kept here as it is typed (the course's slides.md as the steps before left it)
+  const current = readFileSync(join(course, 'lectures/demo/slides.md'), 'utf8').replace(/\r\n/g, '\n').split('\n')
+  const ids = slideParts(current.join('\n')).map((p) => p.id)
+  const parts = () => slideParts(current.join('\n'))
+  /** mark the deck's page, so the page that replaces it is told apart */
+  const mark = (f) => f.evaluate(() => {
+    window.__beforeTyping = true
+  }).catch(() => {})
+  /** in the page, once its deck has settled: where it is, how many navigations it made, its slides' ids */
+  const deckState = () => {
+    const L = window.__lysark
+    if (window.__beforeTyping || !L?.engine || L.engine.currentIndex < 0 || L.sceneManager.busy) return null
+    return { slide: L.engine.currentIndex + 1, navigations: L.engine.navSeq, id: L.engine.opts.slides[L.engine.currentIndex].id, ids: L.engine.opts.slides.map((s) => s.id) }
+  }
+  /** the deck that loads afresh after the marked one: its state once settled, and again a moment later (no late navigation) */
+  const restarted = async (timeout = 60_000) => {
+    const until = Date.now() + timeout
+    while (Date.now() < until) {
+      for (const f of page.frames()) {
+        if (!(await f.evaluate(deckState).catch(() => null))) continue
+        await page.waitForTimeout(1500)
+        const state = await f.evaluate(deckState).catch(() => null)
+        if (state) return { frame: f, state }
+      }
+      await page.waitForTimeout(250)
+    }
+    return { frame: null, state: null }
+  }
+  /** a slide typed after line `after` (1-based) of the editor, a line at a time; it is slide `index + 1` then */
+  const typeSlide = async (after, id, heading) => {
+    await goToLine(page, after)
+    await page.keyboard.press('End')
+    for (const text of ['---', `id: ${id}`, '---', heading, '']) {
+      await page.keyboard.press('Enter')
+      if (text) await page.keyboard.type(text, { delay: 40 })
+      await page.waitForTimeout(600)
+    }
+    current.splice(after, 0, '---', `id: ${id}`, '---', heading, '')
+    return parts().findIndex((p) => p.id === id)
+  }
+  const where = (state) => JSON.stringify(state && { slide: state.slide, navigations: state.navigations, id: state.id })
+
+  // (1) a slide typed after the first, then Ctrl+S
+  const one = await typeSlide(parts()[1].open, 'typed-one', '## Typed one')
+  const meanwhile = await frame.evaluate(() => window.__lysark.engine.currentIndex + 1).catch(() => null)
+  await mark(frame)
+  await page.keyboard.press('Control+S')
+  let next = await restarted()
+  check(
+    meanwhile === 1 && next.state?.slide === one + 1 && next.state.navigations === 1 && next.state.id === 'typed-one',
+    `a slide typed after slide 1, a line at a time (the preview stayed on slide ${meanwhile}), then Ctrl+S: the preview started on the new slide ${one + 1}, with no other first: ${where(next.state)}`,
+  )
+  if (!next.frame) return null
+  frame = next.frame
+
+  // (2) another slide typed, then a slide chosen in the panel (as a link to it does), then Ctrl+S
+  const two = await typeSlide(parts()[one + 1].open, 'typed-two', '## Typed two')
+  const chosenId = 'control-loop'
+  // counted in the text the panel shows, which lacks 'typed-two'
+  const chosen = parts().filter((p) => p.id !== 'typed-two').findIndex((p) => p.id === chosenId)
+  await frame.evaluate((n) => {
+    location.hash = `#${n + 1}`
+  }, chosen)
+  const went = await frame
+    .waitForFunction((n) => window.__lysark.engine.currentIndex === n && !window.__lysark.sceneManager.busy, chosen, { timeout: 20_000 })
+    .then(() => true, () => false)
+  await page.waitForTimeout(800)
+  // back to the editor without moving its cursor, which is still in the new slide
+  await tab('slides.md').click()
+  await page.waitForTimeout(500)
+  await mark(frame)
+  await page.keyboard.press('Control+S')
+  next = await restarted()
+  const stayed = parts().findIndex((p) => p.id === chosenId)
+  check(
+    went && next.state?.slide === stayed + 1 && next.state.navigations === 1 && next.state.id === chosenId,
+    `another slide typed (slide ${two + 1}), slide ${chosen + 1} '${chosenId}' chosen in the panel, then Ctrl+S: the preview stayed on '${chosenId}', slide ${stayed + 1} of the new text: ${where(next.state)}`,
+  )
+  if (!next.frame) return null
+  frame = next.frame
+
+  // (3) another slide typed after the one shown, then ▷
+  const three = await typeSlide(parts()[stayed + 1].open, 'typed-three', '## Typed three')
+  await mark(frame)
+  await page.keyboard.press('F1')
+  await page.waitForSelector('.quick-input-widget input', { timeout: 10_000 })
+  await page.keyboard.type('Open Lysark Preview', { delay: 10 })
+  await page.waitForTimeout(600)
+  await page.keyboard.press('Enter')
+  next = await restarted()
+  check(
+    next.state?.slide === three + 1 && next.state.navigations === 1 && next.state.id === 'typed-three',
+    `another slide typed after the one shown, then ▷: the preview started on the new slide ${three + 1}: ${where(next.state)}`,
+  )
+  if (!next.frame) return null
+  frame = next.frame
+
+  // the typed slides deleted, the last first, and the file saved: the text as it was
+  for (const id of ['typed-three', 'typed-two', 'typed-one']) {
+    const at = current.indexOf(`id: ${id}`) - 1
+    await goToLine(page, at + 1)
+    for (let k = 0; k < 5; k++) await page.keyboard.press('Shift+ArrowDown')
+    await page.keyboard.press('Delete')
+    await page.waitForTimeout(400)
+    current.splice(at, 5)
+  }
+  await mark(frame)
+  await page.keyboard.press('Control+S')
+  next = await restarted()
+  if (!next.frame) {
+    check(false, 'the typed slides deleted and the file saved: the preview loaded afresh')
+    return null
+  }
+  frame = next.frame
+  // the cursor to the first slide, which the preview follows
+  await page.keyboard.press('Control+Home')
+  const first = await frame
+    .waitForFunction(() => {
+      const L = window.__lysark
+      return L.engine.currentIndex === 0 && !L.sceneManager.busy && !L.cameraCtl.active
+    }, null, { timeout: 20_000 })
+    .then(() => true, () => false)
+  check(
+    first && JSON.stringify(next.state.ids) === JSON.stringify(ids),
+    `the typed slides deleted and the file saved: the deck has its ${ids.length} slides again, and the preview followed the cursor to slide 1` +
+      (JSON.stringify(next.state.ids) === JSON.stringify(ids) ? '' : `; its slides: ${JSON.stringify(next.state.ids)}`),
+  )
+  return frame
+}
+
 /** the workbench steps; returns the lines of the report and whether all passed */
 async function drive(page, protocol, namedViews, saveAs, posePanel, savePoseAs, objectHandles, models, textures, modelSize, course, lines) {
   let ok = true
@@ -755,6 +897,9 @@ async function drive(page, protocol, namedViews, saveAs, posePanel, savePoseAs, 
     }, null, { timeout: 20_000 })
     .then(() => true, () => false)
   check(followed, 'the cursor moved to the first slide, and the preview went there')
+  // following the cursor into a slide just typed (extension 0.4.2): leaves the text as it was and
+  // the preview on the first slide, in a page loaded afresh
+  frame = (await checkTypedSlides(page, course, frame, { check, tab })) ?? frame
 
   if (protocol >= 3) {
     const images = await frame.evaluate(() => Object.keys(window.__LYSARK_IMAGES__ ?? {}).sort())
