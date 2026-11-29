@@ -209,9 +209,13 @@ export class CursorNote<E> {
 
   /**
    * a new panel page: gotos posted to the old one won't echo. Also once a page
-   * has started: a goto it got while starting only went into its address, where
-   * the deck started (one it got after the deck was there echoes the slide it
-   * starts on, which panelWent takes as no news)
+   * has started ('shown'): a goto it got while starting only went into its
+   * address, where the deck started, so it has no echo, or one with the slide
+   * it started on, which panelWent takes as no news. (A goto that reached the
+   * deck just after it started, before its 'shown' came, echoes its own slide,
+   * which is then taken as a slide chosen in the panel: the note is forgotten,
+   * which never overrides the panel. Keeping the gotos instead would take a
+   * later choice of that slide in the panel for an echo.)
    */
   newPage(): void {
     this.gotos = []

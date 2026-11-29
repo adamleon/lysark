@@ -197,6 +197,28 @@ describe('CursorNote', () => {
     expect(note.panelWent(2, 0)).toBe(true)
   })
 
+  it('a slide chosen in the panel ends the gotos that had no echo, so choosing one of their slides later is a choice', () => {
+    const note = new CursorNote<typeof editor>()
+    // a goto to 2 that never echoed (the page was on 2 already), then slide 1 chosen in the panel
+    note.posted(2)
+    expect(note.panelWent(1, 2)).toBe(true)
+    // later, with a move noted, slide 2 chosen in the panel
+    note.moved(editor, typed, 7, inNew, shown)
+    expect(note.panelWent(2, 1)).toBe(true)
+    expect(note.pending).toBe(false)
+  })
+
+  it('keeps the last 16 gotos', () => {
+    const note = new CursorNote<typeof editor>()
+    for (let slide = 0; slide <= 16; slide++) note.posted(slide)
+    note.moved(editor, typed, 7, inNew, shown)
+    // the oldest, to slide 0, was dropped: slide 0 now is a choice
+    expect(note.panelWent(0, 16)).toBe(true)
+    note.posted(3)
+    note.moved(editor, typed, 7, inNew, shown)
+    expect(note.panelWent(3, 16)).toBe(false)
+  })
+
   it("a new page's slides are choices: gotos to the old page don't echo", () => {
     const note = new CursorNote<typeof editor>()
     note.posted(2)
@@ -252,6 +274,8 @@ describe('CursorNote', () => {
     // the page keeps the old text and shows it again (a reload by ▷, say): the aim isn't in it
     expect(note.shown(shown, 0)).toBeNull()
     expect(note.pending).toBe(true)
+    // and stays, so a scene file saved that fixes the error (slides.md as last sent) starts there
+    expect(note.slideIn(bad)).toBe(1)
     // fixed and saved
     note.moved(editor, typed, 5, inNew, shown)
     note.resolve(typed, 5, cursorAt(inNew))
@@ -259,7 +283,8 @@ describe('CursorNote', () => {
     expect(note.pending).toBe(false)
   })
 
-  it('files sent with slides.md as last sent name the aim found in that text, never a slide from the cursor', () => {
+  it('a note alone names nothing in files sent without Ctrl+S; after it, files with the same slides.md name its slide', () => {
+    // (files with slides.md as last sent never resolve: only Ctrl+S and ▷ call resolve, in extension.ts)
     const note = new CursorNote<typeof editor>()
     note.moved(editor, typed, 7, inNew, shown)
     // a scene file saved: slides.md as last sent (the panel's), no Ctrl+S: nothing named
