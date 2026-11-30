@@ -302,3 +302,7 @@ WebGL:
 $$e^{i\pi} + 1 = 0$$
 
 ![A two-link arm with joint angles θ₁ and θ₂](images/two-link-arm.svg)
+
+A linked image to a video opens it in a new tab, also from the downloaded file:
+
+[![Robot arm videos on YouTube](images/two-link-arm.svg)](https://www.youtube.com/results?search_query=two+link+robot+arm)

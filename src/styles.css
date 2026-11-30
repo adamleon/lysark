@@ -458,6 +458,40 @@ html.lysark-classroom #stage {
   transform: none;
 }
 
+/* Links in a slide's text can be clicked (docs/links.md); the rest of the
+   text lets clicks through to the 3D view, as the overlay always has. */
+.slide-content a {
+  pointer-events: auto;
+}
+
+/* A linked image that goes to YouTube (a video's thumbnail) gets a play mark.
+   A browser without :has() shows the image without it. */
+.slide-content a:has(> img) {
+  position: relative;
+  display: inline-block;
+}
+
+.slide-content a[href*='youtube.com/']:has(> img)::after,
+.slide-content a[href*='youtu.be/']:has(> img)::after {
+  content: '▶';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  padding-left: 6px;
+  box-sizing: border-box;
+  font-size: 26px;
+  color: var(--text);
+  background: rgba(var(--bg-rgb), 0.72);
+  box-shadow: 0 0 0 2px rgba(var(--text-rgb), 0.5);
+  pointer-events: none;
+}
+
 .slide-widgets {
   pointer-events: auto;
   margin-top: 18px;

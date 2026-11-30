@@ -726,7 +726,7 @@ window.addEventListener('keydown', (e) => {
 // the keyboard-only flow, and a MOVED touch is left to OrbitControls — so
 // touch-drag still orbits the camera while a clean tap navigates. Interactive UI
 // (widgets, debug panel, presenter modals) is excluded so its controls stay tappable.
-const NAV_IGNORE = 'input, textarea, select, button, [contenteditable], .slide-widgets, .panel, .overview, .help-card'
+const NAV_IGNORE = 'a, input, textarea, select, button, [contenteditable], .slide-widgets, .panel, .overview, .help-card'
 let tapX = 0
 let tapY = 0
 let tapNav = false

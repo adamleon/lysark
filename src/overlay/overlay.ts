@@ -125,6 +125,13 @@ export class Overlay {
       })
     }
 
+    // a link to a web page opens in a new tab, which also works from the
+    // downloaded lecture file (docs/links.md); a link to a slide (#3) stays
+    for (const a of content.querySelectorAll<HTMLAnchorElement>('a[href^="http://"], a[href^="https://"]')) {
+      a.target = '_blank'
+      a.rel = 'noopener'
+    }
+
     const live: WidgetHandle[] = []
     if (slide.widgets.length > 0) {
       const widgetBox = document.createElement('div')
