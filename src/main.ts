@@ -17,7 +17,7 @@ import type { IkSolver } from './robotics/ik'
 import { Overlay, type WidgetHandle } from './overlay/overlay'
 import { AnchorLayer } from './overlay/anchor-layer'
 import { Presenter } from './overlay/presenter'
-import { MotionSystem, type PidChannel } from './engine/motion-system'
+import { MotionSystem, SpringChannel, type PidChannel } from './engine/motion-system'
 import { SceneManager } from './engine/scene-manager'
 import { SlideEngine } from './engine/slide-engine'
 import { channelNamed, parseBinding, readField } from './engine/channel-binding'
@@ -155,6 +155,12 @@ controls.target.set(0, 0.45, 0)
 controls.enableDamping = true
 
 const cameraCtl = new CameraController(sceneLayer.camera, motion, controls.target.clone())
+
+// the split layout's shift of the view (docs/layouts.md), on the camera's spring, so it
+// moves with the camera's flight; motion.settled() waits for it, as the PDF export does
+const viewShift = motion.add('view.shift', new SpringChannel({ x0: 0, spring: cameraCtl.spring }))
+/** a scene boundary was crossed: the next slide's shift jumps, under the crossfade */
+let shiftSnaps = true
 
 // flush frozen orbit damping so residual flick inertia can't replay after a
 // flight or over a boundary snap; the non-damping update applies and zeroes
@@ -327,7 +333,10 @@ function createWidget(spec: WidgetSpec): WidgetHandle | null {
       el: createToggle({
         labels: spec.labels,
         heading: spec.label,
+        // the choice made on this slide, also when the slide is built again (the panel's C)
+        initial: toggleSolid,
         onToggle: (solidIndex) => {
+          toggleSolid = solidIndex
           const active = sceneManager.active as unknown as { setSolid?: (i: number) => void } | null
           active?.setSolid?.(solidIndex)
           ensureTicking()
@@ -497,6 +506,8 @@ let trajArmed = false // engaged only after PID has eased the robot(s) to q₀
 let trajArmStart = 0
 let trajT0 = 0
 let trajS = 0
+/** which robot the comparison toggle shows solid; back to the first on entering a slide */
+let toggleSolid = 0
 // `time` control (comparison slide): a normalized time u the transport drives
 let trajRunning = true
 let trajTime = 0
@@ -551,6 +562,7 @@ function applyTrajectory(slide: CompiledSlide, binding: SceneInstance | null): v
   trajSpec = spec
   trajTracks = tracks
   trajS = 0
+  toggleSolid = 0
   trajRunning = true // `time` slides auto-play on entry; the transport can pause
   trajTime = 0
   trajDir = 1
@@ -680,12 +692,20 @@ const engine = new SlideEngine({
   applyAnchors,
   applyIdle,
   applyTrajectory,
-  onSceneChange: (binding) => rebuildDebugSceneSection(binding),
+  onSceneChange: (binding) => {
+    shiftSnaps = true
+    rebuildDebugSceneSection(binding)
+  },
   onSlideChange: (index, slide) => {
     hideSplash()
     presenter.setSlide(index)
-    // the split layout centres the scene in the right half (docs/layouts.md)
-    sceneLayer.setViewShift(slide.layout === 'split' ? 0.25 : 0)
+    // the split layout centres the scene in the right half (docs/layouts.md): the shift
+    // moves on the camera's spring within a scene, and jumps where the scene changes
+    // (under the crossfade) or on a slide without one
+    const shift = slide.layout === 'split' ? 0.25 : 0
+    if (shiftSnaps || !slide.scene) viewShift.reset(shift)
+    else viewShift.target = shift
+    shiftSnaps = false
   },
 })
 
@@ -730,7 +750,19 @@ const NAV_IGNORE = 'a, input, textarea, select, button, [contenteditable], .slid
 let tapX = 0
 let tapY = 0
 let tapNav = false
+// the link a press began on: a click follows a link only if the press began on it, so the tap
+// that reveals a step doesn't open the link that the step puts under the finger (docs/links.md)
+let pressedLink: Element | null = null
+window.addEventListener(
+  'click',
+  (e) => {
+    const link = e.target instanceof Element ? e.target.closest('a') : null
+    if (link && link !== pressedLink) e.preventDefault()
+  },
+  true,
+)
 window.addEventListener('pointerdown', (e) => {
+  pressedLink = e.target instanceof Element ? e.target.closest('a') : null
   tapNav = e.pointerType === 'touch' && !(e.target instanceof HTMLElement && e.target.closest(NAV_IGNORE))
   tapX = e.clientX
   tapY = e.clientY
@@ -925,6 +957,7 @@ function frame(now: number, dt: number): void {
   badge.classList.toggle('settled', settled && !unstable)
   badge.classList.toggle('unstable', unstable)
 
+  sceneLayer.setViewShift(Math.abs(viewShift.x) < 1e-4 ? 0 : viewShift.x)
   const sceneVisible = sceneManager.active !== null || sceneManager.busy
   if (sceneVisible) sceneLayer.render()
 

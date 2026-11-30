@@ -3,6 +3,8 @@ export interface ToggleOptions {
   labels: [string, string]
   /** optional caption above the button */
   heading?: string
+  /** the index shown solid at first (0 when not given): the choice kept while a slide is rebuilt */
+  initial?: number
   /** called with the index now shown SOLID (0 or 1), including once on create */
   onToggle: (solidIndex: number) => void
 }
@@ -27,7 +29,7 @@ export function createToggle(opts: ToggleOptions): ToggleHandle {
     el.appendChild(cap)
   }
 
-  let solid = 0
+  let solid = opts.initial === 1 ? 1 : 0
   const btn = document.createElement('button')
   btn.type = 'button'
   btn.className = 'widget-toggle-btn'
@@ -40,7 +42,7 @@ export function createToggle(opts: ToggleOptions): ToggleHandle {
     opts.onToggle(solid)
   })
   render()
-  opts.onToggle(solid) // sync the scene to the initial (solid = 0) state
+  opts.onToggle(solid) // sync the scene to the initial state
 
   el.appendChild(btn)
   return { el }

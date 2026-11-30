@@ -110,7 +110,13 @@ export function createToolHandle(grip: () => ToolGrip | null): ToolHandle {
     // another slide or robot, or the slides' overview opened: the drag ends there
     if (drag && (!g || g.key !== drag.key)) end(false)
     if (g && drag) follow(g)
-    const at = g ? screenOf(g, g.tool()) : null
+    const onScreen = g ? screenOf(g, g.tool()) : null
+    // a tool off the view (in the bars around the panel's 16:9 stage) has no ring, unless dragged
+    const rect = g ? g.canvas.getBoundingClientRect() : null
+    const at =
+      onScreen && rect && (drag || (onScreen.x >= rect.left && onScreen.x <= rect.right && onScreen.y >= rect.top && onScreen.y <= rect.bottom))
+        ? onScreen
+        : null
     if (at) {
       el.style.display = 'block'
       el.style.left = `${at.x}px`

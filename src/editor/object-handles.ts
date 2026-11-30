@@ -269,6 +269,12 @@ export function createObjectHandles(read: () => ObjectsState, top: () => number)
     list.replaceChildren(...handles.map((h) => h.row))
   }
 
+  /** whether a screen point is over the 3D view (not in the bars around the panel's 16:9 stage) */
+  function insideCanvas(canvas: HTMLElement, p: { x: number; y: number }): boolean {
+    const rect = canvas.getBoundingClientRect()
+    return p.x >= rect.left && p.x <= rect.right && p.y >= rect.top && p.y <= rect.bottom
+  }
+
   /** where a world point is on screen; null behind the camera */
   function screenOf(view: NonNullable<ObjectsState['view']>, p: THREE.Vector3): { x: number; y: number } | null {
     const ndc = p.clone().project(view.camera)
@@ -484,7 +490,9 @@ export function createObjectHandles(read: () => ObjectsState, top: () => number)
       const text = place ? placeText(place) : ''
       if (h.value.textContent !== text) h.value.textContent = text
       const view = s.view
-      const p = view && o ? screenOf(view, ringPoint(o)) : null
+      const onScreen = view && o ? screenOf(view, ringPoint(o)) : null
+      // a ring off the view (in the bars around the panel's 16:9 stage) isn't shown, unless dragged
+      const p = onScreen && (drag?.name === h.object || insideCanvas(view!.canvas, onScreen)) ? onScreen : null
       for (const el of [h.ring, h.label]) el.style.display = p ? 'block' : 'none'
       h.knob.style.display = p && o?.turnable ? 'block' : 'none'
       if (!p || !o || !view) continue

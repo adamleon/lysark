@@ -111,13 +111,15 @@ body {
    fills the window; the editor panel can give it a fixed 16:9 size. Its
    containment makes it the frame of every position: fixed box inside it (the
    layers below, the title band, the presenter's counter and overview), and
-   `cqw` below is a hundredth of its width, as `vw` is of the window's. */
+   `cqw` below is a hundredth of its width, as `vw` is of the window's. It clips
+   what reaches past its edges by paint containment, not overflow: hidden, which
+   would make it a box that focus (Tab) or find-in-page could scroll, taking
+   the whole deck with it. */
 #stage {
   position: fixed;
   inset: 0;
-  overflow: hidden;
   container-type: size;
-  contain: layout size style;
+  contain: strict;
 }
 
 #scene-layer,
@@ -136,6 +138,15 @@ body {
   place-items: center;
   background: var(--bg);
   transition: opacity 250ms ease;
+  /* after 10 s it fades by itself, even if the lecture's script failed to run */
+  animation: lysark-splash-out 250ms ease 10s forwards;
+}
+
+@keyframes lysark-splash-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
 }
 
 #lysark-splash.gone {
@@ -158,12 +169,16 @@ body {
   width: 36px;
   height: 36px;
   opacity: 0;
+  /* hidden, it isn't drawn at all: its SVG animates forever, which would
+     otherwise keep the browser painting on a slide that is at rest */
+  visibility: hidden;
   pointer-events: none;
   z-index: 6;
 }
 
 .busy-mark.shown {
   opacity: 0.85;
+  visibility: visible;
   transition: opacity 200ms ease;
 }
 
@@ -309,6 +324,14 @@ html.lysark-classroom #stage {
 .slide-content.layout-panel {
   top: 92px;
   bottom: auto;
+}
+
+/* A heading inside a column stays in its column; only the slide's title (a
+   ## before the first column line) goes to the title band above. */
+.slide-content .slide-column h2 {
+  position: static;
+  margin: 0 0 14px;
+  text-align: inherit;
 }
 
 /* Split layout (docs/layouts.md): the text in the left half, below the title
@@ -459,9 +482,15 @@ html.lysark-classroom #stage {
 }
 
 /* Links in a slide's text can be clicked (docs/links.md); the rest of the
-   text lets clicks through to the 3D view, as the overlay always has. */
+   text lets clicks through to the 3D view, as the overlay always has. A link
+   in a reveal step not shown yet, or on a slide fading out, takes no clicks. */
 .slide-content a {
   pointer-events: auto;
+}
+
+.slide-content .fragment:not(.visible) a,
+.slide-content:not(.shown) a {
+  pointer-events: none;
 }
 
 /* A linked image that goes to YouTube (a video's thumbnail) gets a play mark.
