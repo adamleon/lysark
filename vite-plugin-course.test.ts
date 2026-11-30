@@ -60,9 +60,11 @@ describe("a course's lysark/ folder in the build", () => {
   it("adds the theme's CSS to the end of the engine's stylesheet, and to nothing else", () => {
     const root = course({ 'lysark/theme.yaml': "colors:\n  accent: '#0b6bcb'\n" })
     expect(transform(root, STYLES)?.code).toBe(
-      "/* the engine */\n/* lysark/theme.yaml */\n:root:not([data-theme='print']) {\n  --accent: #0b6bcb;\n  --accent-rgb: 11, 107, 203;\n}\n",
+      "/* the engine */\n/* lysark/theme.yaml */\n:root:where(:not([data-theme='print'])) {\n  --accent: #0b6bcb;\n  --accent-rgb: 11, 107, 203;\n}\n",
     )
     expect(transform(root, `${STYLES}?direct`)?.code).toContain('--accent: #0b6bcb;')
+    // Windows: Vite's ids have the disk's letter case, the engine's folder the case typed in the shell
+    if (process.platform === 'win32') expect(transform(root, STYLES.toUpperCase())?.code).toContain('--accent: #0b6bcb;')
     expect(transform(root, '/elsewhere/src/styles.css')).toBeNull()
     // without a theme the stylesheet is left as it is
     expect(transform(course({}), STYLES)).toBeNull()

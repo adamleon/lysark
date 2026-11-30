@@ -24,7 +24,7 @@
   --text: #f3eee7; /* primary text: warm cream ("white") */
   --text-rgb: 243, 238, 231;
   --text-dim: #9e97a1; /* secondary text */
-  --accent: #ff3b3b; /* the first accent: bright red: headings, chrome, the robot */
+  --accent: #ff3b3b; /* the first accent: bright red: slide titles, widgets, scene labels */
   --accent-rgb: 255, 59, 59;
   --accent-2: #f5c542; /* the second accent, warm gold, and the "moving" state */
   --accent-2-rgb: 245, 197, 66;
@@ -74,9 +74,12 @@
 
 /* The light palette: the PDF's (lysark-v2.md step 2), and a theme's with
    `base: light` (the build sets data-palette): white page and 3D background,
-   dark text, and accents dark enough to read on white and print. */
-:root[data-theme='print'],
-:root[data-palette='light'] {
+   dark text, and accents dark enough to read on white and print. The
+   attributes are inside :where(), so the rule counts as much as a plain
+   `:root` and the order decides: this block over the dark one above, a
+   course's theme over both, and its custom.css, loaded last, over all
+   (docs/course-files.md). */
+:root:where([data-theme='print'], [data-palette='light']) {
   color-scheme: light;
   --background: #ffffff;
   --background-rgb: 255, 255, 255;
@@ -125,6 +128,9 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
+  /* the body's own, not only inherited: the VS Code panel's page has a
+     stylesheet of its own that sets the body's font */
+  font-family: var(--font-text);
   background: var(--background);
   color: var(--text);
 }
@@ -413,9 +419,15 @@ html.lysark-classroom #stage {
   font-family: var(--font-headings);
 }
 
+/* the rest is what a browser gives code anyway, said here because the VS Code
+   panel's page has a stylesheet of its own that colours and pads it */
 .slide-content code,
 .slide-content pre {
   font-family: var(--font-code);
+  color: inherit;
+  background: none;
+  padding: 0;
+  border-radius: 0;
 }
 
 /* the plots' titles and legends (uPlot's own font otherwise); their axes'

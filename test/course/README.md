@@ -2,8 +2,9 @@
 
 A course with its own files in `lysark/` set away from the defaults, so engine CI sees them reach
 what a course builds (docs/course-files.md): `course.yaml` (the language nb), `theme.yaml` (an
-accent, a plot colour, a headings font and the PDF's accent) and `custom.css` (a rule, and an
-image over Vite's 4 kB inline limit, `mark.svg`). CI copies this folder, installs the packed engine
+accent, a plot colour, a headings font and the PDF's accent) and `custom.css` (the plot colour
+again, which must win, a rule, and two images over Vite's 4 kB inline limit, `lysark/mark.svg`
+and `assets/stripe.svg`). CI copies this folder, installs the packed engine
 into it as a course installs it, builds the `course-files` lecture and the editor runtime, and
 runs `scripts/check-test-course.mjs` on them.
 

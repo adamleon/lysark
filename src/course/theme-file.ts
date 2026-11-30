@@ -14,8 +14,8 @@ export const THEME_FILE = 'lysark/theme.yaml'
 
 /**
  * The colours a theme can set: the public names, kept across engine versions.
- * Each is the token `--<name>` in src/styles.css; src/theme-tokens.test.ts
- * checks they are all there.
+ * Each is the token `--<name>` in src/styles.css; theme-tokens.test.ts (at
+ * the top of the repo) checks they are all there.
  */
 export const THEME_COLORS = [
   // the page
@@ -115,14 +115,24 @@ function normalHex(value: string): string {
   return hex.length === 4 ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}` : hex
 }
 
+/**
+ * true for a list of font names as CSS writes it, which can go into a rule as
+ * it is: no ; { } < > \ (they end the rule or the page's style), no brackets or
+ * comment marks (an unclosed one would swallow the rules after it), and quotes
+ * that close
+ */
+function fontList(value: string): boolean {
+  if (/[;{}<>\\()[\]]|\/\*|\*\//.test(value)) return false
+  return (value.match(/"/g) ?? []).length % 2 === 0 && (value.match(/'/g) ?? []).length % 2 === 0
+}
+
 function readFonts(file: YamlFile, node: Node | null): Partial<Record<ThemeFont, string>> {
   const out: Partial<Record<ThemeFont, string>> = {}
   const map = mapping(file, node, 'fonts')
   if (!map) return out
   for (const [name, pair] of knownPairs(file, map, THEME_FONTS, 'a theme font')) {
     const value = isScalar(pair.value) ? pair.value.value : undefined
-    // a font list as CSS writes it; ; { } < > \ would end the rule it goes into
-    if (typeof value !== 'string' || value.trim() === '' || /[;{}<>\\]/.test(value)) {
+    if (typeof value !== 'string' || value.trim() === '' || !fontList(value)) {
       file.fail(
         isEmpty(pair.value) ? pair.key : pair.value,
         `'${name}' is a list of font names, as CSS writes it, such as: Inter, system-ui, sans-serif`,
@@ -178,11 +188,14 @@ function declarations(colors: Partial<Record<ThemeColor, string>>): string[] {
 
 /**
  * The theme as CSS, loaded after src/styles.css. The engine's palettes are
- * there: the dark one on `:root`, the light one on `:root[data-theme='print']`
- * (the PDF) and `:root[data-palette='light']` (a theme with `base: light`). A
- * dark theme's colours are for the screen only, so the PDF keeps the light
- * palette; a light theme's are for both. The print colours come last, for
- * the PDF. Empty for a theme that sets nothing.
+ * there: the dark one on `:root`, the light one for the PDF
+ * (`data-theme='print'`) and for a theme with `base: light`
+ * (`data-palette='light'`). A dark theme's colours are for the screen only, so
+ * the PDF keeps the light palette; a light theme's are for both. The print
+ * colours come last, for the PDF. Every rule counts as much as a plain `:root`
+ * (the attributes are inside :where()), so the order decides, and custom.css,
+ * loaded after this, wins with a plain `:root` rule. Empty for a theme that
+ * sets nothing.
  */
 export function themeCss(theme: Theme): string {
   const rules: string[] = []
@@ -193,7 +206,10 @@ export function themeCss(theme: Theme): string {
     ':root',
     THEME_FONTS.filter((name) => theme.fonts[name]).map((name) => `  --font-${name}: ${theme.fonts[name]};`),
   )
-  rule(theme.base === 'light' ? ":root[data-palette='light']" : ":root:not([data-theme='print'])", declarations(theme.colors))
-  rule(":root[data-theme='print']", declarations(theme.print))
+  rule(
+    theme.base === 'light' ? ":root:where([data-palette='light'])" : ":root:where(:not([data-theme='print']))",
+    declarations(theme.colors),
+  )
+  rule(":root:where([data-theme='print'])", declarations(theme.print))
   return rules.length > 0 ? `/* ${THEME_FILE} */\n${rules.join('\n')}\n` : ''
 }

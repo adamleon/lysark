@@ -55,6 +55,16 @@ built in. Each theme name is its CSS token (`accent` is `--accent`), so the toke
 lecture content were renamed (`--bg` to `--background`, `--cheese` to `--accent-2`, and five
 more, no colour changed; theme-tokens.test.ts fails on a token used and not defined), and
 `--surface`, `--link` and the three font tokens are new. The plots' labels use the text font.
+A review of both parts (four readers, each finding checked by a second agent) found six real
+problems, all fixed: on Windows the theme was dropped without a word when the course was opened
+with another letter case than the disk's (`cd c:\users\...`), as Vite's ids have the disk's case;
+custom.css's `:root` tokens lost to the palettes' and theme's more specific rules, though the note
+said custom.css wins (the rules now have their conditions in `:where()`, so the order decides); in
+the VS Code panel, VS Code's own stylesheet set the body's font and coloured inline code; an image
+custom.css names from outside `lysark/` became a file in the editor runtime, which the panel
+can't show (every image is built in now); a font value with an unclosed bracket, comment or quote
+swallowed the rules after it; and the note was wrong about what `accent` colours and that a
+course without the files looks as before (its robotics widgets' words turn English).
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**

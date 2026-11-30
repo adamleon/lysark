@@ -34,8 +34,10 @@ import { createBusyMark } from './overlay/busy-mark'
 import course from 'virtual:lysark-course'
 
 // the course's language, for the engine's own words, before any widget is made
-// (lysark/course.yaml, docs/course-files.md)
+// (lysark/course.yaml, docs/course-files.md); the student file's <html lang>
+// has it from the build, the editor panel's page gets it here
 setLanguage(course.language)
+document.documentElement.lang = course.language
 // before anything reads a colour (src/theme.ts); a course theme with base: light
 // turns on the light palette
 initTheme(course.palette)

@@ -2,7 +2,7 @@
 # differ from the engine's, so CI sees each kind reach the lecture.
 colors:
   accent: '#0b6bcb'
-  plot-1: '#123456'
+  plot-1: '#123456' # custom.css sets it again, and wins
 fonts:
   headings: Georgia, serif
 print:

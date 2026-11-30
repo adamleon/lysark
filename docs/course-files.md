@@ -11,7 +11,11 @@ lysark/
   custom.css    any CSS, at your own risk (the advanced level), and the files it names
 ```
 
-Every file is optional: without it, the engine's defaults. A course with none looks as before.
+Every file is optional: without it, the engine's defaults. A course with none looks as before,
+with two changes this step makes for every course: the engine's own words are English unless
+course.yaml says otherwise (the robotics widgets' words were Norwegian before, so a course using
+them needs `language: nb` to keep them), and links in slide text have the `--link` colour instead
+of the browser's own.
 
 ## The course setting file: lysark/course.yaml
 
@@ -68,9 +72,10 @@ print:                # the PDF's colours, on top of the engine's light palette
 
 - **`colors`**: each as `'#rrggbb'` (or `'#rgb'`), in quotes. The names:
   - the page: `background` (also the 3D view's), `surface` (panels and cards), `control` and
-    `control-hover` (buttons), `text`, `text-dim`, `accent` (headings, the slide counter, the
-    robot's highlights), `accent-2` (the second accent, and "moving"), `good` (bold text,
-    "settled"), `bad` ("unstable"), `link`;
+    `control-hover` (buttons), `text`, `text-dim`, `accent` (the slide titles, the widgets'
+    buttons, sliders and readouts, the overview's selection, a plot's main line, the labels in
+    the scene), `accent-2` (the second accent, and "moving"), `good` (bold text, "settled"),
+    `bad` ("unstable"), `link`;
   - the 3D view: `grid`, `grid-minor`, `axis-x`, `axis-y`, `axis-z` (a frame's axes), and the
     colours objects in scene files can have, `object-grey`, `object-white`, `object-black`,
     `object-red`, `object-yellow`, `object-green`, `object-blue`, `object-wood`, `object-metal`;
@@ -100,8 +105,8 @@ lysark/theme.yaml, line 4: 'acent' isn't a theme colour. Did you mean 'accent'? 
 ## Your own CSS: lysark/custom.css (the advanced level)
 
 Any CSS, loaded after the engine's styles and the theme, so it wins. It can set every token
-(`--border`, `--shadow-text` and the others the theme file doesn't name), restyle anything, and
-bring a font of the course's own:
+(`--border`, `--shadow-text` and the others the theme file doesn't name, or a theme name again),
+restyle anything, and bring a font of the course's own:
 
 ```css
 /* lysark/custom.css */
@@ -117,11 +122,18 @@ bring a font of the course's own:
 }
 ```
 
-Files it names with `url()` are found next to it (`lysark/fonts/course-sans.woff2`) and built into
-the lecture file, so it still opens offline. **At your own risk:** the engine's class names
-(`.slide-content`, `.layout-split`, …) are not a promise and may change in any engine version; the
-theme names above are. The PDF uses custom.css too; a rule for the PDF only goes under
-`:root[data-theme='print']`.
+Files it names with `url()` are found from where it is (`lysark/fonts/course-sans.woff2`, or
+`../assets/x.png` from the course's shared `assets/`) and built into the lecture file, so it still
+opens offline. **At your own risk:** the engine's class names (`.slide-content`, `.layout-split`,
+…) are not a promise and may change in any engine version; the theme names above are.
+
+A token set on `:root` in custom.css wins on screen and in the PDF, over the engine's palettes
+and the theme (their rules count as much as a plain `:root`, so the one loaded last wins). For the
+screen only, write it under `:root:not([data-theme='print'])`; for the PDF only, under
+`:root[data-theme='print']`. The colours the stylesheet also uses with transparency (`background`,
+`surface`, `text`, `accent`, `accent-2`, `good`) have a twin with the colour's three numbers, which
+custom.css sets along with it: `--accent: #0b6bcb; --accent-rgb: 11, 107, 203;` (theme.yaml makes
+the twin itself).
 
 ## How the theme reaches the lecture
 
@@ -129,23 +141,37 @@ theme names above are. The PDF uses custom.css too; a rule for the PDF only goes
   CSS it makes (`themeCss`) to the end of the engine's stylesheet; it imports `custom.css` last of
   all, so its rules come after everything else. A light theme also sets `data-palette="light"` on
   the page, which turns the engine's light palette on (the block the PDF uses, src/styles.css);
-  `initTheme` (src/theme.ts) sets it too, for the editor panel's page.
+  `initTheme` (src/theme.ts) sets it too, for the editor panel's page. The palettes' and the
+  theme's rules have their conditions inside `:where()` (`:root:where([data-palette='light'])`),
+  so each counts as much as a plain `:root` and the order they are loaded in decides; `:where()`
+  is in every browser since 2021 (Chrome 88, Firefox 78, Safari 14).
+- The engine's folders are compared without regard to letter case on Windows: Vite names files
+  with the disk's case, and a course opened as `cd c:\users\...` has another, which would have
+  dropped the theme without a word (found by the review, 2026-11-30).
 - The editor runtime is a site of files, where Vite would make a file of each image or font over
-  4 kB; the panel's page takes images only as `data:` (src/editor/panel-page.js). So the files
-  custom.css names are built into the editor runtime's CSS too, as they are into the lecture
-  file (`config` in vite-plugin-course.ts).
+  4 kB; the panel's page takes images only as `data:` (src/editor/panel-page.js). So in the
+  editor runtime every image is built into its CSS, wherever the course keeps it, and so is every
+  file in `lysark/`, as everything is in the lecture file (`config` in vite-plugin-course.ts);
+  KaTeX's fonts stay files, which the panel takes from the course site. The panel's page also
+  has a stylesheet of VS Code's that sets the body's font, so src/styles.css sets the theme's
+  font on the body itself, and the runtime sets the page's `lang`, which the panel's page doesn't
+  have from the build.
 - Scripts read a colour or a font when they draw (`themeColor`, `themeFont` in src/theme.ts), so
   plots, the 3D background and the grid follow the theme; the plots' labels, which were always
   `11px system-ui`, now use the `text` font.
 - The token names were reviewed for this (2026-11-30): the names that told what a lecture used
-  them for became names of what they are. `--bg` is `--background`, `--cheese` `--accent-2`,
+  them for became names of what they are. `--bg` is `--background` (and `--bg-rgb`
+  `--background-rgb`), `--cheese` `--accent-2` (and `--cheese-rgb` `--accent-2-rgb`),
   `--surface-hi` and `--surface-hi2` `--control` and `--control-hover`, `--grid-major` `--grid`,
   `--frame-x/y/z` `--axis-x/y/z`, `--plot-v` `--plot-velocity`, `--plot-joint-1..6` `--plot-1..6`.
-  New: `--surface` (the panels' colour as `#rrggbb`), `--link` (links had the browser's own blue,
-  dark on the dark page), and `--font-text`, `--font-headings`, `--font-code`. No colour changed.
-  A course whose slides used an old name in their HTML would lose that colour; AIS2105's don't,
-  and the demo's one use is renamed. `src/theme-tokens.test.ts` fails on any token the engine
-  uses that the stylesheet doesn't define.
+  New: `--surface` (the panels' colour as `#rrggbb`), `--link` (links had the browser's own link
+  colour), and `--font-text`, `--font-headings`, `--font-code`. No colour changed: the demo and
+  Baneplanlegging have the same computed style on every element of every slide, on screen and in
+  the PDF's colours, but for the link's colour and the plots' font (the theme's text font,
+  `system-ui` first, as uPlot's own was). A course whose slides used an old name in their HTML
+  would lose that colour; AIS2105's don't, and the demo's one use is renamed.
+  `theme-tokens.test.ts` (at the top of the repo, as it reads src/styles.css from disk) fails on
+  any token the engine uses that the stylesheet doesn't define.
 - The 3D scenes' own materials and lights keep their colours in code until the named looks (step
   15), as CLAUDE.md says; the objects in scene files already follow the theme.
 
@@ -163,15 +189,16 @@ theme names above are. The PDF uses custom.css too; a rule for the PDF only goes
   `lysark/` reaches the panel after a push, as any change to the editor runtime does.
 - **Course CI.** A lecture's version now includes the `lysark/` folder (`lectureVersion` in
   `scripts/site.mjs`), so a change to any file there (the settings, the theme, custom.css and its
-  fonts and images) rebuilds every lecture. The index page reads the
-  language itself (`courseLanguage`); on a file the build refuses it stays in English, and the
-  failed lectures' annotations name the problem.
+  fonts and images) rebuilds every lecture. The index page reads the language itself
+  (`courseLanguage`): when the file can't be read or its `language` isn't one of the languages,
+  the index page is in English, and the failed lectures' annotations name the problem.
 - **`lysark dev`** loads the page again when course.yaml, theme.yaml or custom.css changes, or
   one of them is made or removed.
 - **Engine CI** builds the engine's test course (`test/course`: course.yaml says `nb`, and it has
-  a theme and a custom.css with an image) with the engine installed as a course installs it, and
-  checks that each reaches its lecture, on screen and in the PDF's colours, and its editor
-  runtime (`scripts/check-test-course.mjs`).
+  a theme, and a custom.css that sets a token the theme sets too and names two images, one in
+  `lysark/` and one in `assets/`) with the engine installed as a course installs it, and checks
+  that each reaches its lecture, on screen and in the PDF's colours, and its editor runtime
+  (`scripts/check-test-course.mjs`).
 
 `src/course/language.js` is plain JavaScript, like `src/editor/panel-page.js`, because
 `scripts/site.mjs` runs in Node, which doesn't run TypeScript from inside a course's

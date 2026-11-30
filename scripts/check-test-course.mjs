@@ -6,7 +6,7 @@
 // PDF's colours, and the editor runtime built in that course. Run after
 // `lysark build course-files` and `lysark editor-build` in a copy of the test
 // course. Fails with a list of what is wrong.
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { launchChromium } from './browser.mjs'
@@ -49,7 +49,7 @@ try {
     }
   })
   expect(look.accent === '#0b6bcb' && look.accentRgb === '11, 107, 203', `the theme's accent is the deck's (got ${look.accent}, ${look.accentRgb})`)
-  expect(look.plot1 === '#123456', `the theme's plot-1 is the deck's (got ${look.plot1})`)
+  expect(look.plot1 === '#654321', `custom.css's plot-1 wins over the theme's (got ${look.plot1})`)
   expect(/^Georgia/.test(look.headings), `headings are in the theme's font (got ${look.headings})`)
   expect(look.letterSpacing !== 'normal' && look.letterSpacing !== '0px', `custom.css's rule is used (letter-spacing ${look.letterSpacing})`)
   expect(look.mark.startsWith('url("data:image/svg+xml'), `custom.css's image is built into the file (got ${look.mark.slice(0, 40)}…)`)
@@ -65,6 +65,11 @@ try {
     .then((el) => el.textContent())
     .catch(() => null)
   expect(title === 'Tidsskalering – cubic', `a curve without a title has the course's words, 'Tidsskalering – cubic' (got '${title}')`)
+  const stripe = await page.evaluate(() => {
+    const h2 = document.querySelector('.slide-content.shown h2')
+    return h2 ? getComputedStyle(h2, '::after').backgroundImage : ''
+  })
+  expect(stripe.startsWith('url("data:image/svg+xml'), `custom.css's image from assets/ is built into the file (got ${stripe.slice(0, 40)}…)`)
   expect(errors.length === 0, `the lecture runs without errors${errors.length ? `: ${errors.join('; ')}` : ''}`)
 
   // the PDF's look: the print colours from theme.yaml, on the engine's light palette
@@ -83,9 +88,8 @@ try {
   await browser.close()
 }
 
-// the editor runtime built in the course: the panel shows the course's settings too
-const index = join(editorDir, 'index.html')
-expect(existsSync(index) && /<html lang="nb"/.test(readFileSync(index, 'utf8')), "the editor runtime's page has the course's language")
+// the editor runtime built in the course: the panel shows the course's settings
+// too (the panel's page is the extension's own, so the runtime sets its lang)
 const scripts = readdirSync(join(editorDir, 'assets')).filter((f) => f.endsWith('.js'))
 expect(
   // the settings module, minified: {language:"nb"}
@@ -100,8 +104,9 @@ expect(/--accent:\s*#0b6bcb/.test(styles), "the editor runtime has the course's 
 expect(/letter-spacing:\s*\.12em/.test(styles), "the editor runtime has the course's custom.css")
 // the panel's page takes images only as data: (src/editor/panel-page.js)
 expect(
-  styles.includes('data:image/svg+xml') && !readdirSync(join(editorDir, 'assets')).some((f) => f.startsWith('mark')),
-  "custom.css's image is built into the editor runtime's CSS, not a file of its own",
+  (styles.match(/data:image\/svg\+xml/g) ?? []).length >= 2 &&
+    !readdirSync(join(editorDir, 'assets')).some((f) => f.startsWith('mark') || f.startsWith('stripe')),
+  "custom.css's images, from lysark/ and from assets/, are built into the editor runtime's CSS, not files of their own",
 )
 
 if (problems.length > 0) {

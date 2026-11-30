@@ -1,14 +1,27 @@
 /* The test course's own CSS (docs/course-files.md): loaded after the engine's
-   styles and the theme, so its rules win, and an image it names is built in. */
+   styles and the theme, so its rules win, tokens included, and the images it
+   names are built in, from lysark/ and from the course's assets/. */
+:root {
+  /* theme.yaml sets plot-1 too: this one wins */
+  --plot-1: #654321;
+}
+
 .slide-content h1 {
   letter-spacing: 0.12em;
 }
 
-.slide-content h1::after {
+.slide-content h1::after,
+.slide-content h2::after {
   content: '';
   display: inline-block;
   width: 16px;
   height: 16px;
   margin-left: 12px;
   background: url('mark.svg') no-repeat center / contain;
+}
+
+.slide-content h2::after {
+  width: 24px;
+  height: 8px;
+  background-image: url('../assets/stripe.svg');
 }

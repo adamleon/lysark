@@ -39,9 +39,22 @@ export function courseTheme(courseRoot: string): Theme {
   return readTheme(existsSync(file) ? readFileSync(file, 'utf8') : '')
 }
 
+/**
+ * a path as compared: Windows paths ignore letter case, and Vite's module ids
+ * have the disk's case while the roots here have the case typed in the shell
+ * (`cd c:\users\...`), so an exact comparison could miss and drop the theme
+ */
+const comparable = (path: string): string => {
+  const normal = normalizePath(path.split('?')[0])
+  return process.platform === 'win32' ? normal.toLowerCase() : normal
+}
+
+/** images, which the editor panel's page takes only as data: (src/editor/panel-page.js) */
+const IMAGE = /\.(png|jpe?g|gif|webp|avif|svg|bmp|ico)$/i
+
 export function coursePlugin({ courseRoot, engineRoot }: { courseRoot: string; engineRoot: string }): Plugin {
   const folder = normalizePath(join(courseRoot, 'lysark'))
-  const styles = normalizePath(join(engineRoot, 'src', 'styles.css'))
+  const styles = comparable(join(engineRoot, 'src', 'styles.css'))
   const custom = join(courseRoot, CUSTOM_CSS)
 
   return {
@@ -52,11 +65,16 @@ export function coursePlugin({ courseRoot, engineRoot }: { courseRoot: string; e
     config(_, { mode }) {
       // The editor runtime is a site of files, where Vite makes a file of each
       // asset over 4 kB. The panel's page takes images only as data:
-      // (src/editor/panel-page.js), so the course's own (custom.css's url()s)
-      // are built in, as everything is in the student file.
+      // (src/editor/panel-page.js), so every image is built in, wherever the
+      // course keeps it (custom.css's url()s), and so is everything in lysark/
+      // (its fonts too), as everything is in the student file. KaTeX's fonts
+      // stay files, which the panel takes from the course site.
       if (mode !== 'editor') return
+      const lysark = comparable(folder) + '/'
       return {
-        build: { assetsInlineLimit: (file: string) => (normalizePath(file).startsWith(`${folder}/`) ? true : undefined) },
+        build: {
+          assetsInlineLimit: (file: string) => (comparable(file).startsWith(lysark) || IMAGE.test(file) ? true : undefined),
+        },
       }
     },
 
@@ -73,7 +91,7 @@ export function coursePlugin({ courseRoot, engineRoot }: { courseRoot: string; e
     },
 
     transform(code, id) {
-      if (normalizePath(id.split('?')[0]) !== styles) return null
+      if (comparable(id) !== styles) return null
       this.addWatchFile(normalizePath(join(courseRoot, THEME_FILE)))
       const css = themeCss(courseTheme(courseRoot))
       return css ? { code: `${code}\n${css}`, map: null } : null
@@ -89,11 +107,12 @@ export function coursePlugin({ courseRoot, engineRoot }: { courseRoot: string; e
       server.watcher.add(folder)
       // a course file changed, made or removed: the settings module, the
       // stylesheet and the page's <html> are made again, so load the page again
+      const watched = WATCHED.map((name) => comparable(join(courseRoot, name)))
       const changed = (file: string) => {
-        if (!WATCHED.some((name) => normalizePath(file) === normalizePath(join(courseRoot, name)))) return
+        if (!watched.includes(comparable(file))) return
         const graph = server.moduleGraph
-        for (const mod of [graph.getModuleById(RESOLVED_COURSE), ...(graph.getModulesByFile(styles) ?? [])]) {
-          if (mod) graph.invalidateModule(mod)
+        for (const [id, mod] of graph.idToModuleMap) {
+          if (id === RESOLVED_COURSE || comparable(id) === styles) graph.invalidateModule(mod)
         }
         server.ws.send({ type: 'full-reload' })
       }

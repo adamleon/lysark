@@ -58,7 +58,7 @@ describe('the theme tokens', () => {
   })
 
   it('has the light palette set only tokens the dark one has', () => {
-    const extra = [...block(":root[data-palette='light'] {")].filter((token) => !defined.has(token))
+    const extra = [...block(":root:where([data-theme='print'], [data-palette='light']) {")].filter((token) => !defined.has(token))
     expect(extra).toEqual([])
   })
 })

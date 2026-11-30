@@ -40,20 +40,20 @@ describe('the theme file (lysark/theme.yaml)', () => {
         ':root {',
         '  --font-headings: Georgia, serif;',
         '}',
-        ":root:not([data-theme='print']) {",
+        ":root:where(:not([data-theme='print'])) {",
         '  --text: #ffffff;',
         '  --text-rgb: 255, 255, 255;',
         '  --accent: #0b6bcb;',
         '  --accent-rgb: 11, 107, 203;',
         '}',
-        ":root[data-theme='print'] {",
+        ":root:where([data-theme='print']) {",
         '  --accent: #003366;',
         '  --accent-rgb: 0, 51, 102;',
         '}',
         '',
       ].join('\n'),
     )
-    expect(themeCss(readTheme("base: light\ncolors:\n  accent: '#0b6bcb'\n"))).toContain(":root[data-palette='light'] {\n  --accent: #0b6bcb;")
+    expect(themeCss(readTheme("base: light\ncolors:\n  accent: '#0b6bcb'\n"))).toContain(":root:where([data-palette='light']) {\n  --accent: #0b6bcb;")
   })
 
   it('catches the YAML comment trap: a colour without quotes', () => {
@@ -77,6 +77,11 @@ describe('the theme file (lysark/theme.yaml)', () => {
     expect(() => readTheme("colors:\n  accent: 'rgb(1, 2, 3)'\n")).toThrow("line 2: 'accent' is 'rgb(1, 2, 3)'")
     expect(() => readTheme("fonts:\n  text: 'Inter; color: red'\n")).toThrow("line 2: 'text' is a list of font names")
     expect(() => readTheme("fonts:\n  text: 'Inter} body{color:red'\n")).toThrow("line 2: 'text' is a list of font names")
+    // an unclosed bracket, comment or quote would swallow the rules after it
+    for (const bad of ['Inter (x', 'Inter [x', 'Inter /* x', `"Inter, sans-serif`, `Inter', sans-serif`]) {
+      expect(() => readTheme(`fonts:\n  text: ${JSON.stringify(bad)}\n`), bad).toThrow("line 2: 'text' is a list of font names")
+    }
+    expect(readTheme(`fonts:\n  code: "'JetBrains Mono', \\"Fira Code\\", monospace"\n`).fonts.code).toBe(`'JetBrains Mono', "Fira Code", monospace`)
     expect(() => readTheme('fonts:\n  text:\n')).toThrow("line 2: 'text' is a list of font names")
     expect(() => readTheme('colors: red\n')).toThrow("line 1: 'colors' is a list of names and values under it")
   })
