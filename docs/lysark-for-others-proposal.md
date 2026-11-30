@@ -152,7 +152,7 @@ src/theme.ts), so most of the work is a public contract:
   misspelled name is an error, and the names are kept stable across engine versions. Before
   anyone else uses them, the token names are reviewed: some are named after lecture content, and
   a font token, a colour-scheme token and a hex surface token are added. The plot widgets read
-  the font when they draw (today they hardcode `11px system-ui`). The print theme gets its own
+  the font when they draw (until step 7 they hardcoded `11px system-ui`). The print theme gets its own
   block, or falls back to the engine's print colours.
 - **Advanced level:** `custom.css`, loaded after the engine's styles, can change anything. The
   engine's class names may change between versions, so this is at the user's own risk, and the
@@ -251,7 +251,8 @@ wait for the author's choices; step 9's video and audio wait for the `blob:` exc
 course setting file, yes to the `blob:` exception) and asked for step 7 next. Its first part is
 built (docs/course-files.md): the course setting file with the language, the editor build with
 the course's files, CI rebuilding on a change there, and the test course; "one copy of three.js"
-moves to step 17, where course code exists to check it with.
+moves to step 17, where course code exists to check it with. Its second part, the theme
+(`theme.yaml` and `custom.css`, the token review), is built too, which finishes step 7.
 
 Continuing lysark-v2.md section 6 (steps 0 to 3 are done). Every step that touches the student
 file is gated on the demo's and Baneplanlegging's PDF screenshots and compiled slides staying the

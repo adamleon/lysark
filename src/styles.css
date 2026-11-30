@@ -1,45 +1,45 @@
+/* The theme tokens: every colour and font the deck uses (docs/course-files.md).
+   A course's lysark/theme.yaml sets them by name, without the dashes: its
+   `accent` is --accent here, and its custom.css can use the same names. The
+   names a theme can set are THEME_COLORS and THEME_FONTS in
+   src/course/theme-file.ts, kept across engine versions; the rest here (borders,
+   shadows, the -rgb triplets the build makes from a theme's colours) may change.
+   Scripts read a colour when they draw, with themeColor() (src/theme.ts). */
 :root {
   color-scheme: dark;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: var(--font-text);
 
-  /* --- theme tokens (one place to tune the whole deck) --- */
-  --bg: #17161b; /* page + 3D scene ground: dark, non-black, faint warm-neutral */
-  --bg-rgb: 23, 22, 27;
-  --surface-rgb: 34, 31, 39; /* panels/cards (#221f27) — used via rgba() */
-  --surface-hi: #2c2833; /* raised controls: buttons, kbd */
-  --surface-hi2: #363040; /* hover */
+  /* fonts */
+  --font-text: system-ui, -apple-system, sans-serif;
+  --font-headings: var(--font-text);
+  --font-code: monospace;
+
+  /* the page */
+  --background: #17161b; /* page + 3D scene ground: dark, non-black, faint warm-neutral */
+  --background-rgb: 23, 22, 27;
+  --surface: #221f27; /* panels and cards, used with transparency through --surface-rgb */
+  --surface-rgb: 34, 31, 39;
+  --control: #2c2833; /* raised controls: buttons, kbd */
+  --control-hover: #363040;
   --text: #f3eee7; /* primary text: warm cream ("white") */
-  --text-dim: #9e97a1; /* secondary text */
-  --accent: #ff3b3b; /* PRIMARY accent: bright red — headings, chrome, robot */
-  --accent-rgb: 255, 59, 59;
-  --cheese: #f5c542; /* secondary warm accent + the "moving" state */
-  --cheese-rgb: 245, 197, 66;
-  --good: #33e17c; /* success / settled / stable */
-  --good-rgb: 51, 225, 124;
-  --border: rgba(255, 255, 255, 0.09);
-  --border-soft: rgba(255, 255, 255, 0.14);
   --text-rgb: 243, 238, 231;
-  --shadow-text: 0 1px 8px rgba(0, 0, 0, 0.55); /* keeps slide text legible over the scene */
-  --shadow-label: 0 1px 6px rgba(0, 0, 0, 0.6);
-  --floor-grid: rgba(74, 68, 84, 0.5); /* grid floor behind scene-less slides */
+  --text-dim: #9e97a1; /* secondary text */
+  --accent: #ff3b3b; /* the first accent: bright red: headings, chrome, the robot */
+  --accent-rgb: 255, 59, 59;
+  --accent-2: #f5c542; /* the second accent, warm gold, and the "moving" state */
+  --accent-2-rgb: 245, 197, 66;
+  --good: #33e17c; /* emphasis, success, settled, stable */
+  --good-rgb: 51, 225, 124;
   --bad: #ff6b6b; /* "unstable" state */
-  --stage-bars: #0b0a0d; /* around the editor panel's 16:9 stage (src/editor/panel-aids.ts) */
+  --link: #7fb8ff; /* links in slide text (docs/links.md) */
 
-  /* colours read by scripts (src/theme.ts): 3D grid, plots, reference paths */
-  --grid-major: #3a3640;
+  /* the 3D view: its grid, a frame's axes, and the colours of objects in scene
+     files (docs/scene-files.md) */
+  --grid: #3a3640;
   --grid-minor: #26232b;
-  --plot-axis: #8b9096;
-  --plot-grid: rgba(255, 255, 255, 0.07);
-  --plot-v: #5ac26a; /* velocity curve */
-  --plot-compare: #e0574f; /* first profile in a comparison */
-  --ghost: #3fc46a; /* ghost robot, its plot line, the straight-line path */
-  --plot-joint-1: #ff6b6b;
-  --plot-joint-2: #4dabf7;
-  --plot-joint-3: #51cf66;
-  --plot-joint-4: #ffd43b;
-  --plot-joint-5: #cc5de8;
-  --plot-joint-6: #ff922b;
-  /* objects in scene files (docs/scene-files.md): their colours, and a frame's axes */
+  --axis-x: #ff5c5c;
+  --axis-y: #4cd07a;
+  --axis-z: #4d9bff;
   --object-grey: #8d8a92;
   --object-white: #e8e4dc;
   --object-black: #2b2930;
@@ -49,53 +49,75 @@
   --object-blue: #3d7fd9;
   --object-wood: #b07a46;
   --object-metal: #a9adb3;
-  --frame-x: #ff5c5c;
-  --frame-y: #4cd07a;
-  --frame-z: #4d9bff;
+
+  /* plots */
+  --plot-axis: #8b9096;
+  --plot-velocity: #5ac26a; /* a time scaling's velocity curve */
+  --plot-compare: #e0574f; /* the first profile in a comparison */
+  --ghost: #3fc46a; /* the ghost robot, its plot line, the straight-line path */
+  --plot-1: #ff6b6b; /* the lines of a plot with several: a joint graph's joints */
+  --plot-2: #4dabf7;
+  --plot-3: #51cf66;
+  --plot-4: #ffd43b;
+  --plot-5: #cc5de8;
+  --plot-6: #ff922b;
+
+  /* not in a theme's names: set in custom.css if needed */
+  --border: rgba(255, 255, 255, 0.09);
+  --border-soft: rgba(255, 255, 255, 0.14);
+  --shadow-text: 0 1px 8px rgba(0, 0, 0, 0.55); /* keeps slide text legible over the scene */
+  --shadow-label: 0 1px 6px rgba(0, 0, 0, 0.6);
+  --floor-grid: rgba(74, 68, 84, 0.5); /* grid floor behind scene-less slides */
+  --plot-grid: rgba(255, 255, 255, 0.07);
+  --stage-bars: #0b0a0d; /* around the editor panel's 16:9 stage (src/editor/panel-aids.ts) */
 }
 
-/* Print theme, used only by the PDF build (lysark-v2.md step 2): white page and
-   3D background, dark text, and accents dark enough to read on white and print. */
-:root[data-theme='print'] {
+/* The light palette: the PDF's (lysark-v2.md step 2), and a theme's with
+   `base: light` (the build sets data-palette): white page and 3D background,
+   dark text, and accents dark enough to read on white and print. */
+:root[data-theme='print'],
+:root[data-palette='light'] {
   color-scheme: light;
-  --bg: #ffffff;
-  --stage-bars: #d6d3da;
-  --bg-rgb: 255, 255, 255;
+  --background: #ffffff;
+  --background-rgb: 255, 255, 255;
+  --surface: #f4f2f6;
   --surface-rgb: 244, 242, 246;
-  --surface-hi: #e9e6ec;
-  --surface-hi2: #dedae2;
+  --control: #e9e6ec;
+  --control-hover: #dedae2;
   --text: #1c1a1f;
   --text-rgb: 28, 26, 31;
   --text-dim: #5d5862;
   --accent: #c41e1e;
   --accent-rgb: 196, 30, 30;
-  --cheese: #a66f00;
-  --cheese-rgb: 166, 111, 0;
+  --accent-2: #a66f00;
+  --accent-2-rgb: 166, 111, 0;
   --good: #1b8a4a;
   --good-rgb: 27, 138, 74;
-  --border: rgba(0, 0, 0, 0.12);
-  --border-soft: rgba(0, 0, 0, 0.18);
-  --shadow-text: 0 0 4px rgba(var(--bg-rgb), 0.95), 0 0 10px rgba(var(--bg-rgb), 0.8);
-  --shadow-label: 0 0 4px rgba(var(--bg-rgb), 0.9);
-  --floor-grid: rgba(0, 0, 0, 0.1);
   --bad: #c41e1e;
-  --grid-major: #b9b6bd;
+  --link: #1864ab;
+  --grid: #b9b6bd;
   --grid-minor: #dddae0;
+  --axis-x: #c92a2a;
+  --axis-y: #2b8a3e;
+  --axis-z: #1864ab;
+  --object-white: #dcd9e0; /* a little grey, so its lit top doesn't vanish into the page */
   --plot-axis: #4f4b54;
-  --plot-grid: rgba(0, 0, 0, 0.09);
-  --plot-v: #237a35;
+  --plot-velocity: #237a35;
   --plot-compare: #c0392b;
   --ghost: #1d8f4c;
-  --plot-joint-1: #d63031;
-  --plot-joint-2: #1971c2;
-  --plot-joint-3: #2b8a3e;
-  --plot-joint-4: #a66f00;
-  --plot-joint-5: #9c36b5;
-  --plot-joint-6: #d9480f;
-  --object-white: #dcd9e0; /* a little grey, so its lit top doesn't vanish into the page */
-  --frame-x: #c92a2a;
-  --frame-y: #2b8a3e;
-  --frame-z: #1864ab;
+  --plot-1: #d63031;
+  --plot-2: #1971c2;
+  --plot-3: #2b8a3e;
+  --plot-4: #a66f00;
+  --plot-5: #9c36b5;
+  --plot-6: #d9480f;
+  --border: rgba(0, 0, 0, 0.12);
+  --border-soft: rgba(0, 0, 0, 0.18);
+  --shadow-text: 0 0 4px rgba(var(--background-rgb), 0.95), 0 0 10px rgba(var(--background-rgb), 0.8);
+  --shadow-label: 0 0 4px rgba(var(--background-rgb), 0.9);
+  --floor-grid: rgba(0, 0, 0, 0.1);
+  --plot-grid: rgba(0, 0, 0, 0.09);
+  --stage-bars: #d6d3da;
 }
 
 html,
@@ -103,7 +125,7 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: var(--bg);
+  background: var(--background);
   color: var(--text);
 }
 
@@ -136,7 +158,7 @@ body {
   z-index: 50;
   display: grid;
   place-items: center;
-  background: var(--bg);
+  background: var(--background);
   transition: opacity 250ms ease;
   /* after 10 s it fades by itself, even if the lecture's script failed to run */
   animation: lysark-splash-out 250ms ease 10s forwards;
@@ -201,7 +223,7 @@ html.lysark-classroom #stage {
   top: 50%;
   width: 1600px;
   height: 900px;
-  background: var(--bg);
+  background: var(--background);
   transform: translate(-50%, -50%) scale(var(--stage-scale, 1));
 }
 
@@ -365,7 +387,7 @@ html.lysark-classroom #stage {
 /* Static (scene-less) slides show the same grid floor as the 3D scenes: this
    pseudo-element sits BEHIND the WebGL canvas (z-index -1), so a live scene's
    opaque canvas hides it and a scene-less slide (canvas hidden) reveals it.
-   Grid tone matches the GridHelper in stage.ts (tokens --floor-grid, --grid-major). */
+   Grid tone matches the GridHelper in stage.ts (tokens --floor-grid, --grid). */
 #scene-layer::before {
   content: '';
   position: fixed;
@@ -383,6 +405,23 @@ html.lysark-classroom #stage {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 55%);
   mask-image: linear-gradient(to bottom, transparent 0%, #000 55%);
   pointer-events: none;
+}
+
+.slide-content h1,
+.slide-content h2,
+.slide-content h3 {
+  font-family: var(--font-headings);
+}
+
+.slide-content code,
+.slide-content pre {
+  font-family: var(--font-code);
+}
+
+/* the plots' titles and legends (uPlot's own font otherwise); their axes'
+   labels are drawn in --font-text too, read when they draw (src/theme.ts) */
+#overlay-layer .uplot {
+  font-family: var(--font-text);
 }
 
 .slide-content h1 {
@@ -486,6 +525,7 @@ html.lysark-classroom #stage {
    in a reveal step not shown yet, or on a slide fading out, takes no clicks. */
 .slide-content a {
   pointer-events: auto;
+  color: var(--link);
 }
 
 .slide-content .fragment:not(.visible) a,
@@ -516,7 +556,7 @@ html.lysark-classroom #stage {
   box-sizing: border-box;
   font-size: 26px;
   color: var(--text);
-  background: rgba(var(--bg-rgb), 0.72);
+  background: rgba(var(--background-rgb), 0.72);
   box-shadow: 0 0 0 2px rgba(var(--text-rgb), 0.5);
   pointer-events: none;
 }
@@ -593,7 +633,7 @@ html.lysark-classroom #stage {
   line-height: 1.2;
   white-space: nowrap;
   color: var(--text);
-  background: rgba(var(--bg-rgb), 0.75);
+  background: rgba(var(--background-rgb), 0.75);
   border: 1px solid rgba(var(--accent-rgb), 0.55);
   border-radius: 7px;
   text-shadow: var(--shadow-label);
@@ -700,7 +740,7 @@ html.lysark-classroom #stage {
   inset: 0;
   padding: 48px;
   overflow-y: auto;
-  background: rgba(var(--bg-rgb), 0.88);
+  background: rgba(var(--background-rgb), 0.88);
   backdrop-filter: blur(4px);
 }
 
@@ -729,7 +769,7 @@ html.lysark-classroom #stage {
 }
 
 .overview-card:hover {
-  background: var(--surface-hi);
+  background: var(--control);
 }
 
 .overview-card.selected {
@@ -808,7 +848,7 @@ html.lysark-classroom #stage {
   font: inherit;
   font-size: 12px;
   color: var(--text);
-  background: var(--surface-hi);
+  background: var(--control);
   border: 1px solid var(--border-soft);
   border-bottom-width: 2px;
   border-radius: 5px;
@@ -856,14 +896,14 @@ html.lysark-classroom #stage {
   font: inherit;
   font-size: 13px;
   color: var(--text);
-  background: var(--surface-hi);
+  background: var(--control);
   border: 1px solid var(--border-soft);
   border-radius: 7px;
   cursor: pointer;
 }
 
 .button-row button:hover {
-  background: var(--surface-hi2);
+  background: var(--control-hover);
 }
 
 .badge {
@@ -873,8 +913,8 @@ html.lysark-classroom #stage {
   text-align: center;
   border-radius: 999px;
   /* default = "moving": the secondary warm accent (cheese) */
-  background: rgba(var(--cheese-rgb), 0.16);
-  color: var(--cheese);
+  background: rgba(var(--accent-2-rgb), 0.16);
+  color: var(--accent-2);
   transition: background 0.2s, color 0.2s;
 }
 

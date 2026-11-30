@@ -47,6 +47,15 @@ rebuilds every lecture when `lysark/` changes; engine CI builds a test course (`
 How it works: [course-files.md](course-files.md). AIS2105 needs `lysark/course.yaml` with
 `language: nb` before it moves to an engine with this, or its widgets' words turn English.
 
+**Step 7's second part (2026-11-30), which finishes step 7:** the theme. `lysark/theme.yaml`
+names colours (`'#rrggbb'`) and fonts (text, headings, code), from the engine's dark or light
+palette (`base`), with the PDF's colours under `print:`; the build checks it and adds its CSS to
+the end of the engine's stylesheet. `lysark/custom.css` is loaded last, with the files it names
+built in. Each theme name is its CSS token (`accent` is `--accent`), so the tokens named after
+lecture content were renamed (`--bg` to `--background`, `--cheese` to `--accent-2`, and five
+more, no colour changed; theme-tokens.test.ts fails on a token used and not defined), and
+`--surface`, `--link` and the three font tokens are new. The plots' labels use the text font.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`

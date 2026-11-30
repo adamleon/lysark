@@ -56,7 +56,7 @@ camera: overview
   </g>
   <circle cx="72" cy="40" r="13" fill="none" style="stroke: var(--accent)" stroke-width="1.5" />
   <text x="72" y="45" text-anchor="middle" style="fill: var(--text)" font-size="14">Σ</text>
-  <text x="58" y="70" text-anchor="middle" style="fill: var(--cheese)" font-size="15">−</text>
+  <text x="58" y="70" text-anchor="middle" style="fill: var(--accent-2)" font-size="15">−</text>
   <rect x="150" y="24" width="92" height="32" rx="6" style="fill: rgba(var(--accent-rgb), 0.12); stroke: var(--accent)" />
   <text x="196" y="45" text-anchor="middle" style="fill: var(--text)" font-size="14">PID</text>
   <rect x="300" y="24" width="94" height="32" rx="6" style="fill: rgba(var(--accent-rgb), 0.12); stroke: var(--accent)" />

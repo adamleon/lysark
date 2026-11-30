@@ -1,11 +1,15 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { normalizePath } from 'vite'
 import { afterEach, describe, expect, it } from 'vitest'
-import { courseSettings, coursePlugin } from './vite-plugin-course'
+import { courseSettings, courseTheme, coursePlugin } from './vite-plugin-course'
 import { courseLanguage, INDEX_WORDS, writeIndex } from './scripts/site.mjs'
 import { LANGUAGES } from './src/course/language.js'
-import { readFileSync } from 'node:fs'
+
+const ENGINE_ROOT = dirname(fileURLToPath(import.meta.url))
+const STYLES = normalizePath(join(ENGINE_ROOT, 'src', 'styles.css'))
 
 const made: string[] = []
 afterEach(() => {
@@ -23,17 +27,22 @@ function course(files: Record<string, string>): string {
   return root
 }
 
+/** the plugin's hooks, called as Vite calls them */
+const context = { addWatchFile() {} }
+const plugin = (root: string) => coursePlugin({ courseRoot: root, engineRoot: ENGINE_ROOT })
 const html = '<!doctype html>\n<html lang="en">\n<head></head><body></body></html>'
-const transformHtml = (root: string): string => {
-  const hook = coursePlugin({ courseRoot: root }).transformIndexHtml as (html: string) => string
-  return hook(html)
-}
+const transformHtml = (root: string): string => (plugin(root).transformIndexHtml as (html: string) => string)(html)
+const courseModule = (root: string): string =>
+  (plugin(root).load as (this: typeof context, id: string) => string).call(context, '\0virtual:lysark-course')
+const transform = (root: string, id: string) =>
+  (plugin(root).transform as (this: typeof context, code: string, id: string) => { code: string } | null).call(context, '/* the engine */', id)
 
 describe("a course's lysark/ folder in the build", () => {
   it('gives the defaults without a course.yaml', () => {
     const root = course({})
     expect(courseSettings(root)).toEqual({ language: 'en' })
     expect(transformHtml(root)).toContain('<html lang="en">')
+    expect(courseModule(root)).toBe('export default {"language":"en","palette":"dark"}')
   })
 
   it("puts the course's language on the page", () => {
@@ -46,6 +55,32 @@ describe("a course's lysark/ folder in the build", () => {
     const root = course({ 'lysark/course.yaml': 'language: nb\nlanguge: en\n' })
     expect(() => courseSettings(root)).toThrow("lysark/course.yaml, line 2: 'languge' isn't a course setting. Did you mean 'language'?")
     expect(() => transformHtml(root)).toThrow('lysark/course.yaml, line 2')
+  })
+
+  it("adds the theme's CSS to the end of the engine's stylesheet, and to nothing else", () => {
+    const root = course({ 'lysark/theme.yaml': "colors:\n  accent: '#0b6bcb'\n" })
+    expect(transform(root, STYLES)?.code).toBe(
+      "/* the engine */\n/* lysark/theme.yaml */\n:root:not([data-theme='print']) {\n  --accent: #0b6bcb;\n  --accent-rgb: 11, 107, 203;\n}\n",
+    )
+    expect(transform(root, `${STYLES}?direct`)?.code).toContain('--accent: #0b6bcb;')
+    expect(transform(root, '/elsewhere/src/styles.css')).toBeNull()
+    // without a theme the stylesheet is left as it is
+    expect(transform(course({}), STYLES)).toBeNull()
+  })
+
+  it("puts a light theme's palette on the page and in the settings, and imports custom.css", () => {
+    const root = course({ 'lysark/theme.yaml': 'base: light\n', 'lysark/custom.css': 'h1 { color: red }\n' })
+    expect(courseTheme(root).base).toBe('light')
+    expect(transformHtml(root)).toContain('<html lang="en" data-palette="light">')
+    expect(courseModule(root)).toBe(
+      `import ${JSON.stringify(normalizePath(join(root, 'lysark', 'custom.css')))}\nexport default {"language":"en","palette":"light"}`,
+    )
+  })
+
+  it('fails the build on a mistake in theme.yaml, naming the file and line', () => {
+    const root = course({ 'lysark/theme.yaml': 'colors:\n  accent: #0b6bcb\n' })
+    expect(() => transform(root, STYLES)).toThrow("lysark/theme.yaml, line 2: 'accent' has no colour.")
+    expect(() => transformHtml(root)).toThrow('lysark/theme.yaml, line 2')
   })
 })
 

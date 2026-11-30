@@ -9,9 +9,9 @@ import { addObjects, buildObject } from './objects'
 const TOKENS: Record<string, string> = {
   '--object-grey': '#808080',
   '--object-wood': '#a07040',
-  '--frame-x': '#ff0000',
-  '--frame-y': '#00ff00',
-  '--frame-z': '#0000ff',
+  '--axis-x': '#ff0000',
+  '--axis-y': '#00ff00',
+  '--axis-z': '#0000ff',
 }
 const color = (token: string) => {
   if (!TOKENS[token]) throw new Error(`no token ${token}`)

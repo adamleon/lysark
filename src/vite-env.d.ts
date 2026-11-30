@@ -17,9 +17,11 @@ declare module 'virtual:lysark-deck' {
   export default deck
 }
 
-// The course's settings from its lysark/course.yaml, checked by
-// vite-plugin-course.ts (docs/course-files.md); the defaults without one.
+// The course's settings from its lysark/course.yaml, and its theme's palette
+// from lysark/theme.yaml, checked by vite-plugin-course.ts
+// (docs/course-files.md); the defaults without them. The module also imports
+// the course's custom.css.
 declare module 'virtual:lysark-course' {
-  const settings: import('./course/course-settings').CourseSettings
+  const settings: import('./course/course-settings').CourseSettings & { palette: import('./course/theme-file').ThemeBase }
   export default settings
 }

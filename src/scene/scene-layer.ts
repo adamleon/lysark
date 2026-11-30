@@ -39,7 +39,7 @@ export class SceneLayer {
     container.appendChild(this.renderer.domElement)
 
     this.scene = new THREE.Scene()
-    this.scene.background = new THREE.Color(themeColor('--bg'))
+    this.scene.background = new THREE.Color(themeColor('--background'))
 
     this.camera = new THREE.PerspectiveCamera(45, this.width / this.height, 0.01, 100)
     this.camera.position.set(1.4, 1.1, 1.4)

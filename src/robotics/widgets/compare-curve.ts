@@ -1,6 +1,6 @@
 import uPlot from 'uplot'
 import { PROFILES, type ProfileName, type TimeScaling } from '../time-scaling'
-import { themeColor } from '../../theme'
+import { themeColor, themeFont } from '../../theme'
 import { words } from '../words'
 
 /**
@@ -123,7 +123,7 @@ export function createCompare(opts: CompareOptions): CompareHandle {
             grid: { stroke: GRID, width: 1 },
             ticks: { stroke: GRID },
             size: 26,
-            font: '11px system-ui',
+            font: themeFont(11),
             values: (_u, ticks) => ticks.map((t) => t.toFixed(1)),
           },
           { show: false },

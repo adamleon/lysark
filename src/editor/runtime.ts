@@ -492,7 +492,7 @@ function showBanner(text: string | null, kind: 'error' | 'ok' = 'error'): void {
   banner.textContent = text
   banner.style.display = 'block'
   banner.style.background = kind === 'error' ? 'rgba(var(--accent-rgb), 0.92)' : 'rgba(var(--good-rgb), 0.92)'
-  banner.style.color = kind === 'error' ? 'var(--text)' : 'var(--bg)'
+  banner.style.color = kind === 'error' ? 'var(--text)' : 'var(--background)'
   if (kind === 'ok') bannerTimer = window.setTimeout(() => showBanner(null), 2500)
 }
 
@@ -1733,7 +1733,7 @@ function openChoiceDialog<C>(spec: {
   })
   input.style.cssText =
     'display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:3px 6px;border-radius:4px;font:inherit;' +
-    'background:var(--bg);color:var(--text);border:1px solid var(--border-soft)'
+    'background:var(--background);color:var(--text);border:1px solid var(--border-soft)'
   const problem = document.createElement('div')
   problem.style.cssText = 'color:var(--bad);font-size:12px;margin:6px 4px 0;min-height:1em'
   const rowEls = rows.map((row, i) => {
@@ -1770,7 +1770,7 @@ function openChoiceDialog<C>(spec: {
   function select(i: number): void {
     selected = (i + rows.length) % rows.length
     rowEls.forEach((el, k) => {
-      el.style.background = k === selected ? 'var(--surface-hi2)' : 'transparent'
+      el.style.background = k === selected ? 'var(--control-hover)' : 'transparent'
       el.style.boxShadow = k === selected ? 'inset 0 0 0 1px var(--accent)' : 'none'
       el.setAttribute('aria-selected', String(k === selected))
     })

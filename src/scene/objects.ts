@@ -178,9 +178,9 @@ function frameAxes(length: number, color: (token: string) => string): THREE.Grou
   const head = Math.min(length * HEAD_LENGTH, length / 2)
   const shaft = length - head
   const axes: Array<[string, string, THREE.Euler]> = [
-    ['x', '--frame-x', new THREE.Euler(0, 0, -Math.PI / 2)],
-    ['y', '--frame-y', new THREE.Euler(0, 0, 0)],
-    ['z', '--frame-z', new THREE.Euler(Math.PI / 2, 0, 0)],
+    ['x', '--axis-x', new THREE.Euler(0, 0, -Math.PI / 2)],
+    ['y', '--axis-y', new THREE.Euler(0, 0, 0)],
+    ['z', '--axis-z', new THREE.Euler(Math.PI / 2, 0, 0)],
   ]
   return axes.map(([axis, token, turn]) => {
     const material = new THREE.MeshBasicMaterial({ color: color(token) })

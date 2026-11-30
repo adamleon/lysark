@@ -1,0 +1,14 @@
+/* The test course's own CSS (docs/course-files.md): loaded after the engine's
+   styles and the theme, so its rules win, and an image it names is built in. */
+.slide-content h1 {
+  letter-spacing: 0.12em;
+}
+
+.slide-content h1::after {
+  content: '';
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin-left: 12px;
+  background: url('mark.svg') no-repeat center / contain;
+}

@@ -1,20 +1,30 @@
-import { normalizePath, type Plugin, type ViteDevServer } from 'vite'
+import { normalizePath, type Plugin } from 'vite'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { COURSE_FILE, DEFAULT_SETTINGS, readCourseSettings, type CourseSettings } from './src/course/course-settings'
+import { readTheme, THEME_FILE, themeCss, type Theme } from './src/course/theme-file'
 
 /**
  * A course's own files for the engine, in `<course>/lysark/`
- * (docs/course-files.md): the course setting file, lysark/course.yaml. Both
- * builds have them, the student file and the editor runtime the VS Code panel
- * shows, so the panel shows a lecture as students get it.
+ * (docs/course-files.md): the course setting file (course.yaml), the theme
+ * (theme.yaml) and the course's own CSS (custom.css). Both builds have them, the
+ * student file and the editor runtime the VS Code panel shows, so the panel shows
+ * a lecture as students get it.
  *
- * The settings reach the deck as the module `virtual:lysark-course`, whose
- * default export is the checked settings; the page's `<html lang>` is the
- * course's language. A missing file means the defaults.
+ * - The settings reach the deck as the module `virtual:lysark-course`: its
+ *   default export is the checked settings and the theme's palette, and it
+ *   imports custom.css, which src/main.ts imports last, so its rules come last.
+ * - The theme's CSS is added to the end of the engine's stylesheet.
+ * - The page's `<html>` gets the course's language, and `data-palette="light"`
+ *   for a light theme.
+ *
+ * A missing file means the engine's defaults.
  */
 export const COURSE_MODULE = 'virtual:lysark-course'
 const RESOLVED_COURSE = '\0' + COURSE_MODULE
+export const CUSTOM_CSS = 'lysark/custom.css'
+/** the files whose change (or appearance) makes the page load again in `lysark dev` */
+const WATCHED = [COURSE_FILE, THEME_FILE, CUSTOM_CSS]
 
 /** the course's settings, read from <courseRoot>/lysark/course.yaml and checked; throws on a problem */
 export function courseSettings(courseRoot: string): CourseSettings {
@@ -23,12 +33,32 @@ export function courseSettings(courseRoot: string): CourseSettings {
   return readCourseSettings(readFileSync(file, 'utf8'))
 }
 
-export function coursePlugin({ courseRoot }: { courseRoot: string }): Plugin {
+/** the course's theme, read from <courseRoot>/lysark/theme.yaml and checked; throws on a problem */
+export function courseTheme(courseRoot: string): Theme {
+  const file = join(courseRoot, THEME_FILE)
+  return readTheme(existsSync(file) ? readFileSync(file, 'utf8') : '')
+}
+
+export function coursePlugin({ courseRoot, engineRoot }: { courseRoot: string; engineRoot: string }): Plugin {
   const folder = normalizePath(join(courseRoot, 'lysark'))
-  let server: ViteDevServer | undefined
+  const styles = normalizePath(join(engineRoot, 'src', 'styles.css'))
+  const custom = join(courseRoot, CUSTOM_CSS)
 
   return {
     name: 'lysark-course',
+    // the theme goes onto the stylesheet's own text, before Vite reads it as CSS
+    enforce: 'pre',
+
+    config(_, { mode }) {
+      // The editor runtime is a site of files, where Vite makes a file of each
+      // asset over 4 kB. The panel's page takes images only as data:
+      // (src/editor/panel-page.js), so the course's own (custom.css's url()s)
+      // are built in, as everything is in the student file.
+      if (mode !== 'editor') return
+      return {
+        build: { assetsInlineLimit: (file: string) => (normalizePath(file).startsWith(`${folder}/`) ? true : undefined) },
+      }
+    },
 
     resolveId(id) {
       return id === COURSE_MODULE ? RESOLVED_COURSE : null
@@ -36,27 +66,38 @@ export function coursePlugin({ courseRoot }: { courseRoot: string }): Plugin {
 
     load(id) {
       if (id !== RESOLVED_COURSE) return null
-      this.addWatchFile(normalizePath(join(courseRoot, COURSE_FILE)))
-      return `export default ${JSON.stringify(courseSettings(courseRoot))}`
+      for (const file of WATCHED) this.addWatchFile(normalizePath(join(courseRoot, file)))
+      const settings = { ...courseSettings(courseRoot), palette: courseTheme(courseRoot).base }
+      const css = existsSync(custom) ? `import ${JSON.stringify(normalizePath(custom))}\n` : ''
+      return `${css}export default ${JSON.stringify(settings)}`
+    },
+
+    transform(code, id) {
+      if (normalizePath(id.split('?')[0]) !== styles) return null
+      this.addWatchFile(normalizePath(join(courseRoot, THEME_FILE)))
+      const css = themeCss(courseTheme(courseRoot))
+      return css ? { code: `${code}\n${css}`, map: null } : null
     },
 
     transformIndexHtml(html) {
       const { language } = courseSettings(courseRoot)
-      return html.replace(/<html lang="[^"]*"/, `<html lang="${language}"`)
+      const light = courseTheme(courseRoot).base === 'light' ? ' data-palette="light"' : ''
+      return html.replace(/<html lang="[^"]*"/, `<html lang="${language}"${light}`)
     },
 
-    configureServer(devServer) {
-      server = devServer
-      devServer.watcher.add(folder)
-      // course.yaml changed, made or removed: the settings module and the page's
-      // lang are made again, so reload the page
+    configureServer(server) {
+      server.watcher.add(folder)
+      // a course file changed, made or removed: the settings module, the
+      // stylesheet and the page's <html> are made again, so load the page again
       const changed = (file: string) => {
-        if (normalizePath(file) !== normalizePath(join(courseRoot, COURSE_FILE))) return
-        const mod = server?.moduleGraph.getModuleById(RESOLVED_COURSE)
-        if (mod) server!.moduleGraph.invalidateModule(mod)
-        devServer.ws.send({ type: 'full-reload' })
+        if (!WATCHED.some((name) => normalizePath(file) === normalizePath(join(courseRoot, name)))) return
+        const graph = server.moduleGraph
+        for (const mod of [graph.getModuleById(RESOLVED_COURSE), ...(graph.getModulesByFile(styles) ?? [])]) {
+          if (mod) graph.invalidateModule(mod)
+        }
+        server.ws.send({ type: 'full-reload' })
       }
-      for (const event of ['add', 'change', 'unlink'] as const) devServer.watcher.on(event, changed)
+      for (const event of ['add', 'change', 'unlink'] as const) server.watcher.on(event, changed)
     },
   }
 }

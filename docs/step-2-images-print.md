@@ -48,7 +48,7 @@ To see the print look in the preview, add `?theme=print` to the address, for exa
 ### How the colours work
 
 Every theme colour comes from one place: the colour tokens at the top of the engine's
-`src/styles.css` (`--bg`, `--text`, `--accent`, `--plot-axis`, and so on). The print theme is a
+`src/styles.css` (`--background`, `--text`, `--accent`, `--plot-axis`, and so on). The print theme is a
 second set of values for the same tokens. Scripts that draw colours themselves, such as the 3D
 background, the plot lines, and the reference paths, read the tokens when they draw. The robots'
 own material colours and the lights are the same in both themes.

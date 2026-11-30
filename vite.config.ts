@@ -81,9 +81,9 @@ export default defineConfig(({ command, mode }) => {
     publicDir: false,
     cacheDir: join(COURSE_ROOT, 'node_modules', '.vite'),
     plugins: editor
-      ? [coursePlugin({ courseRoot: COURSE_ROOT }), katexWoff2Only()]
+      ? [coursePlugin({ courseRoot: COURSE_ROOT, engineRoot: ENGINE_ROOT }), katexWoff2Only()]
       : [
-          coursePlugin({ courseRoot: COURSE_ROOT }),
+          coursePlugin({ courseRoot: COURSE_ROOT, engineRoot: ENGINE_ROOT }),
           slidesPlugin({ courseRoot: COURSE_ROOT }),
           lecturePlugin({ engineRoot: ENGINE_ROOT, lecturesRoot: LECTURES_ROOT, lecture: LECTURE }),
           katexWoff2Only(),

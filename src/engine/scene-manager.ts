@@ -158,7 +158,7 @@ export class SceneManager {
     }
     this.layer.scene.add(instance.root)
     const background = this.layer.scene.background as THREE.Color
-    background.set(themeColor('--bg'))
+    background.set(themeColor('--background'))
     for (const [name, channel] of Object.entries(instance.channels)) {
       this.motion.add(`${sceneId}.${name}`, channel)
     }

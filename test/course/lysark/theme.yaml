@@ -1,0 +1,10 @@
+# The test course's theme (docs/course-files.md): colours and a font that
+# differ from the engine's, so CI sees each kind reach the lecture.
+colors:
+  accent: '#0b6bcb'
+  plot-1: '#123456'
+fonts:
+  headings: Georgia, serif
+print:
+  colors:
+    accent: '#0a4f96'

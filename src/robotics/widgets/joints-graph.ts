@@ -1,5 +1,5 @@
 import uPlot from 'uplot'
-import { themeColor } from '../../theme'
+import { themeColor, themeFont } from '../../theme'
 import { words } from '../words'
 
 /**
@@ -40,7 +40,7 @@ export function createJointGraph(opts: JointGraphOptions): JointGraphHandle {
   // colours come from the theme tokens (src/theme.ts), read when the plot is made
   const AXIS = themeColor('--plot-axis')
   const GRID = themeColor('--plot-grid')
-  const COLORS = [1, 2, 3, 4, 5, 6].map((n) => themeColor(`--plot-joint-${n}`))
+  const COLORS = [1, 2, 3, 4, 5, 6].map((n) => themeColor(`--plot-${n}`))
   const el = document.createElement('div')
   el.className = 'slide-plot joints-plot'
 
@@ -92,10 +92,10 @@ export function createJointGraph(opts: JointGraphOptions): JointGraphHandle {
             grid: { stroke: GRID, width: 1 },
             ticks: { stroke: GRID },
             size: 26,
-            font: '11px system-ui',
+            font: themeFont(11),
             values: (_u, ticks) => ticks.map((t) => t.toFixed(1)),
           },
-          { stroke: AXIS, grid: { stroke: GRID, width: 1 }, ticks: { stroke: GRID }, size: 34, font: '11px system-ui' },
+          { stroke: AXIS, grid: { stroke: GRID, width: 1 }, ticks: { stroke: GRID }, size: 34, font: themeFont(11) },
         ],
         series,
       },

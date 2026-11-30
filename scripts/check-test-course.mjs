@@ -1,8 +1,9 @@
 // usage: node scripts/check-test-course.mjs <course-files.html> <editor-dir>
 //
-// Engine CI's check that a course's own files (lysark/, docs/course-files.md)
-// reach what the course builds: the lecture of the engine's test course
-// (test/course) and the editor runtime built in that course. Run after
+// Engine CI's check that a course's own files (lysark/: course.yaml,
+// theme.yaml, custom.css; docs/course-files.md) reach what the course builds:
+// the lecture of the engine's test course (test/course), on screen and in the
+// PDF's colours, and the editor runtime built in that course. Run after
 // `lysark build course-files` and `lysark editor-build` in a copy of the test
 // course. Fails with a list of what is wrong.
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
@@ -33,6 +34,26 @@ try {
   const lang = await page.evaluate(() => document.documentElement.lang)
   expect(lang === 'nb', `the lecture's <html lang> is the course's language, nb (got '${lang}')`)
 
+  // the theme (lysark/theme.yaml) and custom.css, on the title slide
+  const look = await page.evaluate(() => {
+    const root = getComputedStyle(document.documentElement)
+    const h1 = document.querySelector('.slide-content h1')
+    const style = h1 ? getComputedStyle(h1) : null
+    return {
+      accent: root.getPropertyValue('--accent').trim(),
+      accentRgb: root.getPropertyValue('--accent-rgb').trim(),
+      plot1: root.getPropertyValue('--plot-1').trim(),
+      headings: style?.fontFamily ?? '',
+      letterSpacing: style?.letterSpacing ?? '',
+      mark: h1 ? getComputedStyle(h1, '::after').backgroundImage : '',
+    }
+  })
+  expect(look.accent === '#0b6bcb' && look.accentRgb === '11, 107, 203', `the theme's accent is the deck's (got ${look.accent}, ${look.accentRgb})`)
+  expect(look.plot1 === '#123456', `the theme's plot-1 is the deck's (got ${look.plot1})`)
+  expect(/^Georgia/.test(look.headings), `headings are in the theme's font (got ${look.headings})`)
+  expect(look.letterSpacing !== 'normal' && look.letterSpacing !== '0px', `custom.css's rule is used (letter-spacing ${look.letterSpacing})`)
+  expect(look.mark.startsWith('url("data:image/svg+xml'), `custom.css's image is built into the file (got ${look.mark.slice(0, 40)}…)`)
+
   await page.evaluate(() => {
     location.hash = '#2'
   })
@@ -45,6 +66,19 @@ try {
     .catch(() => null)
   expect(title === 'Tidsskalering – cubic', `a curve without a title has the course's words, 'Tidsskalering – cubic' (got '${title}')`)
   expect(errors.length === 0, `the lecture runs without errors${errors.length ? `: ${errors.join('; ')}` : ''}`)
+
+  // the PDF's look: the print colours from theme.yaml, on the engine's light palette
+  const print = await browser.newPage({ viewport: { width: 1600, height: 900 } })
+  await print.goto(`${pathToFileURL(resolve(lectureFile)).href}?theme=print`)
+  await print.waitForFunction(() => !!window.__lysark, null, { timeout: 30_000 })
+  const printed = await print.evaluate(() => {
+    const root = getComputedStyle(document.documentElement)
+    return { accent: root.getPropertyValue('--accent').trim(), background: root.getPropertyValue('--background').trim() }
+  })
+  expect(
+    printed.accent === '#0a4f96' && printed.background === '#ffffff',
+    `the PDF has the theme's print accent on the light palette (got ${printed.accent} on ${printed.background})`,
+  )
 } finally {
   await browser.close()
 }
@@ -57,6 +91,17 @@ expect(
   // the settings module, minified: {language:"nb"}
   scripts.some((f) => /language:\s*"nb"|"language":\s*"nb"/.test(readFileSync(join(editorDir, 'assets', f), 'utf8'))),
   "the editor runtime has the course's settings",
+)
+const styles = readdirSync(join(editorDir, 'assets'))
+  .filter((f) => f.endsWith('.css'))
+  .map((f) => readFileSync(join(editorDir, 'assets', f), 'utf8'))
+  .join('\n')
+expect(/--accent:\s*#0b6bcb/.test(styles), "the editor runtime has the course's theme")
+expect(/letter-spacing:\s*\.12em/.test(styles), "the editor runtime has the course's custom.css")
+// the panel's page takes images only as data: (src/editor/panel-page.js)
+expect(
+  styles.includes('data:image/svg+xml') && !readdirSync(join(editorDir, 'assets')).some((f) => f.startsWith('mark')),
+  "custom.css's image is built into the editor runtime's CSS, not a file of its own",
 )
 
 if (problems.length > 0) {

@@ -25,17 +25,20 @@ import { FrameLoop } from './engine/frame-loop'
 import type { SceneInstance } from './engine/scene-types'
 import type { CameraTargetSpec, CompiledSlide, TrajectorySpec, WidgetSpec } from './engine/slide-types'
 import deck from 'virtual:lysark-deck'
-import course from 'virtual:lysark-course'
 import { setLanguage } from './course/language.js'
 import { initTheme, themeColor } from './theme'
 import { mountStage } from './stage'
 import { createBusyMark } from './overlay/busy-mark'
+// last: the course's settings, and its custom.css, whose rules must come after
+// every other stylesheet (vite-plugin-course.ts, docs/course-files.md)
+import course from 'virtual:lysark-course'
 
 // the course's language, for the engine's own words, before any widget is made
 // (lysark/course.yaml, docs/course-files.md)
 setLanguage(course.language)
-// before anything reads a colour (src/theme.ts)
-initTheme()
+// before anything reads a colour (src/theme.ts); a course theme with base: light
+// turns on the light palette
+initTheme(course.palette)
 
 // the box the deck is drawn in; the 3D view and the anchored labels follow its
 // size, not the window's (src/stage.ts, docs/stage.md)
@@ -97,7 +100,7 @@ function applyTraces(spec: TrajectorySpec, ik: IkSolver | null): void {
       for (const n of names) q[n] = spec.from[n] + s * (spec.to[n] - spec.from[n])
       pts.push(ik.fk(q))
     }
-    drawTrace(pts, themeColor('--cheese')) // gold curve
+    drawTrace(pts, themeColor('--accent-2')) // gold curve
   }
   if (spec.trace.includes('task')) {
     // Lin: the straight line between the two tool poses

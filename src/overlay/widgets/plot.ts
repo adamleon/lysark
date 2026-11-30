@@ -1,5 +1,5 @@
 import uPlot from 'uplot'
-import { themeColor } from '../../theme'
+import { themeColor, themeFont } from '../../theme'
 
 export interface PlotOptions {
   label: string
@@ -52,8 +52,8 @@ export function createPlot(opts: PlotOptions): PlotHandle {
           y: opts.range ? { range: [opts.range[0], opts.range[1]] } : {},
         },
         axes: [
-          { stroke: AXIS, grid: { stroke: GRID, width: 1 }, ticks: { stroke: GRID }, size: 28, font: '11px system-ui' },
-          { stroke: AXIS, grid: { stroke: GRID, width: 1 }, ticks: { stroke: GRID }, size: 34, font: '11px system-ui' },
+          { stroke: AXIS, grid: { stroke: GRID, width: 1 }, ticks: { stroke: GRID }, size: 28, font: themeFont(11) },
+          { stroke: AXIS, grid: { stroke: GRID, width: 1 }, ticks: { stroke: GRID }, size: 34, font: themeFont(11) },
         ],
         series: [{}, { stroke: ACCENT, width: 2, points: { show: false } }],
       },

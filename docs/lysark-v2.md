@@ -643,7 +643,11 @@ video; step 7 is next.
 - 7, its first part (2026-11-30): a course's own folder `lysark/`, and in it the course setting
   file `course.yaml` with the language of the engine's words; the editor runtime built with the
   course's files; course CI rebuilding on a change there; the engine's test course in engine
-  CI: [course-files.md](course-files.md). The theme files are the next part.
+  CI: [course-files.md](course-files.md).
+- 7, its second part (2026-11-30): the theme, `lysark/theme.yaml` (colours and fonts by name,
+  checked by the build, and the PDF's colours) and `lysark/custom.css`; the token names reviewed
+  (each theme name is its CSS token), and the plots' labels in the theme's font. Step 7 is done:
+  [course-files.md](course-files.md).
 
 ## 7. Postponed
 

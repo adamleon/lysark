@@ -242,13 +242,13 @@ export function createObjectHandles(read: () => ObjectsState, top: () => number)
       knob.setAttribute('aria-hidden', 'true')
       knob.style.cssText =
         'position:fixed;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;box-sizing:border-box;display:none;' +
-        'background:var(--accent);border:1px solid var(--bg);cursor:grab;touch-action:none'
+        'background:var(--accent);border:1px solid var(--background);cursor:grab;touch-action:none'
       const label = document.createElement('div')
       label.textContent = o.name
       label.setAttribute('aria-hidden', 'true')
       label.style.cssText =
         'position:fixed;display:none;font:11px/1.2 system-ui,sans-serif;color:var(--text);pointer-events:none;white-space:nowrap;' +
-        'text-shadow:0 0 3px var(--bg),0 0 3px var(--bg)'
+        'text-shadow:0 0 3px var(--background),0 0 3px var(--background)'
       ring.addEventListener('pointerdown', (e) => start(e, o.name, 'move', ring))
       knob.addEventListener('pointerdown', (e) => start(e, o.name, 'turn', knob))
       for (const el of [ring, knob]) {

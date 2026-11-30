@@ -27,7 +27,7 @@ export function buildStage(): THREE.Group {
   key.shadow.normalBias = 0.02
   stage.add(hemi, key)
 
-  const grid = new THREE.GridHelper(5, 25, themeColor('--grid-major'), themeColor('--grid-minor'))
+  const grid = new THREE.GridHelper(5, 25, themeColor('--grid'), themeColor('--grid-minor'))
   stage.add(grid)
 
   // shadow catcher just below the grid to avoid z-fighting

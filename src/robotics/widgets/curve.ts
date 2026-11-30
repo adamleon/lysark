@@ -1,6 +1,6 @@
 import uPlot from 'uplot'
 import { PROFILES, type ProfileName } from '../time-scaling'
-import { themeColor } from '../../theme'
+import { themeColor, themeFont } from '../../theme'
 import { words } from '../words'
 
 /**
@@ -23,8 +23,8 @@ type Series = 's' | 'v' | 'a'
 
 const SERIES: Record<Series, { token: string; label: string }> = {
   s: { token: '--accent', label: 's(t)' }, // position — red
-  v: { token: '--plot-v', label: 'ṡ(t)' }, // velocity — green
-  a: { token: '--cheese', label: 's̈(t)' }, // acceleration — gold
+  v: { token: '--plot-velocity', label: 'ṡ(t)' }, // velocity — green
+  a: { token: '--accent-2', label: 's̈(t)' }, // acceleration — gold
 }
 
 export interface CurveOptions {
@@ -116,7 +116,7 @@ export function createCurve(opts: CurveOptions): CurveHandle {
             grid: { stroke: GRID, width: 1 },
             ticks: { stroke: GRID },
             size: 26,
-            font: '11px system-ui',
+            font: themeFont(11),
             values: (_u, ticks) => ticks.map((t) => t.toFixed(1)),
           },
           { show: false },
