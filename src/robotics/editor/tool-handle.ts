@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { IkSolver } from '../scene/ik'
+import type { IkSolver } from '../ik'
 
 /**
  * The tool handle (docs/scene-files.md, step 5c): a ring over the robot's tool

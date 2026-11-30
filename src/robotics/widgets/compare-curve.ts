@@ -1,5 +1,5 @@
 import uPlot from 'uplot'
-import { PROFILES, type ProfileName, type TimeScaling } from '../../engine/time-scaling'
+import { PROFILES, type ProfileName, type TimeScaling } from '../time-scaling'
 import { themeColor } from '../../theme'
 
 /**

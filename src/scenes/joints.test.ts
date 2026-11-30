@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import agilusUrdf from '../assets/agilus/kr6_r900_2.urdf?raw'
-import armUrdf from '../assets/arm.urdf?raw'
+import agilusUrdf from '../robotics/assets/agilus/kr6_r900_2.urdf?raw'
+import armUrdf from '../robotics/assets/arm.urdf?raw'
 import pendulumSource from './pendulum.ts?raw'
 import { SCENE_JOINTS } from './joints'
 import { SCENE_NAMES } from './registry'

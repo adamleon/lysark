@@ -9,7 +9,7 @@ import { closest } from './closest'
 import type { ModelRef } from './model-types'
 import { lectureObjects, readSceneFiles, type SceneFile } from './scene-files'
 import { slideRanges, splitLines } from './slide-ranges'
-import { PROFILES, type ProfileName } from '../engine/time-scaling'
+import { PROFILES, type ProfileName } from '../robotics/time-scaling'
 import type {
   AnchoredSpec,
   CameraTargetSpec,

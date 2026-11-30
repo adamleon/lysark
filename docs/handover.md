@@ -810,30 +810,37 @@ keep it green.
 
 ## Layout
 
-- `src/engine/` — motion-system (PID/spring + `playback`), slide-engine, scene-
-  manager (lifecycle), compile-slides (build-time markdown→objects), time-scaling,
-  channel-binding (and `channelNamed`, the lookup by an authored name), camera-merge,
-  frame-loop.
-- `src/scene/` — scene-layer (the one persistent renderer), camera-controller,
-  **ik** (DLS solver), dispose, **objects** (builds a scene file's objects into a scene;
+- `src/engine/` — motion-system (PID/spring + `playback`), slide-engine (with `reshow`), scene-
+  manager (lifecycle), channel-binding (and `channelNamed`, the lookup by an authored name),
+  camera-merge, frame-loop.
+- `src/stage.ts` — the stage the deck draws in (docs/stage.md).
+- `src/scene/` — scene-layer (the one persistent renderer; sizes from the stage, `setViewShift`
+  for the split layout), camera-controller, dispose, **objects** (builds a scene file's objects into a scene;
   their data type is `src/engine/object-types.ts`), **models** (parses STL and GLB files
   for model objects; holds three's loaders, so only decks with models import it),
   model-check (the model file check the build and the panel share; the checks that need no
   parse are `src/compiler/model-types.ts`), model-test-files.js (model files as bytes, PNGs and
   JPEGs too, for tests and the demo's files).
-- `src/scenes/` — `arm` (exposes `ik` from v2.10.0), `pendulum`, `agilus` (+ `parseAgilusRobot`, exposes `ik`),
-  `agilus-duo` (two robots). One scene's GPU alive at a time. `joints.ts` and `anchors.ts`:
-  each scene's joints and anchors for the compiler, which can't load the scenes.
-- `src/overlay/` — overlay, anchor-layer (labels + live vector), presenter,
-  `widgets/` (slider, plot, curve, path, toggle, transport, compare-curve,
-  joints-graph), project.
+- `src/scenes/` — `pendulum`, `stage` (lights, grid, ground); `registry.ts` (the scene names and
+  `SCENE_FILES`, where each scene's module is), `all.ts` (every scene, for the editor). One
+  scene's GPU alive at a time. `joints.ts` and `anchors.ts`: each scene's joints and anchors for
+  the compiler, which can't load the scenes.
+- `src/robotics/` (docs/robotics.md, from 2026-11-30) — `scenes/` (`arm`, exposes `ik`;
+  `agilus` + `parseAgilusRobot`, exposes `ik`; `agilus-duo`, two robots), `ik` (DLS solver,
+  + `ik-test-chain` for tests), `time-scaling`, `widgets/` (curve, compare-curve, joints-graph,
+  transport, toggle), `editor/tool-handle` (J's tool ring and its IK step), `assets/` (the URDFs
+  and meshes). `boundary.test.ts` lists where general code may still import it.
+- `src/overlay/` — overlay (columns, links), anchor-layer (labels + live vector), presenter,
+  busy-mark (the loading indicator), `widgets/` (slider, plot), project.
+- `src/assets/brand/` — the author's logo SVGs (docs/logo.md).
 - `src/main.ts` — wiring: camera, idle, trajectory (playback + IK + traces + all
   the widget factories), debug panel, the frame (run by src/engine/frame-loop.ts).
 - `src/editor/` — the editor runtime (step 3): `runtime.ts` (bridge to the VS Code
   panel), `deck-from-source.ts` (stands in for `virtual:lysark-deck`, compiles the
   text in the browser), `camera-edit.ts` (writes a view into a slide, byte for byte),
   `panel-page.js` (the panel's page and the runtime's file list, shared with the
-  extension and the CI check), `joint-panel.ts` and `tool-handle.ts` (J), `pose-edit.ts` (P),
+  extension and the CI check), `joint-panel.ts` (J; its tool ring is in src/robotics/editor/),
+  `panel-aids.ts` (H and C, docs/stage.md), `pose-edit.ts` (P),
   `object-handles.ts` and `object-edit.ts` (M, moving objects), `panel-images.ts` and
   `panel-models.ts` (the images and models, read through the host). `editor.html` is its build
   entry.

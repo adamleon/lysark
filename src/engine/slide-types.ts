@@ -3,7 +3,7 @@
  * produces these lives in src/compiler and runs only at build time.
  */
 
-import type { ProfileName } from './time-scaling'
+import type { ProfileName } from '../robotics/time-scaling'
 
 export interface CameraTargetSpec {
   /** anchor name from the scene module, or an explicit point */

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { createIkSolver } from '../scene/ik'
-import { armChain } from '../scene/ik-test-chain'
+import { createIkSolver } from '../ik'
+import { armChain } from '../ik-test-chain'
 import { stepToward } from './tool-handle'
 
 const ELBOW = { joint: 'joint3', shoulder: 'joint2', wrist: 'tool' }

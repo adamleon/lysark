@@ -1,11 +1,11 @@
 import * as THREE from 'three'
 import URDFLoader from 'urdf-loader'
 import urdfSrc from '../assets/arm.urdf?raw'
-import { PID } from '../engine/pid'
-import { createIkSolver, type IkSolver } from '../scene/ik'
-import { PidChannel } from '../engine/motion-system'
-import type { GainDefaults, SceneInstance, SceneModule } from '../engine/scene-types'
-import { buildStage, disposeSceneGraph } from './stage'
+import { PID } from '../../engine/pid'
+import { createIkSolver, type IkSolver } from '../ik'
+import { PidChannel } from '../../engine/motion-system'
+import type { GainDefaults, SceneInstance, SceneModule } from '../../engine/scene-types'
+import { buildStage, disposeSceneGraph } from '../../scenes/stage'
 
 export type ArmRobot = ReturnType<URDFLoader['parse']>
 

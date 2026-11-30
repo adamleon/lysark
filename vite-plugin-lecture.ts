@@ -2,7 +2,7 @@ import { normalizePath, type Plugin, type ViteDevServer } from 'vite'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { compileLecture } from './src/compiler/compile-slides'
-import { SCENE_NAMES } from './src/scenes/registry'
+import { SCENE_FILES, SCENE_NAMES } from './src/scenes/registry'
 import { lectureSceneFiles } from './vite-plugin-slides'
 
 /**
@@ -91,7 +91,7 @@ export function deckModuleCode(engineRoot: string, lectureDir: string): string {
     used.push(slide.scene)
   }
   const engine = (rel: string) => JSON.stringify(normalizePath(join(engineRoot, rel)))
-  const imports = used.map((name, i) => `import scene${i} from ${engine(`src/scenes/${name}.ts`)}`)
+  const imports = used.map((name, i) => `import scene${i} from ${engine(SCENE_FILES[name as keyof typeof SCENE_FILES])}`)
   const entries = used.map((name, i) => `${JSON.stringify(name)}: scene${i}`)
   // the scene files' objects, as data, for the scenes the slides run
   const placed = Object.fromEntries(Object.entries(objects).filter(([scene]) => used.includes(scene)))

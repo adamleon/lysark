@@ -1,8 +1,8 @@
 import type { SceneModule } from '../engine/scene-types'
-import arm from './arm'
+import arm from '../robotics/scenes/arm'
 import pendulum from './pendulum'
-import agilus from './agilus'
-import agilusDuo from './agilus-duo'
+import agilus from '../robotics/scenes/agilus'
+import agilusDuo from '../robotics/scenes/agilus-duo'
 
 /**
  * Every scene, for the editor runtime, which compiles whatever lecture text it
