@@ -45,6 +45,11 @@ const md = new MarkdownIt({ html: true })
 
 const FENCE = /^(?:`{3,}|~{3,})/
 const PAUSE_LINE = /^<!--\s*pause\s*-->\s*$/
+/** starts the next column of a slide (docs/layouts.md); text before the first one spans the slide */
+const COLUMN_LINE = /^<!--\s*column\s*-->\s*$/
+
+/** a slide's layouts (slide-types.ts); anything else in `layout:` is an error at its line */
+export const LAYOUTS = ['panel', 'center', 'graph'] as const
 
 interface RawSlide {
   frontmatter: Record<string, unknown>
@@ -121,6 +126,46 @@ function splitFragments(body: string): string[] {
     chunks[chunks.length - 1].push(line)
   }
   return chunks.map((c) => c.join('\n'))
+}
+
+/** a slide's text cut at its <!-- column --> lines: column 0 spans the slide, 1… are the columns */
+interface ColumnPiece {
+  column: number
+  text: string
+}
+
+/**
+ * The reveal steps of a slide with columns: a <!-- pause --> line starts the
+ * next step, a <!-- column --> line the next column, so steps run in reading
+ * order (down a column, then the next). Markers inside code fences don't
+ * count. null when the slide has no column line.
+ */
+function splitColumns(body: string): { steps: ColumnPiece[][]; columns: number } | null {
+  const steps: ColumnPiece[][] = [[{ column: 0, text: '' }]]
+  let column = 0
+  let inFence = false
+  const lines: string[] = []
+  const flush = () => {
+    const step = steps[steps.length - 1]
+    step[step.length - 1].text = lines.splice(0).join('\n')
+  }
+  for (const line of body.split('\n')) {
+    if (FENCE.test(line.trimStart())) inFence = !inFence
+    if (!inFence && PAUSE_LINE.test(line)) {
+      flush()
+      steps.push([{ column, text: '' }])
+      continue
+    }
+    if (!inFence && COLUMN_LINE.test(line)) {
+      flush()
+      column++
+      steps[steps.length - 1].push({ column, text: '' })
+      continue
+    }
+    lines.push(line)
+  }
+  flush()
+  return column === 0 ? null : { steps, columns: column }
 }
 
 /**
@@ -917,9 +962,32 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
       trajectory = validateTrajectory(rawTrajectory, slideNo)
     }
 
-    const fragments = splitFragments(body)
-      .map((chunk) => renderChunk(chunk.trim(), true))
-      .filter((html) => html.length > 0)
+    // a slide with columns: each step's pieces, each in a box that names its
+    // column, which the overlay sorts into the columns (src/overlay/overlay.ts)
+    const columned = splitColumns(body)
+    const fragments = columned
+      ? columned.steps
+          .map((pieces) =>
+            pieces
+              .map((p) => ({ column: p.column, html: renderChunk(p.text.trim(), true) }))
+              .filter((p) => p.html.length > 0)
+              .map((p) => `<div class="slide-piece" data-column="${p.column}">${p.html}</div>`)
+              .join(''),
+          )
+          .filter((html) => html.length > 0)
+      : splitFragments(body)
+          .map((chunk) => renderChunk(chunk.trim(), true))
+          .filter((html) => html.length > 0)
+
+    if (frontmatter.layout !== undefined && !(LAYOUTS as readonly unknown[]).includes(frontmatter.layout)) {
+      const written = typeof frontmatter.layout === 'string' ? frontmatter.layout : JSON.stringify(frontmatter.layout)
+      const guess = typeof frontmatter.layout === 'string' ? closest(frontmatter.layout, [...LAYOUTS]) : null
+      throw new Error(
+        `slides.md, line ${lineOf('layout')}: slide ${slideNo} has layout: ${written}, which isn't a layout. ` +
+          (guess ? `Did you mean '${guess}'? ` : '') +
+          `The layouts are: ${LAYOUTS.join(', ')}.`,
+      )
+    }
 
     const id = (frontmatter.id as string | undefined) ?? `slide-${slideNo}`
     // every slide's id differs: the editor and the slide links find slides by it
@@ -940,10 +1008,8 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
       id,
       title: extractTitle(body, id),
       scene,
-      layout:
-        frontmatter.layout === 'center' || frontmatter.layout === 'graph'
-          ? frontmatter.layout
-          : 'panel',
+      layout: (frontmatter.layout as CompiledSlide['layout'] | undefined) ?? 'panel',
+      ...(columned ? { columns: columned.columns } : {}),
       effective,
       widgets,
       anchored,

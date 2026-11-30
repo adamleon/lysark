@@ -248,6 +248,30 @@ Drag joint 2 and watch the same overshoot-and-settle — the mesh robot is drive
 by the identical controller, hard-stopped at the real KUKA joint limits.
 
 ---
+id: columns
+---
+## Two columns
+
+The text before the first `<!-- column -->` line spans the slide; each column line starts the
+next column. Reveal steps run down a column, then the next.
+
+<!-- column -->
+**Open loop**
+
+The input is worked out ahead of time, so nothing corrects a disturbance.
+
+<!-- pause -->
+$$u(t) = f(t)$$
+
+<!-- column -->
+**Closed loop**
+
+The controller measures the error and acts on it at every step.
+
+<!-- pause -->
+$$u = K_p\,e + K_d\,\dot e$$
+
+---
 id: outro
 layout: center
 ---

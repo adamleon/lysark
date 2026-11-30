@@ -69,9 +69,9 @@ export class Overlay {
     this.desiredChunks = visibleChunks
     // mid-fade: the pending swap reads desiredChunks when it builds
     if (!this.content || this.pendingSwap !== null) return
-    this.content.querySelectorAll<HTMLElement>('.fragment').forEach((el, i) => {
-      // fragment elements are chunks 1..N-1; chunk 0 is not wrapped
-      el.classList.toggle('visible', i + 1 < visibleChunks)
+    this.content.querySelectorAll<HTMLElement>('.fragment').forEach((el) => {
+      // each fragment element names its reveal step (chunk 0 is never a fragment)
+      el.classList.toggle('visible', Number(el.dataset.step) < visibleChunks)
     })
   }
 
@@ -88,15 +88,42 @@ export class Overlay {
     const content = document.createElement('div')
     content.className = `slide-content layout-${slide.layout}`
 
-    slide.fragments.forEach((html, i) => {
-      const chunk = document.createElement('div')
-      chunk.innerHTML = html
-      if (i > 0) {
-        chunk.className = 'fragment'
-        if (i + 1 <= visibleChunks) chunk.classList.add('visible')
-      }
-      content.appendChild(chunk)
-    })
+    // a chunk of reveal step i: steps after the first fade in (setVisibleChunks)
+    const step = (el: HTMLElement, i: number) => {
+      if (i === 0) return
+      el.classList.add('fragment')
+      el.dataset.step = String(i)
+      if (i < visibleChunks) el.classList.add('visible')
+    }
+    if (slide.columns) {
+      // columns (docs/layouts.md): each step's pieces go to the column they name;
+      // column 0, the text before the first <!-- column --> line, spans the slide
+      content.classList.add('has-columns')
+      const span = document.createElement('div')
+      span.className = 'slide-span'
+      const grid = document.createElement('div')
+      grid.className = 'slide-columns'
+      grid.style.setProperty('--columns', String(slide.columns))
+      const columns = Array.from({ length: slide.columns }, () => grid.appendChild(document.createElement('div')))
+      for (const column of columns) column.className = 'slide-column'
+      slide.fragments.forEach((html, i) => {
+        const holder = document.createElement('div')
+        holder.innerHTML = html
+        for (const piece of [...holder.children] as HTMLElement[]) {
+          step(piece, i)
+          const n = Number(piece.dataset.column)
+          ;(n >= 1 && n <= columns.length ? columns[n - 1] : span).appendChild(piece)
+        }
+      })
+      content.append(span, grid)
+    } else {
+      slide.fragments.forEach((html, i) => {
+        const chunk = document.createElement('div')
+        chunk.innerHTML = html
+        step(chunk, i)
+        content.appendChild(chunk)
+      })
+    }
 
     const live: WidgetHandle[] = []
     if (slide.widgets.length > 0) {

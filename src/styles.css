@@ -269,6 +269,22 @@ html.lysark-classroom #stage {
   bottom: auto;
 }
 
+/* Columns (docs/layouts.md): a <!-- column --> line in the slide's text starts
+   the next column, and the text before the first one spans the slide. The
+   panel and centre layouts widen to hold them; the columns share the width. */
+.slide-content.has-columns:not(.layout-graph) {
+  max-width: none;
+  width: min(1100px, calc(100vw - 112px)); /* for a browser without container units */
+  width: min(1100px, calc(100cqw - 112px));
+}
+
+.slide-columns {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 2), minmax(0, 1fr));
+  column-gap: 40px;
+  align-items: start;
+}
+
 /* Static (scene-less) slides show the same grid floor as the 3D scenes: this
    pseudo-element sits BEHIND the WebGL canvas (z-index -1), so a live scene's
    opaque canvas hides it and a scene-less slide (canvas hidden) reveals it.

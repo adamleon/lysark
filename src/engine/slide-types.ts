@@ -250,4 +250,11 @@ export interface CompiledSlide {
   trajectory?: TrajectorySpec
   /** rendered HTML chunks; chunk 0 is always visible, the rest are fragments */
   fragments: string[]
+  /**
+   * How many columns the slide's text has (`<!-- column -->` lines,
+   * docs/layouts.md); undefined for a slide without. Each fragment is then
+   * a run of `<div class="slide-piece" data-column="n">` boxes: column 0 spans
+   * the slide, 1… are the columns, which the overlay lays out side by side.
+   */
+  columns?: number
 }
