@@ -166,6 +166,21 @@ an invisible point on top of the part, and the label is pinned to it. The tool
 frame hangs on the end effector (`parent: end_effector`), so it moves with the arm.
 
 ---
+id: split
+scene: arm
+layout: split
+camera:
+  lookAt: [0, 0.45, 0]
+  offset: [1.7, 0.8, 1.7]
+---
+## Split layout
+
+`layout: split` puts the text in the left half and centres the 3D view in the right half.
+
+The view is shifted, not cropped: orbiting, the labels in the scene and the editor's handles all
+see the same picture.
+
+---
 id: pendulum-cut
 scene: pendulum
 ---

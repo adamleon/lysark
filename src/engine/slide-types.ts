@@ -227,8 +227,10 @@ export interface CompiledSlide {
   title: string
   scene?: string
   /** panel: text bottom-left over the scene. center: title layout. graph: text +
-      a large plot fill the left ~55 %, leaving the scene framed to the right. */
-  layout: 'panel' | 'center' | 'graph'
+      a large plot fill the left ~55 %, leaving the scene framed to the right.
+      split: text in the left half, the 3D view centred in the right half
+      (docs/layouts.md). */
+  layout: 'panel' | 'center' | 'graph' | 'split'
   /**
    * Cumulative declared targets within this slide's contiguous scene run
    * (spec §4.3): per-key inheritance from earlier slides in the same range,

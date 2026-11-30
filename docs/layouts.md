@@ -1,17 +1,18 @@
 # Layouts and columns
 
 Step 6 of [lysark-for-others-proposal.md](lysark-for-others-proposal.md) (built 2026-11-30): a
-misspelled layout is an error, and a slide's text can be in columns. The third part of the step,
-a layout that puts the 3D view in its own region of the slide, is not built yet.
+misspelled layout is an error, a slide's text can be in columns, and the `split` layout puts the
+text in the left half and the 3D view in the right half.
 
 ## A layout that isn't one is an error
 
 A slide's `layout:` is `panel` (the default: text top left, over the scene), `center` (a title
-or theory slide) or `graph` (text and a large plot on the left, the scene framed to the right).
-Anything else stops the build at its line, with a guess, as a misspelled key does:
+or theory slide), `graph` (text and a large plot on the left, the scene framed to the right) or
+`split` (below). Anything else stops the build at its line, with a guess, as a misspelled key
+does:
 
 ```
-slides.md, line 7: slide 2 has layout: centre, which isn't a layout. Did you mean 'center'? The layouts are: panel, center, graph.
+slides.md, line 7: slide 2 has layout: centre, which isn't a layout. Did you mean 'center'? The layouts are: panel, center, graph, split.
 ```
 
 Before, a misspelled layout silently became `panel`. Both lectures use only `center` and
@@ -59,3 +60,18 @@ How it works:
   (`.slide-span`, `.slide-columns > .slide-column`, styled in src/styles.css). Each piece of a
   later step is a fragment that knows its step (`data-step`), so a step shows its pieces in every
   column at once.
+
+## The split layout
+
+`layout: split` puts the slide's text in the left half, below the title, and centres the 3D view
+in the right half: the point the camera looks at sits in the middle of the right half. The demo's
+`split` slide shows it.
+
+The view is shifted, not cropped or squeezed: the whole window is still the 3D view, the robot
+is as large as on a `panel` slide, and orbiting, the labels anchored in the scene and the editor's
+handles see the same picture. `src/scene/scene-layer.ts` (`setViewShift`) moves the camera's
+picture right by a quarter of its width (three.js's `setViewOffset`), and `src/main.ts` sets it
+when a slide is shown: a quarter on a split slide, none on any other. The `graph` layout keeps
+its old way of putting the scene on the right, by the slide's own camera.
+
+Columns work in the split layout too, within the left half.

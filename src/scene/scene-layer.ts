@@ -18,6 +18,13 @@ export class SceneLayer {
   /** the view's size in CSS pixels, as last set (the stage's layout size) */
   width: number
   height: number
+  /**
+   * How far right of the middle the view's centre sits, as a fraction of its
+   * width: the split layout centres the scene in the right half (0.25). The
+   * view is shifted, not cropped, so the camera, the anchored labels and the
+   * editor's handles all see the same picture. 0 = centred.
+   */
+  private viewShift = 0
 
   constructor(
     container: HTMLElement,
@@ -69,7 +76,23 @@ export class SceneLayer {
     this.renderer.setPixelRatio(this.pixelRatio())
     this.camera.aspect = this.width / this.height
     this.camera.updateProjectionMatrix()
+    this.applyViewShift()
     this.renderer.setSize(this.width, this.height)
+  }
+
+  /** where the view's centre sits: 0 in the middle, 0.25 in the middle of the right half */
+  setViewShift(fraction: number): void {
+    if (fraction === this.viewShift) return
+    this.viewShift = fraction
+    this.applyViewShift()
+  }
+
+  private applyViewShift(): void {
+    if (this.viewShift !== 0) {
+      this.camera.setViewOffset(this.width, this.height, -this.viewShift * this.width, 0, this.width, this.height)
+    } else if (this.camera.view?.enabled) {
+      this.camera.clearViewOffset()
+    }
   }
 
   render() {

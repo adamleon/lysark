@@ -49,7 +49,7 @@ const PAUSE_LINE = /^<!--\s*pause\s*-->\s*$/
 const COLUMN_LINE = /^<!--\s*column\s*-->\s*$/
 
 /** a slide's layouts (slide-types.ts); anything else in `layout:` is an error at its line */
-export const LAYOUTS = ['panel', 'center', 'graph'] as const
+export const LAYOUTS = ['panel', 'center', 'graph', 'split'] as const
 
 interface RawSlide {
   frontmatter: Record<string, unknown>

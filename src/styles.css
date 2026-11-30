@@ -250,7 +250,8 @@ html.lysark-classroom #stage {
    is centred (the theory + title slides already centre theirs). The heading
    leaves the column flow and spans the slide; the body/graph fills below. */
 .slide-content.layout-panel h2,
-.slide-content.layout-graph h2 {
+.slide-content.layout-graph h2,
+.slide-content.layout-split h2 {
   position: fixed;
   top: 30px;
   left: 8vw; /* for a browser without container units */
@@ -269,10 +270,22 @@ html.lysark-classroom #stage {
   bottom: auto;
 }
 
+/* Split layout (docs/layouts.md): the text in the left half, below the title
+   band; the 3D view is centred in the right half (scene-layer.ts shifts it). */
+.slide-content.layout-split {
+  left: 48px;
+  top: 92px;
+  bottom: auto;
+  max-width: none;
+  width: calc(50vw - 72px); /* for a browser without container units */
+  width: calc(50cqw - 72px);
+}
+
 /* Columns (docs/layouts.md): a <!-- column --> line in the slide's text starts
    the next column, and the text before the first one spans the slide. The
-   panel and centre layouts widen to hold them; the columns share the width. */
-.slide-content.has-columns:not(.layout-graph) {
+   panel and centre layouts widen to hold them; the columns share the width
+   (in the split layout, the left half's). */
+.slide-content.has-columns:not(.layout-graph):not(.layout-split) {
   max-width: none;
   width: min(1100px, calc(100vw - 112px)); /* for a browser without container units */
   width: min(1100px, calc(100cqw - 112px));

@@ -10,14 +10,16 @@ function pieces(html: string): Array<[number, string]> {
 }
 
 describe('layout:', () => {
-  it('takes the three layouts, and panel without one', () => {
-    const slides = compileSlides('---\nlayout: center\n---\na\n---\nlayout: graph\n---\nb\n---\nlayout: panel\n---\nc\n---\nid: d\n---\nd')
-    expect(slides.map((s) => s.layout)).toEqual(['center', 'graph', 'panel', 'panel'])
+  it('takes the four layouts, and panel without one', () => {
+    const slides = compileSlides(
+      '---\nlayout: center\n---\na\n---\nlayout: graph\n---\nb\n---\nlayout: panel\n---\nc\n---\nlayout: split\n---\ns\n---\nid: d\n---\nd',
+    )
+    expect(slides.map((s) => s.layout)).toEqual(['center', 'graph', 'panel', 'split', 'panel'])
   })
 
   it('refuses a layout that is not one, at its line, with a guess', () => {
     expect(() => compileSlides('---\nid: a\n---\nx\n---\nid: b\nlayout: centre\n---\ny')).toThrow(
-      "slides.md, line 7: slide 2 has layout: centre, which isn't a layout. Did you mean 'center'? The layouts are: panel, center, graph.",
+      "slides.md, line 7: slide 2 has layout: centre, which isn't a layout. Did you mean 'center'? The layouts are: panel, center, graph, split.",
     )
     expect(() => compileSlides('---\nlayout: 3\n---\nx')).toThrow(/slide 1 has layout: 3, which isn't a layout\. The layouts are/)
   })

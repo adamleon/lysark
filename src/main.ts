@@ -670,7 +670,11 @@ const engine = new SlideEngine({
   applyIdle,
   applyTrajectory,
   onSceneChange: (binding) => rebuildDebugSceneSection(binding),
-  onSlideChange: (index) => presenter.setSlide(index),
+  onSlideChange: (index, slide) => {
+    presenter.setSlide(index)
+    // the split layout centres the scene in the right half (docs/layouts.md)
+    sceneLayer.setViewShift(slide.layout === 'split' ? 0.25 : 0)
+  },
 })
 
 // presenter niceties: overview, help, position indicator, shortcuts (§11)
