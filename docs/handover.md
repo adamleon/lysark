@@ -21,8 +21,12 @@ lysark-v2.md section 2): themes, layouts such as two columns, video and audio, t
 and scripts through an API, custom renders, a logo, H and the 16:9 stage, and robotics as a
 module of its own. The author answered the questions this raised on 2026-11-29 and 2026-11-30;
 the proposed work order, steps 4 to 19, is in
-[lysark-for-others-proposal.md](lysark-for-others-proposal.md), waiting for the author's review.
-The panel aids (H, C) are on hold until then; they are steps 4 and 5 there.
+[lysark-for-others-proposal.md](lysark-for-others-proposal.md). Overnight on 2026-11-30, as the
+author asked ("Start at point 4 and work your way down the list"), steps 4, 5, 6, 8 and 11 and
+step 9's links were built, each with its note (stage.md, layouts.md, logo.md, links.md,
+robotics.md); lysark-v2.md section 6 lists what each covers and what waits for the author
+(step 7's theme format and course setting file, and with it 10; video and audio). The engine is
+not tagged: the course stays on v2.14.1 until the author has tried it.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -950,10 +954,12 @@ See [step-1-split.md](step-1-split.md) for the full `lysark` command.
 
 ## Next steps
 
-Steps 0 to 3 of [lysark-v2.md](lysark-v2.md) section 6 are done (step 3, 2026-11-29). Next:
-the author reviews the proposed steps 4 to 19
-([lysark-for-others-proposal.md](lysark-for-others-proposal.md)); then step 4, the 16:9 stage.
-Section 7's editor panel aids (H, C) are steps 4 and 5 there. The
+Steps 0 to 3 of [lysark-v2.md](lysark-v2.md) section 6 are done (step 3, 2026-11-29), and of
+steps 4 to 19 ([lysark-for-others-proposal.md](lysark-for-others-proposal.md)) 4, 5, 6, 8, 11
+and step 9's links were built on 2026-11-30 (lysark-v2.md section 6 lists them). Next: the
+author tries them (the demo shows each) and answers the questions from that night (the theme
+format and the course setting file for step 7, which step 10 follows; the `blob:` exception for
+video and audio; the split layout as a shift or a region). The
 rest of section 7 waits for a lecture that needs it, and the proposals above wait for the
 author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of

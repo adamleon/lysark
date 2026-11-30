@@ -11,6 +11,14 @@ web page opens in a new tab, which also works from the downloaded lecture file w
 has internet; a link to another slide (`[back to the setup](#3)`) goes there. A tap on a link on
 a phone opens it and doesn't change the slide.
 
+A link in a reveal step that isn't shown yet can't be clicked, and a link follows a click only
+when the press began on it: the tap on a phone that reveals a step doesn't open a link the step
+puts under the finger.
+
+In the editor panel, VS Code handles link clicks: a link to a slide goes there (the editor
+runtime follows it), and a link to a web page opens through VS Code's own question whether to
+open the site.
+
 Before, nothing in a slide's text could be clicked: the text lets clicks through to the 3D view,
 so orbiting works over it, and only the widget box took clicks. Now links take them too
 (`.slide-content a` in src/styles.css); the rest of the text still lets clicks through. The
@@ -30,7 +38,10 @@ a thumbnail. In Markdown that is a linked image:
 
 The image is built into the lecture file like any other, so it shows offline too; a click opens
 the video on YouTube in a new tab. A linked image that goes to youtube.com or youtu.be gets a
-round play mark over it, in the theme's colours. The thumbnail is an image of your own (a
+round play mark over it, in the theme's colours; a browser without CSS `:has()` (Firefox before
+121, so ESR 115) shows the image without the mark, and the link still works. There is no "Watch
+on YouTube" label and no logo when there is no image: a plain link (`[Watch it on
+YouTube](https://…)`) does without a thumbnail. The thumbnail is an image of your own (a
 screenshot of the video, say), never YouTube's own thumbnail address, which would be a request
 from the lecture file that the offline check refuses and that shows nothing offline. In the PDF
 the thumbnail shows with its play mark, without the link. The demo's last slide has one.

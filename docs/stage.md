@@ -17,8 +17,11 @@ How it works:
   page of every released extension has the two layers straight in `<body>`
   (src/editor/panel-page.js), and the extension isn't updated with the engine.
 - In `src/styles.css`, `#stage` fills the window (`position: fixed; inset: 0`) and has
-  `contain: layout`, which makes it the frame for every `position: fixed` box inside it: the two
-  layers, the centred title band, the slide counter and the overview. `container-type: size` lets
+  `contain: strict`. Its layout containment makes it the frame for every `position: fixed` box
+  inside it: the two layers, the centred title band, the slide counter and the overview. Its
+  paint containment clips what reaches past its edges, without making it a box that can scroll:
+  with `overflow: hidden` instead, moving the focus to a link near the edge (Tab) scrolled the
+  whole deck, and it stayed shifted (found by the review, 2026-11-30). `container-type: size` lets
   the stylesheet size things in hundredths of the stage's width (`cqw`) where it used hundredths
   of the window's (`vw`): the graph layout's column and the title band's margins. Each keeps its
   `vw` value first, for a browser without container units.

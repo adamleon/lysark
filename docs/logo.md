@@ -2,7 +2,8 @@
 
 Step 8 of [lysark-for-others-proposal.md](lysark-for-others-proposal.md) (built 2026-11-30),
 from the author's SVGs. The logo's place on slides (a course's own logo) waits for step 7's
-course setting file, and the editor panel's own loading page for the next extension release.
+course setting file. The editor panel's own loading pages show the marching logo too
+(`src/editor/panel-logo.js`, `panel-page.js`), from the next extension release on.
 
 ## The SVGs
 
@@ -18,12 +19,13 @@ and most of them stand still when the computer asks for reduced motion. Three ar
 - **The start-up screen** is `lysark-both-slide.svg` (the two sheets slide together), centred on
   the page's background colour, from `index.html`. It shows while the lecture file starts and
   until the first slide is shown, so the first scene's build happens behind it, then fades out
-  (`src/main.ts`, `hideSplash`). After 10 s it goes anyway, so a lecture that fails to start
-  doesn't hide behind it.
+  (`src/main.ts`, `hideSplash`). After 10 s it fades by itself, a CSS animation that needs no
+  script, so a lecture that fails to start doesn't hide behind it.
 - **The loading indicator** is `lysark-dots.svg` (the dashed line marches), small in the stage's
   lower right corner, above the slide counter, while a scene builds for more than 300 ms
   (`src/overlay/busy-mark.ts`). It hides at once when the scene is there, so the PDF never
-  catches it.
+  catches it. Hidden, it isn't drawn at all (`visibility: hidden`): its animation would otherwise
+  keep the browser painting on a slide at rest.
 
 Each is shown as an image of the SVG (`<img>`), not as SVG markup in the page: an SVG's own
 `<style>` would otherwise apply to the whole page, and the author's SVGs turn every animation off

@@ -218,11 +218,12 @@ does not play, even with internet: YouTube requires the page's address in the HT
 page opened from a file sends none, so the player shows "Error 153". Tested 2026-11-30 in
 Chromium 149 and Firefox 151, with youtube.com and youtube-nocookie.com, with and without the
 `origin` parameter; the same page served over http plays. The author's answer (2026-11-30): "A
-link to youtube with a thumbnail is good enough." The design: a YouTube element that is a
-thumbnail with "Watch on YouTube", opening the video in a new tab, everywhere (the student file,
-the PDF, the editor panel). The thumbnail is an image from the lecture folder, or the logo,
-embedded like any other image, never YouTube's own thumbnail address, which would be a request
-the offline check fails and which shows nothing offline. It comes with the clickable links.
+link to youtube with a thumbnail is good enough." Built (2026-11-30, docs/links.md) as a plain
+Markdown linked image, `[![…](images/x.jpg)](https://youtu.be/…)`, that gets a play mark from
+the theme and opens the video in a new tab; no "Watch on YouTube" label and no logo fallback
+(open, if the author wants them). The thumbnail is an image from the lecture folder, embedded like
+any other, never YouTube's own thumbnail address, which would be a request the offline check
+fails and which shows nothing offline.
 
 ## Private repos later
 
@@ -240,6 +241,12 @@ hold from now on:
 
 ## Work order (proposed)
 
+**Status (2026-11-30, overnight, as the author asked: "Start at point 4 and work your way down
+the list"):** steps 4, 5, 6, 8 and 11 are built, and step 9's links; each
+has its note (docs/stage.md, layouts.md, logo.md, links.md, robotics.md). Step 7 and with it 10
+wait for the author's choices; step 9's video and audio wait for the `blob:` exception and step
+7's course setting file. lysark-v2.md section 6 has the list.
+
 Continuing lysark-v2.md section 6 (steps 0 to 3 are done). Every step that touches the student
 file is gated on the demo's and Baneplanlegging's PDF screenshots and compiled slides staying the
 same, `lysark check`, and the editor checks in Chromium and Firefox.
@@ -254,7 +261,9 @@ same, `lysark check`, and the editor checks in Chromium and Firefox.
    hides the slide text in the panel.
 6. **Layouts** (a day, then several days). An unknown `layout:` becomes an error; two columns
    with a `<!-- column -->` marker, reveal steps in reading order; then a layout that puts the 3D
-   view in its own region.
+   view in its own region. *Built 2026-11-30 as `split`, a shift of the whole view that centres the
+   scene in the right half (still drawn behind the text); a region with the left half clear of the
+   scene is open, for the author.*
 7. **Course plumbing and the theme** (several days). The course's editor build includes the
    course; CI rebuilds when course files change; one copy of three.js; the course setting file
    with the language setting; the token review; the easy theme file and `custom.css`; a small

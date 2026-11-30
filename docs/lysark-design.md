@@ -313,7 +313,8 @@ $$\tau = K_p e + K_i \int e\,dt + K_d \dot e$$
 - Fragments: a `<!-- pause -->` line in the body splits it into reveal steps (§4.3).
 - Columns: a `<!-- column -->` line starts the next column; the text before the first one spans
   the slide, and reveal steps run in reading order ([layouts.md](layouts.md)). A `layout:` other
-  than `panel`, `center` or `graph` is an error at its line.
+  than `panel`, `center`, `graph` or `split` is an error at its line; `split` puts the text in the
+  left half and centres the 3D view in the right half by shifting the view.
 - Equations: `$…$`/`$$…$$` pre-rendered by KaTeX in the compile step.
 - Media: standard markdown image/video; inlined as base64 in the single-file build.
 - `bind:` wires a widget to a scene channel so sliders and plots are declarative.

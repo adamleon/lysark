@@ -611,7 +611,8 @@ HTTPS server.
 ### Steps 4 to 19: Lysark for others (proposed 2026-11-30)
 
 The author's goal 6 (section 2). The steps, the decisions behind them and the facts they rest on
-are in [lysark-for-others-proposal.md](lysark-for-others-proposal.md), for the author's review.
+are in [lysark-for-others-proposal.md](lysark-for-others-proposal.md); the author asked on
+2026-11-30 for the list to be worked from step 4, and what is built is listed below.
 In short: 4, the 16:9 stage (engine half); 5, the panel's 16:9 toggle and H; 6, layouts (two
 columns, then the 3D view in a region); 7, course plumbing and the theme (an easy level and
 `custom.css`); 8, logo and loading; 9, links, YouTube, video and audio; 10, renderer settings;
@@ -619,6 +620,23 @@ columns, then the 3D view in a region); 7, course plumbing and the theme (an eas
 `idle:`; trajectories in robotics); 14, registries; 15, named looks; 16, the public API; 17,
 course scenes; 18, course widgets and scripts; 19, a template repo. The editor panel aids in
 section 7 (H, C) are steps 4 and 5.
+
+Built on the night of 2026-11-30, as the author asked before going to bed ("Start at point 4 and
+work your way down the list"), each step with its own note; the engine is not tagged, so the
+course stays on v2.14.1 until the author tries it and says yes:
+
+- 4, the stage, and 5, H and C in the panel: [stage.md](stage.md).
+- 6, layouts: a misspelled `layout:` is an error, columns, and `layout: split`:
+  [layouts.md](layouts.md).
+- 8, the logo: the tab icon, a start-up screen and a loading indicator: [logo.md](logo.md). The
+  logo's place on slides waits for step 7's course setting file.
+- 9, its first part: links, and a YouTube video as a linked thumbnail: [links.md](links.md).
+  Video and audio wait for the author's yes to the offline check's `blob:` exception, and for
+  step 7's course setting file (the size limit).
+- 11, the robotics folder and its import test: [robotics.md](robotics.md).
+
+Waiting for the author: step 7 (the easy theme file's format, and the course setting file), and
+with it step 10 (renderer settings are theme tokens, whose names step 7 reviews).
 
 ## 7. Postponed
 
@@ -649,11 +667,13 @@ shading from rendering); adding assets in the panel stays parked.
 - **From the archived `ideas.md`:** plots with static data on scene-less slides; an overlay-only ticker so
   animated widgets keep running on scene-less slides; curves whose parameters sliders change.
 - **Editor panel aids** (asked for by the author on 2026-11-09, after trying scene-file steps 3
-  to 7 in github.dev). They help while working in the panel, write no file, and never reach the
-  student file. They wait until the scene-file steps are done, not for a lecture to need them,
-  and each is its own small change. Like V, J and M, their keys work after a click in the panel,
-  and each has a Scene Actions… entry too. The panel should remember them across its reloads
-  (VS Code keeps a panel's state; untested here).
+  to 7 in github.dev). *H and C are built (2026-11-30, steps 4 and 5 of section 6,
+  [stage.md](stage.md)); VS Code keeps them across the panel's reloads, checked in VS Code for
+  the web. The suggested A and the engine version in the hint stay here.* They help while
+  working in the panel, write no file, and never reach the student file. They wait until the
+  scene-file steps are done, not for a lecture to need them, and each is its own small change.
+  Like V, J and M, their keys work after a click in the panel, and each has a Scene Actions…
+  entry too. The panel should remember them across its reloads (VS Code keeps a panel's state).
   - *Hide the slide text* (H): hides the slide's text, math, images, widgets and plots in the
     panel, so the whole 3D view shows. The labels in the scene, the slide counter and the
     editor's own panels stay. The text is made invisible rather than removed, so it keeps its

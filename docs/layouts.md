@@ -44,6 +44,9 @@ $$u(t) = f(t)$$
 The controller acts on the error.
 ```
 
+A `##` heading before the first column line is the slide's title, in the title band at the top,
+as on any slide; a `##` inside a column stays at the top of its column.
+
 Reveal steps work as before: a `<!-- pause -->` line starts the next step. A column line only
 moves on to the next column, so the steps run in reading order, down a column and then the next:
 above, the first step shows the heading, the spanning text and the left column's first part; the
@@ -70,8 +73,15 @@ in the right half: the point the camera looks at sits in the middle of the right
 The view is shifted, not cropped or squeezed: the whole window is still the 3D view, the robot
 is as large as on a `panel` slide, and orbiting, the labels anchored in the scene and the editor's
 handles see the same picture. `src/scene/scene-layer.ts` (`setViewShift`) moves the camera's
-picture right by a quarter of its width (three.js's `setViewOffset`), and `src/main.ts` sets it
-when a slide is shown: a quarter on a split slide, none on any other. The `graph` layout keeps
-its old way of putting the scene on the right, by the slide's own camera.
+picture right by a quarter of its width (three.js's `setViewOffset`). Between two slides of the
+same scene the shift moves on the camera's spring, with its flight (`view.shift`, a motion
+channel in `src/main.ts`), so the picture glides rather than jumps; where the scene changes it
+jumps under the crossfade. The PDF export waits for it to settle, as for the camera. The `graph`
+layout keeps its old way of putting the scene on the right, by the slide's own camera.
+
+The scene is still drawn behind the text in the left half, as on a `panel` slide: the view is
+shifted, not cut to the right half. A layout with the left half kept clear of the scene (the 3D
+view in a region of its own) would be a different change; whether it is wanted is a question for
+the author.
 
 Columns work in the split layout too, within the left half.
