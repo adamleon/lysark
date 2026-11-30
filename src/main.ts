@@ -27,6 +27,7 @@ import type { CameraTargetSpec, CompiledSlide, TrajectorySpec, WidgetSpec } from
 import deck from 'virtual:lysark-deck'
 import { initTheme, themeColor } from './theme'
 import { mountStage } from './stage'
+import { createBusyMark } from './overlay/busy-mark'
 
 // before anything reads a colour (src/theme.ts)
 initTheme()
@@ -35,6 +36,16 @@ initTheme()
 // size, not the window's (src/stage.ts, docs/stage.md)
 const stage = mountStage()
 const sceneLayer = new SceneLayer(document.getElementById('scene-layer')!, stage)
+// the logo in a corner while a scene builds for a while (docs/logo.md)
+const busyMark = createBusyMark(stage)
+
+/** fade out the start-up screen (index.html, docs/logo.md); once */
+function hideSplash(): void {
+  const splash = document.getElementById('lysark-splash')
+  if (!splash || splash.classList.contains('gone')) return
+  splash.classList.add('gone')
+  window.setTimeout(() => splash.remove(), 300)
+}
 const motion = new MotionSystem()
 const sceneManager = new SceneManager(
   sceneLayer,
@@ -671,6 +682,7 @@ const engine = new SlideEngine({
   applyTrajectory,
   onSceneChange: (binding) => rebuildDebugSceneSection(binding),
   onSlideChange: (index, slide) => {
+    hideSplash()
     presenter.setSlide(index)
     // the split layout centres the scene in the right half (docs/layouts.md)
     sceneLayer.setViewShift(slide.layout === 'split' ? 0.25 : 0)
@@ -922,6 +934,7 @@ function frame(now: number, dt: number): void {
   // fade-in"); the label just tracks the still-moving node (§4.2, §5).
   const anchorsRevealed = idleSpecs ? !cameraCtl.active : settled
   anchorLayer.update(sceneLayer.camera, sceneLayer.width, sceneLayer.height, anchorsRevealed)
+  busyMark.update(sceneManager.busy, now)
   // live plots sample here; t origin is arbitrary (window scrolls relatively)
   overlay.tick(now / 1000)
 }
@@ -943,3 +956,9 @@ for (const event of ['keydown', 'pointerdown', 'wheel', 'hashchange']) {
 
 ensureTicking()
 engine.start(initialSlide - 1)
+
+// the start-up screen (index.html) stays until the first slide is shown, so the
+// first scene's build (three.js parses its meshes on the main thread, which
+// freezes the page) happens behind it; at the latest after 10 s, so a deck that
+// fails to start doesn't hide behind it
+window.setTimeout(hideSplash, 10_000)

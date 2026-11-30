@@ -4,8 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Lysark</title>
+    <!-- lysark-favicon: the logo as the browser tab's icon, written in here by vite.config.ts -->
   </head>
   <body>
+    <!-- the start-up screen while the lecture file starts; src/main.ts fades it out (docs/logo.md) -->
+    <div id="lysark-splash" aria-hidden="true">
+      <img src="/src/assets/brand/lysark-both-slide.svg" alt="" width="128" height="128" />
+    </div>
     <div id="scene-layer"></div>
     <div id="overlay-layer"></div>
     <script type="module" src="/src/main.ts"></script>

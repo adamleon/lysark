@@ -126,6 +126,47 @@ body {
   inset: 0;
 }
 
+/* The start-up screen (index.html, docs/logo.md): the logo while the lecture
+   file starts. src/main.ts fades it out once the deck has started. */
+#lysark-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: var(--bg);
+  transition: opacity 250ms ease;
+}
+
+#lysark-splash.gone {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#lysark-splash img {
+  width: 128px;
+  height: 128px;
+}
+
+/* The scene-build indicator (src/overlay/busy-mark.ts): in the stage's lower
+   right corner, above the slide counter, while a scene builds for a while. It
+   hides at once (no fade out), so the PDF export never catches it. */
+.busy-mark {
+  position: absolute;
+  right: 16px;
+  bottom: 44px;
+  width: 36px;
+  height: 36px;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.busy-mark.shown {
+  opacity: 0.85;
+  transition: opacity 200ms ease;
+}
+
 /* The editor panel's aids (src/editor/panel-aids.ts, docs/stage.md). Only the
    editor runtime sets these classes; the student file never has them. H hides
    the slide's text, math, images, widgets and plots, keeping its place, so the

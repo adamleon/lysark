@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
+import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { slidesPlugin } from './vite-plugin-slides'
@@ -14,6 +15,22 @@ const ENGINE_ROOT = dirname(fileURLToPath(import.meta.url))
 const LECTURES_ROOT = process.env.LYSARK_LECTURES_ROOT || join(ENGINE_ROOT, 'lectures')
 const LECTURE = process.env.LYSARK_LECTURE || null
 const COURSE_ROOT = process.env.LYSARK_COURSE_ROOT || ENGINE_ROOT
+
+/**
+ * The browser tab's icon (docs/logo.md): the logo, written into index.html as a
+ * data: address. Vite would make a <link rel="icon" href> a file of its own next
+ * to the page, which the one-file student build can't have.
+ */
+function favicon(): Plugin {
+  return {
+    name: 'lysark-favicon',
+    transformIndexHtml(html) {
+      const svg = readFileSync(join(ENGINE_ROOT, 'src', 'assets', 'brand', 'lysark-logo.svg'), 'utf8')
+      const link = `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(svg.trim())}" />`
+      return html.replace(/<!--\s*lysark-favicon:[^>]*-->/, link)
+    },
+  }
+}
 
 /**
  * Size pass (spec §11): KaTeX ships every glyph as woff2 + woff + ttf, and the
@@ -68,6 +85,7 @@ export default defineConfig(({ command, mode }) => {
           slidesPlugin({ courseRoot: COURSE_ROOT }),
           lecturePlugin({ engineRoot: ENGINE_ROOT, lecturesRoot: LECTURES_ROOT, lecture: LECTURE }),
           katexWoff2Only(),
+          favicon(),
           ...(command === 'build'
             ? [viteSingleFile({ removeViteModuleLoader: true, useRecommendedBuildConfig: true })]
             : []),

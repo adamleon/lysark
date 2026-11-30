@@ -18,7 +18,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve } from 'node:path'
-import { buildEditor, buildLecture, lecturesIn } from './lectures.mjs'
+import { ENGINE_ROOT, buildEditor, buildLecture, lecturesIn } from './lectures.mjs'
 
 const STATE_FILE = 'lysark-state.json'
 // marks an output folder as site's own while a run is writing it, so a run that
@@ -121,6 +121,7 @@ function writeIndex(out, title, manifest) {
     `<!doctype html>
 <html lang="en"><head><meta charset="UTF-8"><title>${escapeHtml(title)}</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="${faviconHref()}">
 <style>
   :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
   body { max-width: 42rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5; }
@@ -152,6 +153,12 @@ function readState(courseRoot) {
 
 function writeState(courseRoot, state) {
   writeFileSync(join(courseRoot, STATE_FILE), JSON.stringify(state, null, 2))
+}
+
+/** the Lysark logo as the index page's browser-tab icon, as the lectures have (docs/logo.md) */
+function faviconHref() {
+  const svg = readFileSync(join(ENGINE_ROOT, 'src', 'assets', 'brand', 'lysark-logo.svg'), 'utf8')
+  return `data:image/svg+xml,${encodeURIComponent(svg.trim())}`
 }
 
 /** the live site's versions.json; only a 404 means "nothing published yet" */
