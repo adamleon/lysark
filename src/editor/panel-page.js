@@ -8,6 +8,8 @@
 // then send headers GitHub Pages can't send. Files fetched with CORS are fine,
 // and Pages answers every request with `Access-Control-Allow-Origin: *`.
 
+import { LOADING_LOGO } from './panel-logo.js'
+
 /**
  * The version of the messages between the extension and the runtime. Both
  * sides check it, so a course on an older or newer engine than the extension
@@ -65,21 +67,28 @@ export function editorAssets(indexHtml, base) {
 
 const escapeAttr = (s) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
+/** the marching logo above a loading page's text (docs/logo.md); a data: image, so no request */
+const loadingLogo = `<img src="${LOADING_LOGO}" alt="" width="64" height="64" style="display:block;margin:0 auto 12px">`
+
 /**
  * A panel page that only shows a line of text, with no scripts: while the
- * extension reads the site, and when it can't.
+ * extension reads the site (`loading`, with the Lysark logo above the text),
+ * and when it can't.
  * @param {string} text
+ * @param {{ loading?: boolean }} [options]
  * @returns {string}
  */
-export function messagePage(text) {
+export function messagePage(text, { loading = false } = {}) {
+  // a loading page may show the logo, a data: image; any other image stays refused
+  const csp = loading ? "default-src 'none'; style-src 'unsafe-inline'; img-src data:" : "default-src 'none'; style-src 'unsafe-inline'"
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="${csp}">
 </head>
 <body style="margin:0;padding:0">
-<div style="position:fixed;inset:0;display:grid;place-items:center;color:var(--vscode-descriptionForeground);font:14px system-ui,sans-serif;text-align:center;padding:24px;white-space:pre-wrap">${escapeAttr(text)}</div>
+<div style="position:fixed;inset:0;display:grid;place-items:center;color:var(--vscode-descriptionForeground);font:14px system-ui,sans-serif;text-align:center;padding:24px;white-space:pre-wrap"><div>${loading ? loadingLogo : ''}${escapeAttr(text)}</div></div>
 </body>
 </html>`
 }
@@ -121,7 +130,7 @@ ${styles.map((href) => `<link rel="stylesheet" crossorigin href="${escapeAttr(hr
 ${scripts.map((src) => `<script type="module" crossorigin src="${escapeAttr(src)}"></script>`).join('\n')}
 </head>
 <body style="margin:0;padding:0">
-<div id="lysark-loading" style="position:fixed;inset:0;display:grid;place-items:center;color:var(--vscode-descriptionForeground);font:14px system-ui,sans-serif;text-align:center;padding:24px">Loading the Lysark editor from ${escapeAttr(host)}…</div>
+<div id="lysark-loading" style="position:fixed;inset:0;display:grid;place-items:center;color:var(--vscode-descriptionForeground);font:14px system-ui,sans-serif;text-align:center;padding:24px"><div>${loadingLogo}Loading the Lysark editor from ${escapeAttr(host)}…</div></div>
 <div id="scene-layer"></div>
 <div id="overlay-layer"></div>
 </body>

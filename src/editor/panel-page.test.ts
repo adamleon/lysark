@@ -77,3 +77,18 @@ describe('panelPage', () => {
     expect(page).toContain("img-src data: blob:;")
   })
 })
+
+describe('the loading logo', () => {
+  it('is lysark-dots.svg, shown on loading pages only, whose policy allows data: images', async () => {
+    const { LOADING_LOGO } = await import('./panel-logo.js')
+    const svg = (await import('../assets/brand/lysark-dots.svg?raw')).default
+    expect(LOADING_LOGO).toBe(`data:image/svg+xml,${encodeURIComponent(svg.trim())}`)
+    const loading = messagePage('Loading…', { loading: true })
+    expect(loading).toContain(LOADING_LOGO)
+    expect(loading).toContain("img-src data:")
+    const error = messagePage('Could not load')
+    expect(error).not.toContain('<img')
+    expect(error).not.toContain('img-src')
+    expect(panelPage({ base: 'https://x.github.io/c/_lysark/editor/', scripts: [], styles: [] })).toContain(LOADING_LOGO)
+  })
+})

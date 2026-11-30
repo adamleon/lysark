@@ -486,7 +486,7 @@ class Preview {
   private async render(): Promise<void> {
     const attempt = ++this.attempts
     let base = this.base
-    if (!this.everReady) this.panel.webview.html = messagePage(`Loading the Lysark editor from ${new URL(base).host}…`)
+    if (!this.everReady) this.panel.webview.html = messagePage(`Loading the Lysark editor from ${new URL(base).host}…`, { loading: true })
     let assets: { scripts: string[]; styles: string[] }
     let protocol: number
     try {
