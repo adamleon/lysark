@@ -746,6 +746,13 @@ async function checkTypedSlides(page, course, frame, { check, tab }) {
     // page loaded afresh for it has started: the second sends nothing new, and the files on their
     // way must still name the slide
     const one = await typeSlide(parts()[1].open, 'typed-one', '## Typed one')
+    // the panel's aids are kept across its reloads (docs/stage.md): C on now, still on in the
+    // page that loads afresh for this Ctrl+S (checked below), then off again
+    const pressC = (f) => f.evaluate(() => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true })))
+    const classroomOn = (f) => f.evaluate(() => document.documentElement.classList.contains('lysark-classroom')).catch(() => false)
+    const hasAids = await frame.evaluate(() => typeof window.__lysark?.engine?.reshow === 'function').catch(() => false)
+    if (hasAids) await pressC(frame).catch(() => {})
+    const aidBefore = hasAids && (await classroomOn(frame))
     const meanwhile = await frame.evaluate(() => window.__lysark.engine.currentIndex + 1).catch(() => null)
     await mark(frame)
     await frame
@@ -772,6 +779,14 @@ async function checkTypedSlides(page, course, frame, { check, tab }) {
     )
     if (!next.frame) return false
     frame = next.frame
+    if (hasAids) {
+      const aidAfter = await classroomOn(frame)
+      check(
+        aidBefore && aidAfter,
+        `C (the classroom's 16:9 shape), switched on before that Ctrl+S, was ${aidAfter ? 'still on' : 'off'} in the page loaded afresh (VS Code's panel state)`,
+      )
+      if (aidAfter) await pressC(frame).catch(() => {})
+    }
 
     // (2) another slide typed, then a slide chosen in the panel (as a link to it does), then Ctrl+S
     const two = await typeSlide(parts()[one + 1].open, 'typed-two', '## Typed two')
