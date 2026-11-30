@@ -1,9 +1,9 @@
 # The logo, the start-up screen and the loading indicator
 
 Step 8 of [lysark-for-others-proposal.md](lysark-for-others-proposal.md) (built 2026-11-30),
-from the author's SVGs. The logo's place on slides (a course's own logo) waits for step 7's
-course setting file. The editor panel's own loading pages show the marching logo too
-(`src/editor/panel-logo.js`, `panel-page.js`), from the next extension release on.
+from the author's SVGs. A course's own logo goes in the lower right corner of every slide
+([course-files.md](course-files.md), "The course logo"). The editor panel's own loading pages show
+the marching logo too (`src/editor/panel-logo.js`, `panel-page.js`), from extension 0.4.4 on.
 
 ## The SVGs
 

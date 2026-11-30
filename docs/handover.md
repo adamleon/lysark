@@ -78,8 +78,14 @@ test course, and fails on the old code.
 
 **Engine v2.16.0 (2026-11-30)**, on the author's yes ("tag v2.16.0"): step 7, its review's fixes
 and the `lysark dev` fix; the extension stays 0.4.4. AIS2105 has `lysark/course.yaml` (language:
-nb) since 46bdf97, so Update engine keeps its words. Next: the course logo in the lower right
-corner (the author, 2026-11-30), the rest of step 8.
+nb) since 46bdf97, so Update engine keeps its words. Tagged v2.16.0 (5e56863) after engine CI
+passed (run 46395089208, with the new `lysark dev` check).
+
+**The course logo (2026-11-30), the rest of step 8:** `lysark/logo.svg` (or .png, .webp, .jpg) in
+the lower right corner of every slide, 28 px high, the slide counter moved to its left; hidden on
+a small stage (under 600 × 500), where the content needs the corner. How it works:
+[course-files.md](course-files.md), "The course logo". Not tagged: it goes out with the next
+release.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**

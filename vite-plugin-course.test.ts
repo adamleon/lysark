@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { normalizePath } from 'vite'
 import { afterEach, describe, expect, it } from 'vitest'
-import { courseSettings, courseTheme, coursePlugin } from './vite-plugin-course'
+import { courseLogo, courseSettings, courseTheme, coursePlugin } from './vite-plugin-course'
 import { courseLanguage, INDEX_WORDS, writeIndex } from './scripts/site.mjs'
 import { LANGUAGES } from './src/course/language.js'
 
@@ -42,7 +42,7 @@ describe("a course's lysark/ folder in the build", () => {
     const root = course({})
     expect(courseSettings(root)).toEqual({ language: 'en' })
     expect(transformHtml(root)).toContain('<html lang="en">')
-    expect(courseModule(root)).toBe('export default {"language":"en","palette":"dark"}')
+    expect(courseModule(root)).toBe('export default Object.assign({"language":"en","palette":"dark"}, { logo: null })')
   })
 
   it("puts the course's language on the page", () => {
@@ -77,8 +77,21 @@ describe("a course's lysark/ folder in the build", () => {
     expect(transformHtml(root)).toContain('<meta name="color-scheme" content="light" />')
     expect(transformHtml(course({}))).toContain('<meta name="color-scheme" content="dark" />')
     expect(courseModule(root)).toBe(
-      `import ${JSON.stringify(normalizePath(join(root, 'lysark', 'custom.css')))}\nexport default {"language":"en","palette":"light"}`,
+      `import ${JSON.stringify(normalizePath(join(root, 'lysark', 'custom.css')))}\n` +
+        'export default Object.assign({"language":"en","palette":"light"}, { logo: null })',
     )
+  })
+
+  it("imports the course's logo as an image, and refuses two", () => {
+    const root = course({ 'lysark/logo.png': 'not really a png' })
+    expect(courseLogo(root)).toBe('lysark/logo.png')
+    expect(courseModule(root)).toBe(
+      `import logo from ${JSON.stringify(normalizePath(join(root, 'lysark', 'logo.png')))}\n` +
+        'export default Object.assign({"language":"en","palette":"dark"}, { logo: logo })',
+    )
+    expect(courseLogo(course({}))).toBeNull()
+    const two = course({ 'lysark/logo.svg': '<svg/>', 'lysark/logo.png': 'x' })
+    expect(() => courseModule(two)).toThrow('lysark/logo.svg and lysark/logo.png are both the course logo: keep one of them')
   })
 
   it('fails the build on a mistake in theme.yaml, naming the file and line', () => {

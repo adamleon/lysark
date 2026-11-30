@@ -29,6 +29,7 @@ import { setLanguage } from './course/language.js'
 import { initTheme, themeColor } from './theme'
 import { mountStage } from './stage'
 import { createBusyMark } from './overlay/busy-mark'
+import { createCourseLogo } from './overlay/course-logo'
 // last: the course's settings, and its custom.css, whose rules must come after
 // every other stylesheet (vite-plugin-course.ts, docs/course-files.md)
 import course from 'virtual:lysark-course'
@@ -725,6 +726,10 @@ const presenter = new Presenter(overlayHost, {
   goTo: (i) => engine.goTo(i, i < engine.currentIndex ? 'backward' : 'forward'),
   currentIndex: () => engine.currentIndex,
 })
+
+// the course's logo in the lower right corner, the slide counter to its left
+// (lysark/logo.svg, docs/course-files.md)
+if (course.logo) createCourseLogo(overlayHost, course.logo)
 
 window.addEventListener('keydown', (e) => {
   // focused form controls (slide widgets, debug sliders) keep their native

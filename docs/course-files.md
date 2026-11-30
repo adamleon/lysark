@@ -9,6 +9,7 @@ lysark/
   course.yaml   the course's settings: the language of the engine's words
   theme.yaml    colours and fonts by name (the easy level)
   custom.css    any CSS, at your own risk (the advanced level), and the files it names
+  logo.svg      the course's logo, in the lower right corner of every slide (or .png, .webp, .jpg)
 ```
 
 Every file is optional: without it, the engine's defaults. A course with none looks as before,
@@ -47,8 +48,28 @@ lysark/course.yaml, line 2: 'langauge' isn't a course setting. Did you mean 'lan
 lysark/course.yaml, line 2: language 'no' isn't one the engine's words come in. Did you mean 'nb'? The languages are: en (English), nb (Norwegian Bokmål)
 ```
 
-The settings to come from later steps live here too: the logo's place on slides (step 8) and the
-size limit for video (step 9).
+The setting to come from a later step lives here too: the size limit for video (step 9).
+
+## The course logo: lysark/logo.svg
+
+A course's own logo, in the lower right corner of every slide, with the slide counter to its left
+(the author's choice, 2026-11-30). It is `lysark/logo.svg`, or `logo.png`, `logo.webp` or
+`logo.jpg`; two of them at once stop the build (`lysark/logo.svg and lysark/logo.png are both the
+course logo: keep one of them`). It is built into the lecture file, so it shows offline, and it
+shows in the editor panel and the PDF too.
+
+It is drawn 28 px high, as wide as its shape makes it, at most 160 px, so a wide logo (a name next
+to a mark) suits it better than a tall one. The same image is on the dark screen and the white
+PDF page, so a logo that reads on both works best: one with its own background, say. On a small
+stage, under 600 px wide or 500 px high (a phone, or a narrow editor panel without C), the logo
+is hidden and the counter is back in the corner, since the slide's content needs the room there.
+
+How it works: vite-plugin-course.ts finds the file (`courseLogo`) and imports it in
+`virtual:lysark-course`, which makes it an image address (a `data:` address in the lecture file
+and the editor runtime); `src/overlay/course-logo.ts` puts the image in the corner and sets
+`--course-logo-space` to its width whenever it is shown, and `.deck-counter` in src/styles.css
+keeps that much room. On the demo and on Baneplanlegging with a test logo, no slide's content is
+under the logo at 1600×900, 1280×720 or on a phone, upright or on its side.
 
 ## The theme: lysark/theme.yaml (the easy level)
 
@@ -198,10 +219,10 @@ the twin itself).
   every course without course.yaml; engine CI now opens `lysark dev` for the demo and the test
   course, `scripts/check-dev.mjs`).
 - **Engine CI** builds the engine's test course (`test/course`: course.yaml says `nb`, and it has
-  a theme, and a custom.css that sets a token the theme sets too and names two images, one in
-  `lysark/` and one in `assets/`) with the engine installed as a course installs it, and checks
-  that each reaches its lecture, on screen and in the PDF's colours, and its editor runtime
-  (`scripts/check-test-course.mjs`).
+  a theme, a custom.css that sets a token the theme sets too and names two images, one in
+  `lysark/` and one in `assets/`, and a logo) with the engine installed as a course installs it,
+  and checks that each reaches its lecture, on screen and in the PDF's colours, and its editor
+  runtime (`scripts/check-test-course.mjs`).
 
 `src/course/language.js` is plain JavaScript, like `src/editor/panel-page.js`, because
 `scripts/site.mjs` runs in Node, which doesn't run TypeScript from inside a course's

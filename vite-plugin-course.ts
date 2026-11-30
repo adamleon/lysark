@@ -7,13 +7,14 @@ import { readTheme, THEME_FILE, themeCss, type Theme } from './src/course/theme-
 /**
  * A course's own files for the engine, in `<course>/lysark/`
  * (docs/course-files.md): the course setting file (course.yaml), the theme
- * (theme.yaml) and the course's own CSS (custom.css). Both builds have them, the
- * student file and the editor runtime the VS Code panel shows, so the panel shows
- * a lecture as students get it.
+ * (theme.yaml), the course's own CSS (custom.css) and its logo (logo.svg). Both
+ * builds have them, the student file and the editor runtime the VS Code panel
+ * shows, so the panel shows a lecture as students get it.
  *
  * - The settings reach the deck as the module `virtual:lysark-course`: its
- *   default export is the checked settings and the theme's palette, and it
- *   imports custom.css, which src/main.ts imports last, so its rules come last.
+ *   default export is the checked settings, the theme's palette and the logo's
+ *   image address (or null), and it imports custom.css, which src/main.ts
+ *   imports last, so its rules come last.
  * - The theme's CSS is added to the end of the engine's stylesheet.
  * - The page's `<html>` gets the course's language, and a light theme
  *   `data-palette="light"` and the light colour scheme (index.html's
@@ -24,8 +25,19 @@ import { readTheme, THEME_FILE, themeCss, type Theme } from './src/course/theme-
 export const COURSE_MODULE = 'virtual:lysark-course'
 const RESOLVED_COURSE = '\0' + COURSE_MODULE
 export const CUSTOM_CSS = 'lysark/custom.css'
+/** the course's logo, in the lower right corner of every slide: one of these files (docs/course-files.md) */
+export const LOGO_FILES = ['lysark/logo.svg', 'lysark/logo.png', 'lysark/logo.webp', 'lysark/logo.jpg'] as const
 /** the files whose change (or appearance) makes the page load again in `lysark dev` */
-const WATCHED = [COURSE_FILE, THEME_FILE, CUSTOM_CSS]
+const WATCHED = [COURSE_FILE, THEME_FILE, CUSTOM_CSS, ...LOGO_FILES]
+
+/** the course's logo file, as a path from the course, or null without one; throws if there are two */
+export function courseLogo(courseRoot: string): string | null {
+  const found = LOGO_FILES.filter((file) => existsSync(join(courseRoot, file)))
+  if (found.length > 1) {
+    throw new Error(`${found.join(' and ')} are both the course logo: keep one of them`)
+  }
+  return found[0] ?? null
+}
 
 /** the course's settings, read from <courseRoot>/lysark/course.yaml and checked; throws on a problem */
 export function courseSettings(courseRoot: string): CourseSettings {
@@ -90,8 +102,14 @@ export function coursePlugin({ courseRoot, engineRoot }: { courseRoot: string; e
       // (a course without course.yaml) stopped the deck from loading at all.
       // configureServer below watches the files instead.
       const settings = { ...courseSettings(courseRoot), palette: courseTheme(courseRoot).base }
-      const css = existsSync(custom) ? `import ${JSON.stringify(normalizePath(custom))}\n` : ''
-      return `${css}export default ${JSON.stringify(settings)}`
+      const lines: string[] = []
+      if (existsSync(custom)) lines.push(`import ${JSON.stringify(normalizePath(custom))}`)
+      // the logo as an image address: built into the lecture file (and the
+      // editor runtime, config above) as a data: address, a file Vite serves in dev
+      const logo = courseLogo(courseRoot)
+      if (logo) lines.push(`import logo from ${JSON.stringify(normalizePath(join(courseRoot, logo)))}`)
+      lines.push(`export default Object.assign(${JSON.stringify(settings)}, { logo: ${logo ? 'logo' : 'null'} })`)
+      return lines.join('\n')
     },
 
     transform(code, id) {

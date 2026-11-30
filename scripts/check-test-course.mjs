@@ -54,6 +54,41 @@ try {
   expect(look.letterSpacing !== 'normal' && look.letterSpacing !== '0px', `custom.css's rule is used (letter-spacing ${look.letterSpacing})`)
   expect(look.mark.startsWith('url("data:image/svg+xml'), `custom.css's image is built into the file (got ${look.mark.slice(0, 40)}…)`)
 
+  // the course logo (lysark/logo.svg): built in, in the lower right corner, the counter to its left
+  await page.waitForFunction(() => document.querySelector('.course-logo')?.complete, null, { timeout: 10_000 }).catch(() => {})
+  const corner = await page.evaluate(() => {
+    const logo = document.querySelector('.course-logo')
+    const counter = document.querySelector('.deck-counter')
+    if (!logo || !counter) return null
+    const l = logo.getBoundingClientRect()
+    const c = counter.getBoundingClientRect()
+    return { src: logo.getAttribute('src') ?? '', logo: [l.left, l.right, l.top, l.bottom], counter: [c.left, c.right, c.top, c.bottom], w: innerWidth, h: innerHeight }
+  })
+  expect(corner?.src.startsWith('data:image/svg+xml') === true, `the course logo is built into the file (got ${corner ? corner.src.slice(0, 30) : 'no logo'}…)`)
+  expect(
+    !!corner && corner.w - corner.logo[1] <= 20 && corner.h - corner.logo[3] <= 20 && corner.logo[1] - corner.logo[0] > 40,
+    `the course logo is in the lower right corner (got ${JSON.stringify(corner?.logo)} in ${corner?.w}x${corner?.h})`,
+  )
+  expect(
+    !!corner && corner.counter[1] <= corner.logo[0] - 4,
+    `the slide counter is left of the logo (counter ${JSON.stringify(corner?.counter)}, logo ${JSON.stringify(corner?.logo)})`,
+  )
+  // a phone's stage has no room for it: no logo, the counter in the corner;
+  // grown again, the logo is back with the counter to its left
+  const cornerAt = async (width, height) => {
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(300)
+    return page.evaluate(() => {
+      const l = document.querySelector('.course-logo').getBoundingClientRect()
+      const c = document.querySelector('.deck-counter').getBoundingClientRect()
+      return { logoShown: l.width > 0, counterRight: innerWidth - c.right, gap: l.left - c.right }
+    })
+  }
+  const phone = await cornerAt(390, 844)
+  expect(!phone.logoShown && Math.round(phone.counterRight) === 16, `on a phone the logo hides and the counter is in the corner (${JSON.stringify(phone)})`)
+  const grown = await cornerAt(1600, 900)
+  expect(grown.logoShown && grown.gap >= 4, `grown again, the logo is back with the counter to its left (${JSON.stringify(grown)})`)
+
   await page.evaluate(() => {
     location.hash = '#2'
   })

@@ -28,7 +28,7 @@ function block(selector: string): Set<string> {
 }
 
 /** set at run time with style.setProperty, not in the theme */
-const RUNTIME = new Set(['--stage-scale', '--columns'])
+const RUNTIME = new Set(['--stage-scale', '--columns', '--course-logo-space'])
 
 describe('the theme tokens', () => {
   const defined = block(':root {')

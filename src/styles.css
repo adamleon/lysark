@@ -697,7 +697,8 @@ html.lysark-classroom #stage {
 
 .deck-counter {
   position: fixed;
-  right: 16px;
+  /* left of the course's logo when there is one (src/overlay/course-logo.ts) */
+  right: calc(16px + var(--course-logo-space, 0px));
   bottom: 14px;
   padding: 3px 10px;
   font-size: 12px;
@@ -707,6 +708,33 @@ html.lysark-classroom #stage {
   border: 1px solid var(--border);
   border-radius: 999px;
   pointer-events: none;
+}
+
+/* The course's logo (lysark/logo.svg, docs/course-files.md): in the lower
+   right corner of every slide, centred on the counter's line, under the
+   overview and the help (z-index 10). */
+.course-logo {
+  position: fixed;
+  right: 16px;
+  bottom: 12px;
+  height: 28px;
+  width: auto;
+  max-width: 160px;
+  object-fit: contain;
+  z-index: 4;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* On a small stage (a phone, or a narrow editor panel without C) the slide's
+   content needs the corner: no logo, and the counter where it always was. */
+@container (max-width: 599px) or (max-height: 499px) {
+  .course-logo {
+    display: none;
+  }
+  .deck-counter {
+    right: 16px;
+  }
 }
 
 .overview,

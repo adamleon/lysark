@@ -650,6 +650,8 @@ video; step 7 is next.
   [course-files.md](course-files.md). Released as engine v2.16.0 on the author's yes
   (2026-11-30), with the fix for `lysark dev` and the start-up screen ([logo.md](logo.md)); the
   extension stays 0.4.4.
+- 8, its last part (2026-11-30): a course's logo, `lysark/logo.svg`, in the lower right corner of
+  every slide, the author's choice: [course-files.md](course-files.md).
 
 ## 7. Postponed
 
