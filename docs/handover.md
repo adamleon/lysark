@@ -10,11 +10,19 @@ are in the repo-root [CLAUDE.md](../CLAUDE.md).
 **Step 3 is done (2026-11-29), and with it the steps of [lysark-v2.md](lysark-v2.md).** The
 course's `SETUP.md` is rewritten for the extension (github.dev, or desktop VS Code with a clone
 and no Node), editor item 5 (adding assets in the panel) is parked in section 7, and extension
-0.4.3 is on the Marketplace. Next: lysark-v2.md section 7's editor panel aids (H, C, and the
-suggested A and engine version in the hint), due now that the scene-file steps are done. Also
-open: the pendulum's shadow fix (5267707) is on main and not tagged, and goes out with the next
-engine release; and step 1's check of `SETUP.md` on a second computer, when one is available.
+0.4.3 is on the Marketplace. Next: the author's review of the proposed work order for Lysark for
+others (below); the editor panel aids H and C are its steps 4 and 5. Also open: the
+pendulum's shadow fix (5267707) is on main and not tagged, and goes out with the next engine
+release; and step 1's check of `SETUP.md` on a second computer, when one is available.
 The paragraphs below, up to "Proposals (not built)", are the history up to here.
+
+**Lysark for others (2026-11-30).** The author wants Lysark usable by other lecturers (goal 6 in
+lysark-v2.md section 2): themes, layouts such as two columns, video and audio, their own scenes
+and scripts through an API, custom renders, a logo, H and the 16:9 stage, and robotics as a
+module of its own. The author answered the questions this raised on 2026-11-29 and 2026-11-30;
+the proposed work order, steps 4 to 19, is in
+[lysark-for-others-proposal.md](lysark-for-others-proposal.md), waiting for the author's review.
+The panel aids (H, C) are on hold until then; they are steps 4 and 5 there.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -935,8 +943,10 @@ See [step-1-split.md](step-1-split.md) for the full `lysark` command.
 
 ## Next steps
 
-The steps of [lysark-v2.md](lysark-v2.md) section 6 are done (step 3, 2026-11-29). Next are
-section 7's editor panel aids (H, C), each its own small change under the working agreement. The
+Steps 0 to 3 of [lysark-v2.md](lysark-v2.md) section 6 are done (step 3, 2026-11-29). Next:
+the author reviews the proposed steps 4 to 19
+([lysark-for-others-proposal.md](lysark-for-others-proposal.md)); then step 4, the 16:9 stage.
+Section 7's editor panel aids (H, C) are steps 4 and 5 there. The
 rest of section 7 waits for a lecture that needs it, and the proposals above wait for the
 author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of

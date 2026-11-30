@@ -33,6 +33,9 @@ Goals:
 4. Hot fixes during a lecture or a break, from the classroom PC or a phone.
 5. A visual scene editor for setting up scenes while building a lecture, usable from any computer
    through github.dev, including the classroom PC.
+6. Other lecturers can use Lysark for their own courses: change the look, and write their own
+   scenes and scripts in their own repos against an API, without changing the engine (the author,
+   2026-11-29; [lysark-for-others-proposal.md](lysark-for-others-proposal.md)).
 
 Constraints:
 
@@ -598,16 +601,31 @@ HTTPS server.
   the panel, is parked in section 7 (the author, 2026-11-29). Section 5's live preview is built
   as the panel following the cursor and updating on Ctrl+S; preview as you type and a click in
   the panel moving the cursor wait in section 7 with slide editing (2026-11-09). **Step 3 is
-  done (2026-11-29)**, and with it the work order's steps. Next are section 7's editor panel
-  aids (H, C, and the suggested A and engine version in the hint), which the author asked for
-  once the scene-file steps were done, each its own small change; the rest of section 7 waits
-  for a lecture that needs it. Step 1's deferred check, a second computer set up from
-  `SETUP.md` alone, now covers both ways and still waits for a second computer.
+  done (2026-11-29)**, and with it the work order's steps. Next were section 7's editor panel
+  aids (H, C), which the author asked for once the scene-file steps were done; from 2026-11-30
+  they are steps 4 and 5 of the proposed steps below, and the suggested A and the engine version
+  in the hint stay in section 7, with the rest that waits for a lecture that needs it. Step 1's
+  deferred check, a second computer set up from `SETUP.md` alone, now covers both ways and still
+  waits for a second computer.
+
+### Steps 4 to 19: Lysark for others (proposed 2026-11-30)
+
+The author's goal 6 (section 2). The steps, the decisions behind them and the facts they rest on
+are in [lysark-for-others-proposal.md](lysark-for-others-proposal.md), for the author's review.
+In short: 4, the 16:9 stage (engine half); 5, the panel's 16:9 toggle and H; 6, layouts (two
+columns, then the 3D view in a region); 7, course plumbing and the theme (an easy level and
+`custom.css`); 8, logo and loading; 9, links, YouTube, video and audio; 10, renderer settings;
+11, the robotics folder; 12, the scene catalogue; 13, the feature hook (camera, anchored labels,
+`idle:`; trajectories in robotics); 14, registries; 15, named looks; 16, the public API; 17,
+course scenes; 18, course widgets and scripts; 19, a template repo. The editor panel aids in
+section 7 (H, C) are steps 4 and 5.
 
 ## 7. Postponed
 
 Each item waits until a real lecture needs it. Details are in the archived review notes, except
-where noted.
+where noted. From 2026-11-30, the proposed steps 4 to 19 (section 6) schedule several of them
+(the editor panel aids H and C, the theme file, video and audio, lecture scripts, and stylized
+shading from rendering); adding assets in the panel stays parked.
 
 - **Live mode:** present from source compiled in the browser, so fixes appear in seconds instead
   of about two minutes. Build it only if the CI delay hurts in practice. The extension's preview
@@ -762,6 +780,33 @@ then "go for a, limits: off"):
   model's size between 1 mm and 10 m included. `off` is the only value; anything else is an error
   at its line. The build, `lysark check`, the panel and course CI share the one rule. Lectures
   keep the limits.
+
+Decided by the author on 2026-11-29, and the video plan and YouTube on 2026-11-30, for goal 6
+(section 2; [lysark-for-others-proposal.md](lysark-for-others-proposal.md), "The author's
+decisions"):
+
+- Custom renders: renderer settings and named looks are needed; render code or content blocks a
+  course writes itself are wanted too, but may be skipped if hard to build, hard to use or slow to
+  make, with the code made ready for them where that is worth it.
+- Robotics becomes a module inside the engine repo. The general engine keeps the motion code (PID
+  and spring-damper), the camera, anchored labels, `idle:`, joints and poses as generic channels,
+  and the pendulum; robotics gets URDF, IK, the robot scenes, trajectories and their widgets.
+- Video and audio are embedded in the lecture file, stored in pieces; the size limit is a
+  setting, 100 MB per lecture by default, that a course can raise or switch off.
+- Themes have an easy level (named colours and fonts) and an advanced `custom.css` at the user's
+  own risk.
+- Course scenes and widgets come before lecture scripts. The engine stays where general features
+  are developed, and it opens an API so others can write their own scenes without a pull request;
+  on changing the rules beyond that, the author said "no-ish" (proposed: a course repo may then
+  hold scene code, lifting section 3's rule at step 17; nobody has to). The order of the visible
+  features before course code is proposed, not decided.
+- Other lecturers' course repos are assumed public for now (the author: "I don't know yet").
+  Private stays possible without a rewrite as long as these rules hold from now on: anything
+  specific to GitHub Pages lives in course CI, never in the engine; where the panel loads the
+  editor from stays one setting, as it is today; course code stays a separable part of the editor
+  build.
+- A YouTube video is a link with a thumbnail (2026-11-30): a player in the downloaded file can't
+  play, since YouTube needs the page's address.
 
 ## 9. Open questions
 
