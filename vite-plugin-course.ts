@@ -15,8 +15,9 @@ import { readTheme, THEME_FILE, themeCss, type Theme } from './src/course/theme-
  *   default export is the checked settings and the theme's palette, and it
  *   imports custom.css, which src/main.ts imports last, so its rules come last.
  * - The theme's CSS is added to the end of the engine's stylesheet.
- * - The page's `<html>` gets the course's language, and `data-palette="light"`
- *   for a light theme.
+ * - The page's `<html>` gets the course's language, and a light theme
+ *   `data-palette="light"` and the light colour scheme (index.html's
+ *   `<meta name="color-scheme">`, the page's colour before any stylesheet).
  *
  * A missing file means the engine's defaults.
  */
@@ -84,7 +85,10 @@ export function coursePlugin({ courseRoot, engineRoot }: { courseRoot: string; e
 
     load(id) {
       if (id !== RESOLVED_COURSE) return null
-      for (const file of WATCHED) this.addWatchFile(normalizePath(join(courseRoot, file)))
+      // No this.addWatchFile here or in transform: in `lysark dev`, Vite treats
+      // a watched file as an import of the module, and one that doesn't exist
+      // (a course without course.yaml) stopped the deck from loading at all.
+      // configureServer below watches the files instead.
       const settings = { ...courseSettings(courseRoot), palette: courseTheme(courseRoot).base }
       const css = existsSync(custom) ? `import ${JSON.stringify(normalizePath(custom))}\n` : ''
       return `${css}export default ${JSON.stringify(settings)}`
@@ -92,15 +96,16 @@ export function coursePlugin({ courseRoot, engineRoot }: { courseRoot: string; e
 
     transform(code, id) {
       if (comparable(id) !== styles) return null
-      this.addWatchFile(normalizePath(join(courseRoot, THEME_FILE)))
       const css = themeCss(courseTheme(courseRoot))
       return css ? { code: `${code}\n${css}`, map: null } : null
     },
 
     transformIndexHtml(html) {
       const { language } = courseSettings(courseRoot)
-      const light = courseTheme(courseRoot).base === 'light' ? ' data-palette="light"' : ''
-      return html.replace(/<html lang="[^"]*"/, `<html lang="${language}"${light}`)
+      const light = courseTheme(courseRoot).base === 'light'
+      return html
+        .replace(/<html lang="[^"]*"/, `<html lang="${language}"${light ? ' data-palette="light"' : ''}`)
+        .replace(/<meta name="color-scheme" content="[^"]*"/, `<meta name="color-scheme" content="${light ? 'light' : 'dark'}"`)
     },
 
     configureServer(server) {

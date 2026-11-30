@@ -28,9 +28,9 @@ function course(files: Record<string, string>): string {
 }
 
 /** the plugin's hooks, called as Vite calls them */
-const context = { addWatchFile() {} }
+const context = {}
 const plugin = (root: string) => coursePlugin({ courseRoot: root, engineRoot: ENGINE_ROOT })
-const html = '<!doctype html>\n<html lang="en">\n<head></head><body></body></html>'
+const html = '<!doctype html>\n<html lang="en">\n<head><meta name="color-scheme" content="dark" /></head><body></body></html>'
 const transformHtml = (root: string): string => (plugin(root).transformIndexHtml as (html: string) => string)(html)
 const courseModule = (root: string): string =>
   (plugin(root).load as (this: typeof context, id: string) => string).call(context, '\0virtual:lysark-course')
@@ -74,6 +74,8 @@ describe("a course's lysark/ folder in the build", () => {
     const root = course({ 'lysark/theme.yaml': 'base: light\n', 'lysark/custom.css': 'h1 { color: red }\n' })
     expect(courseTheme(root).base).toBe('light')
     expect(transformHtml(root)).toContain('<html lang="en" data-palette="light">')
+    expect(transformHtml(root)).toContain('<meta name="color-scheme" content="light" />')
+    expect(transformHtml(course({}))).toContain('<meta name="color-scheme" content="dark" />')
     expect(courseModule(root)).toBe(
       `import ${JSON.stringify(normalizePath(join(root, 'lysark', 'custom.css')))}\nexport default {"language":"en","palette":"light"}`,
     )

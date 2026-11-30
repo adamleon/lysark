@@ -95,6 +95,14 @@ jobs:
           npx --no lysark editor-build --out-dir editor
           node "$GITHUB_WORKSPACE/scripts/check-test-course.mjs" dist/course-files.html editor
 
+      # lysark dev, which no build runs, opened in Chromium: for the demo, whose
+      # course has no lysark/ folder, and for the test course, which has every
+      # file in it (scripts/check-dev.mjs)
+      - name: Check lysark dev
+        run: |
+          node scripts/check-dev.mjs lectures/demo
+          node scripts/check-dev.mjs test/course/lectures/course-files
+
       - uses: actions/upload-artifact@v4
         with:
           name: demo

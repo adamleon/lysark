@@ -156,36 +156,9 @@ body {
   inset: 0;
 }
 
-/* The start-up screen (index.html, docs/logo.md): the logo while the lecture
-   file starts. src/main.ts fades it out once the deck has started. */
-#lysark-splash {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  place-items: center;
-  background: var(--background);
-  transition: opacity 250ms ease;
-  /* after 10 s it fades by itself, even if the lecture's script failed to run */
-  animation: lysark-splash-out 250ms ease 10s forwards;
-}
-
-@keyframes lysark-splash-out {
-  to {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
-
-#lysark-splash.gone {
-  opacity: 0;
-  pointer-events: none;
-}
-
-#lysark-splash img {
-  width: 128px;
-  height: 128px;
-}
+/* The start-up screen's styles are in index.html itself (docs/logo.md), so it is
+   centred from the first paint, also in `lysark dev`, where this stylesheet
+   arrives with the scripts. */
 
 /* The scene-build indicator (src/overlay/busy-mark.ts): in the stage's lower
    right corner, above the slide counter, while a scene builds for a while. It

@@ -3,8 +3,41 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- the page's colours before any stylesheet: dark, or light for a course
+         theme with base: light (vite-plugin-course.ts writes it) -->
+    <meta name="color-scheme" content="dark" />
     <title>Lysark</title>
     <!-- lysark-favicon: the logo as the browser tab's icon, written in here by vite.config.ts -->
+    <!-- The start-up screen's styles (docs/logo.md), here rather than in
+         src/styles.css, so it is centred on the page's colour from the first
+         paint: in `lysark dev` the stylesheet arrives with the scripts. -->
+    <style>
+      #lysark-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: grid;
+        place-items: center;
+        background: var(--background, Canvas);
+        transition: opacity 250ms ease;
+        /* after 10 s it fades by itself, even if the lecture's script failed to run */
+        animation: lysark-splash-out 250ms ease 10s forwards;
+      }
+      @keyframes lysark-splash-out {
+        to {
+          opacity: 0;
+          visibility: hidden;
+        }
+      }
+      #lysark-splash.gone {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #lysark-splash img {
+        width: 128px;
+        height: 128px;
+      }
+    </style>
   </head>
   <body>
     <!-- the start-up screen while the lecture file starts; src/main.ts fades it out (docs/logo.md) -->

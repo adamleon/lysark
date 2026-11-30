@@ -20,7 +20,13 @@ and most of them stand still when the computer asks for reduced motion. Three ar
   the page's background colour, from `index.html`. It shows while the lecture file starts and
   until the first slide is shown, so the first scene's build happens behind it, then fades out
   (`src/main.ts`, `hideSplash`). After 10 s it fades by itself, a CSS animation that needs no
-  script, so a lecture that fails to start doesn't hide behind it.
+  script, so a lecture that fails to start doesn't hide behind it. Its styles are in
+  `index.html` itself, not in src/styles.css, so it is centred from the first paint also in
+  `lysark dev`, where the stylesheet arrives with the scripts: before, a reload there showed the
+  logo in the page's top left corner on white for a moment (the author, 2026-11-30). The page's
+  colour before any stylesheet is the browser's own for the colour scheme
+  (`<meta name="color-scheme">`, dark, or light for a light course theme), so no colour is
+  written into the page twice. `scripts/check-dev.mjs` checks it in engine CI.
 - **The loading indicator** is `lysark-dots.svg` (the dashed line marches), small in the stage's
   lower right corner, above the slide counter, while a scene builds for more than 300 ms
   (`src/overlay/busy-mark.ts`). It hides at once when the scene is there, so the PDF never

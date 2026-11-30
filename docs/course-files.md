@@ -193,7 +193,10 @@ the twin itself).
   (`courseLanguage`): when the file can't be read or its `language` isn't one of the languages,
   the index page is in English, and the failed lectures' annotations name the problem.
 - **`lysark dev`** loads the page again when course.yaml, theme.yaml or custom.css changes, or
-  one of them is made or removed.
+  one of them is made or removed (vite-plugin-course.ts watches the folder itself: asking Vite to
+  watch a file that isn't there, as the first version did, stopped the deck loading in dev for
+  every course without course.yaml; engine CI now opens `lysark dev` for the demo and the test
+  course, `scripts/check-dev.mjs`).
 - **Engine CI** builds the engine's test course (`test/course`: course.yaml says `nb`, and it has
   a theme, and a custom.css that sets a token the theme sets too and names two images, one in
   `lysark/` and one in `assets/`) with the engine installed as a course installs it, and checks

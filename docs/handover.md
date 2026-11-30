@@ -66,6 +66,16 @@ can't show (every image is built in now); a font value with an unclosed bracket,
 swallowed the rules after it; and the note was wrong about what `accent` colours and that a
 course without the files looks as before (its robotics widgets' words turn English).
 
+**After step 7 (2026-11-30):** the author's answers: the course logo goes in the lower right
+corner, the link colour is fine, tag v2.16.0. They also saw the start-up logo in the top left
+corner on reload. That was `lysark dev`, where two things were wrong: the course plugin asked Vite
+to watch course files that don't exist, which in dev made the deck fail to load for any course
+without course.yaml (the engine's demo included; the build and CI never run dev), and the
+start-up screen's styles came with the scripts, so it was unstyled until they ran. Both fixed:
+the plugin watches the folder itself, and the start-up screen's styles are in index.html
+([logo.md](logo.md)). `scripts/check-dev.mjs` opens `lysark dev` in engine CI for the demo and the
+test course, and fails on the old code.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
