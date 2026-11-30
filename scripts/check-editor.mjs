@@ -1419,6 +1419,63 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
       lines.push('(the lecture has no arm slide that names a pose, or none without joints, so saving poses was not checked)')
     }
 
+    // 2h. the panel aids (docs/stage.md): H hides the slide text and keeps its place; C shows the
+    //     deck on the classroom's 1600×900 stage, scaled to fit the panel, the 3D view and the
+    //     camera at that shape and orbiting by the scale; H and C again undo them
+    {
+      const aidsNow = () =>
+        inPanel((w) => {
+          const stage = w.document.getElementById('stage')
+          const content = w.document.querySelector('.slide-content')
+          const canvas = w.document.querySelector('#scene-layer canvas')
+          const box = stage.getBoundingClientRect()
+          return {
+            text: content ? w.getComputedStyle(content).visibility : 'none',
+            layout: [stage.clientWidth, stage.clientHeight],
+            shown: [box.width, box.height],
+            window: [w.innerWidth, w.innerHeight],
+            canvas: canvas ? [canvas.clientWidth, canvas.clientHeight] : null,
+            aspect: w.__lysark.sceneLayer.camera.aspect,
+            rotate: w.__lysark.controls.rotateSpeed,
+          }
+        })
+      const before = await aidsNow()
+      if (before.text !== 'visible') return fail(`the slide text was not shown before H: ${before.text}`)
+      if (before.layout.join() !== before.window.join()) return fail(`the stage did not fill the panel: ${JSON.stringify(before)}`)
+      await pressIn('h')
+      const hidden = await aidsNow()
+      await pressIn('h')
+      const textAgain = await aidsNow()
+      if (hidden.text !== 'hidden' || textAgain.text !== 'visible') {
+        return fail(`H did not hide the slide text and show it again: ${hidden.text}, then ${textAgain.text}`)
+      }
+      await pressIn('c')
+      await page.waitForTimeout(500)
+      const classroom = await aidsNow()
+      const scale = Math.min(1, classroom.window[0] / 1600, classroom.window[1] / 900)
+      const near = (a, b) => Math.abs(a - b) <= 1
+      if (
+        classroom.layout.join() !== '1600,900' ||
+        classroom.canvas?.join() !== '1600,900' ||
+        Math.abs(classroom.aspect - 16 / 9) > 1e-6 ||
+        !near(classroom.shown[0], 1600 * scale) ||
+        !near(classroom.shown[1], 900 * scale) ||
+        Math.abs(classroom.rotate - 1 / scale) > 1e-6
+      ) {
+        return fail(`C did not show the deck on a 1600×900 stage scaled by ${scale.toFixed(3)}: ${JSON.stringify(classroom)}`)
+      }
+      await pressIn('c')
+      await page.waitForTimeout(500)
+      const filled = await aidsNow()
+      if (filled.layout.join() !== filled.window.join() || filled.canvas?.join() !== filled.window.join() || filled.rotate !== 1) {
+        return fail(`C again did not fill the panel: ${JSON.stringify(filled)}`)
+      }
+      lines.push(
+        `H hid the slide text and showed it again; C showed a 1600×900 stage at ${scale.toFixed(3)} of its size ` +
+          `(${Math.round(classroom.shown[0])}×${Math.round(classroom.shown[1])} px), and C again filled the panel`,
+      )
+    }
+
     // 3. other new text is accepted; the extension loads the page afresh and sends it on 'ready'
     const added = `${host.doc.text}\n---\nid: added-by-check\n---\n# Added\n`
     const structural = await source(added)

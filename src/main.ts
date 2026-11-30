@@ -26,11 +26,15 @@ import type { SceneInstance } from './engine/scene-types'
 import type { CameraTargetSpec, CompiledSlide, TrajectorySpec, WidgetSpec } from './engine/slide-types'
 import deck from 'virtual:lysark-deck'
 import { initTheme, themeColor } from './theme'
+import { mountStage } from './stage'
 
 // before anything reads a colour (src/theme.ts)
 initTheme()
 
-const sceneLayer = new SceneLayer(document.getElementById('scene-layer')!)
+// the box the deck is drawn in; the 3D view and the anchored labels follow its
+// size, not the window's (src/stage.ts, docs/stage.md)
+const stage = mountStage()
+const sceneLayer = new SceneLayer(document.getElementById('scene-layer')!, stage)
 const motion = new MotionSystem()
 const sceneManager = new SceneManager(
   sceneLayer,
@@ -719,7 +723,8 @@ window.addEventListener('pointerup', (e) => {
   if (!tapNav || e.pointerType !== 'touch') return
   // a drag (> ~10px) is an orbit gesture, not a tap — leave it to the camera
   if (Math.abs(e.clientX - tapX) > 10 || Math.abs(e.clientY - tapY) > 10) return
-  if (e.clientX < window.innerWidth * 0.3) engine.prev()
+  const box = stage.getBoundingClientRect()
+  if (e.clientX - box.left < box.width * 0.3) engine.prev()
   else engine.next()
 })
 
@@ -912,7 +917,7 @@ function frame(now: number, dt: number): void {
   // idle slides fall back to camera-settle (spec §4: "camera settle + anchored
   // fade-in"); the label just tracks the still-moving node (§4.2, §5).
   const anchorsRevealed = idleSpecs ? !cameraCtl.active : settled
-  anchorLayer.update(sceneLayer.camera, window.innerWidth, window.innerHeight, anchorsRevealed)
+  anchorLayer.update(sceneLayer.camera, sceneLayer.width, sceneLayer.height, anchorsRevealed)
   // live plots sample here; t origin is arbitrary (window scrolls relatively)
   overlay.tick(now / 1000)
 }

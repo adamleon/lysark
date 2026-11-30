@@ -19,6 +19,7 @@ import { loadImages } from './panel-images'
 import { limitsChanged, loadModels } from './panel-models'
 import { createToolHandle, stepToward } from './tool-handle'
 import { EDITOR_PROTOCOL } from './panel-page.js'
+import { panelAids, type AidsState } from './panel-aids'
 import {
   motionOf,
   namedPoseEdit,
@@ -78,7 +79,12 @@ import {
  */
 
 /** VS Code defines this in its panels; it may be called once per page */
-declare function acquireVsCodeApi(): { postMessage(message: unknown): void }
+declare function acquireVsCodeApi(): {
+  postMessage(message: unknown): void
+  /** what setState kept, across the panel's reloads */
+  getState?(): unknown
+  setState?(state: unknown): void
+}
 
 interface Vec3Like {
   x: number
@@ -98,7 +104,7 @@ interface JointChannel {
 }
 interface LysarkHandle {
   sceneLayer: { camera: { position: Vec3Like }; renderer: { domElement: HTMLElement } }
-  controls: { target: Vec3Like; enabled: boolean; enableDamping: boolean; update(): void }
+  controls: { target: Vec3Like; enabled: boolean; enableDamping: boolean; rotateSpeed: number; panSpeed: number; update(): void }
   cameraCtl: { active: boolean; lookTarget: Vec3Like; cancel(): void }
   presenter: { modalOpen: boolean }
   engine: {
@@ -111,6 +117,7 @@ interface LysarkHandle {
       idle?: Record<string, unknown>
     }
     goTo(index: number, direction?: 'forward' | 'backward'): void
+    reshow(): void
   }
   sceneManager: {
     busy: boolean
@@ -138,6 +145,30 @@ const INCLUDE = ['scenes/*.yaml', 'scenes/*.yml']
 const lysark = () => (window as unknown as { __lysark?: LysarkHandle }).__lysark
 const vscode = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : null
 const post = (message: Record<string, unknown>) => vscode?.postMessage({ ...message })
+
+/** what VS Code keeps for this panel across its reloads (Ctrl+S, ▷): the aids' state */
+function keptState(): { aids?: Partial<AidsState> } {
+  try {
+    const kept = vscode?.getState?.()
+    return kept && typeof kept === 'object' ? (kept as { aids?: Partial<AidsState> }) : {}
+  } catch {
+    return {}
+  }
+}
+
+// H and C (src/editor/panel-aids.ts, docs/stage.md)
+const aids = panelAids({
+  initial: keptState().aids,
+  deck: () => lysark() ?? null,
+  remember: (state) => {
+    try {
+      vscode?.setState?.({ ...keptState(), aids: state })
+    } catch {
+      // not kept: the next reload starts with both off
+    }
+  },
+  changed: () => updateHint(),
+})
 /**
  * the panel page's render number (src/editor/panel-page.js): the extension
  * tells this page's 'ready' from a late one sent by the page it replaced, and
@@ -405,6 +436,10 @@ function updateHint(): void {
   const scene = engine?.current.scene
   const objects = scene && objectsFileHere(scene) ? ' · M: move objects' : ''
   // saving is what updates the panel (github.dev's auto-save doesn't), so the hint says so
+  // H and C: say what is on, and the keys
+  const aidsText =
+    (aids.state.textHidden ? ' · H: show the text (hidden)' : ' · H: hide the text') +
+    (aids.state.classroom ? ' · C: fill the panel (16:9 on)' : ' · C: classroom 16:9')
   const text = (users: number[]) =>
     'Ctrl+S in the text updates the preview · ' +
     (target
@@ -412,7 +447,8 @@ function updateHint(): void {
         (users.length > 1 ? ` (slides ${listSlides(users)} fly to it)` : '')
       : 'V or the camera button above: save this camera view into the slide') +
     ' · Shift+V: save as… · J: pose the robot' +
-    objects
+    objects +
+    aidsText
   hint.textContent = text([])
   // and the joint sliders say where P writes
   const pose = engine ? poseTarget(shownFiles, engine.currentIndex) : null
@@ -556,6 +592,7 @@ window.addEventListener('message', async (event) => {
       await import('../main')
       runningDeck = (await import('./deck-from-source')).default
       clearLoading()
+      aids.deckStarted()
       updateHint()
       post({ type: 'lysark:shown', seq: shownSeq, index: lysark()?.engine.currentIndex })
       const notShown = [
@@ -633,8 +670,18 @@ async function sceneActions(): Promise<void> {
     }
     items.push({ label: 'Save pose as: a new pose…', description: poses.exists ? `in ${poses.path}` : `creates ${poses.path}`, value: 'pose-new' })
   }
+  items.push(
+    { label: aids.state.textHidden ? 'Show the slide text' : 'Hide the slide text', description: 'H, in the panel only', value: 'aid-text' },
+    {
+      label: aids.state.classroom ? 'Fill the panel again' : "Show the classroom's 16:9 shape",
+      description: 'C, in the panel only',
+      value: 'aid-classroom',
+    },
+  )
   const asked = engine?.currentIndex
   const choice = await host.ask({ title: 'Lysark: scene actions', items })
+  if (choice === 'aid-text') return aids.toggleText()
+  if (choice === 'aid-classroom') return aids.toggleClassroom()
   if (choice === 'save-view') return saveView()
   if (choice === 'save-pose') return savePose()
   if (choice && poses) {
@@ -1889,6 +1936,10 @@ window.addEventListener('keydown', (e) => {
   } else if (key === 'm' && !e.shiftKey) {
     if (jointPanel.open) jointPanel.toggle()
     objectHandles.toggle()
+  } else if (key === 'h' && !e.shiftKey) {
+    aids.toggleText()
+  } else if (key === 'c' && !e.shiftKey) {
+    aids.toggleClassroom()
   }
 })
 

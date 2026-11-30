@@ -85,6 +85,16 @@ export class SlideEngine {
     if (this.index > 0) this.goTo(this.index - 1, 'backward')
   }
 
+  /**
+   * Build the current slide's text and widgets again, at the same reveal step,
+   * without moving the camera: after the stage changed size (the editor
+   * panel's 16:9 shape, docs/stage.md), since plots take their size once.
+   */
+  reshow(): void {
+    if (this.index < 0 || this.pendingShow) return
+    this.opts.overlay.show(this.current, this.visibleChunks, this.opts.overlayCtx)
+  }
+
   /** reveal every fragment of the current slide — the PDF exporter (§9c)
       wants each slide's complete end state, not its first reveal step */
   showAllFragments(): void {

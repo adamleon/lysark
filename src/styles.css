@@ -23,6 +23,7 @@
   --shadow-label: 0 1px 6px rgba(0, 0, 0, 0.6);
   --floor-grid: rgba(74, 68, 84, 0.5); /* grid floor behind scene-less slides */
   --bad: #ff6b6b; /* "unstable" state */
+  --stage-bars: #0b0a0d; /* around the editor panel's 16:9 stage (src/editor/panel-aids.ts) */
 
   /* colours read by scripts (src/theme.ts): 3D grid, plots, reference paths */
   --grid-major: #3a3640;
@@ -58,6 +59,7 @@
 :root[data-theme='print'] {
   color-scheme: light;
   --bg: #ffffff;
+  --stage-bars: #d6d3da;
   --bg-rgb: 255, 255, 255;
   --surface-rgb: 244, 242, 246;
   --surface-hi: #e9e6ec;
@@ -105,10 +107,46 @@ body {
   color: var(--text);
 }
 
+/* The stage: the box the deck is drawn in (src/stage.ts, docs/stage.md). It
+   fills the window; the editor panel can give it a fixed 16:9 size. Its
+   containment makes it the frame of every position: fixed box inside it (the
+   layers below, the title band, the presenter's counter and overview), and
+   `cqw` below is a hundredth of its width, as `vw` is of the window's. */
+#stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  contain: layout size style;
+}
+
 #scene-layer,
 #overlay-layer {
   position: fixed;
   inset: 0;
+}
+
+/* The editor panel's aids (src/editor/panel-aids.ts, docs/stage.md). Only the
+   editor runtime sets these classes; the student file never has them. H hides
+   the slide's text, math, images, widgets and plots, keeping its place, so the
+   whole 3D view shows; the labels in the scene and the counter stay. C shows
+   the deck on the classroom's 16:9 stage, scaled to fit, with bars around. */
+html.lysark-text-hidden .slide-content {
+  visibility: hidden;
+}
+
+html.lysark-classroom body {
+  background: var(--stage-bars);
+}
+
+html.lysark-classroom #stage {
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: 1600px;
+  height: 900px;
+  background: var(--bg);
+  transform: translate(-50%, -50%) scale(var(--stage-scale, 1));
 }
 
 #scene-layer canvas {
@@ -171,7 +209,8 @@ body {
   top: 92px; /* clear the centered title band */
   bottom: 38px;
   max-width: none;
-  width: 56vw;
+  width: 56vw; /* for a browser without container units */
+  width: 56cqw;
   display: flex;
   flex-direction: column;
 }
@@ -214,8 +253,10 @@ body {
 .slide-content.layout-graph h2 {
   position: fixed;
   top: 30px;
-  left: 8vw;
+  left: 8vw; /* for a browser without container units */
   right: 8vw;
+  left: 8cqw;
+  right: 8cqw;
   margin: 0;
   text-align: center;
   text-wrap: balance;
