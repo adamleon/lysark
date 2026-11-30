@@ -1,0 +1,14 @@
+# The engine's test course
+
+A course with its own files in `lysark/` set away from the defaults, so engine CI sees them reach
+what a course builds (docs/course-files.md). CI copies this folder, installs the packed engine
+into it as a course installs it, builds the `course-files` lecture and the editor runtime, and
+runs `scripts/check-test-course.mjs` on them.
+
+To try it on this computer, from the engine's folder:
+
+```
+node bin/lysark.mjs build test/course/lectures/course-files --out-dir dist
+cd test/course && node ../../bin/lysark.mjs editor-build --out-dir ../../dist/test-editor && cd ../..
+node scripts/check-test-course.mjs dist/course-files.html dist/test-editor
+```

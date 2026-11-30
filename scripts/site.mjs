@@ -8,7 +8,8 @@
 // the slow PDF never delays a fix. `site-status` fails the run if anything
 // failed, after the site is published.
 //
-// A lecture's version is a hash of its folder, `assets/`, and
+// A lecture's version is a hash of its folder, `assets/`, the course's own
+// files for the engine (`lysark/`: its settings, docs/course-files.md), and
 // `package-lock.json` (which records the engine version), as committed.
 //
 // `site` also builds the editor runtime into _lysark/editor/, where the VS Code
@@ -18,6 +19,8 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve } from 'node:path'
+import { parse as parseYaml } from 'yaml'
+import { LANGUAGES } from '../src/course/language.js'
 import { ENGINE_ROOT, buildEditor, buildLecture, lecturesIn } from './lectures.mjs'
 
 const STATE_FILE = 'lysark-state.json'
@@ -38,7 +41,7 @@ function gitObject(courseRoot, path) {
 }
 
 export function lectureVersion(courseRoot, name) {
-  const parts = [`lectures/${name}`, 'assets', 'package-lock.json'].map((p) => gitObject(courseRoot, p))
+  const parts = [`lectures/${name}`, 'assets', 'lysark', 'package-lock.json'].map((p) => gitObject(courseRoot, p))
   if (parts[0] === 'none') {
     throw new Error(`lectures/${name} is not committed; lysark site builds what is committed`)
   }
@@ -104,22 +107,56 @@ function courseTitle(courseRoot) {
   }
 }
 
-function writeIndex(out, title, manifest) {
+/** the index page's words, in the course's language (src/course/language.js) */
+export const INDEX_WORDS = {
+  en: {
+    open: 'Open',
+    download: 'Download',
+    pdfComing: 'PDF coming',
+    footer: `Open a lecture to view it in the browser. Download saves the same file to open
+offline later; it needs no internet connection. The PDF is for reading on a phone and for
+printing.`,
+  },
+  nb: {
+    open: 'Åpne',
+    download: 'Last ned',
+    pdfComing: 'PDF kommer',
+    footer: `Åpne en forelesning for å se den i nettleseren. Last ned lagrer den samme filen, så du
+kan åpne den senere uten nett. PDF-en er for lesing på mobilen og for utskrift.`,
+  },
+}
+
+/**
+ * the course's language from lysark/course.yaml, for the index page; English
+ * without the file or with a value the build refuses (the lectures' build
+ * checks the file and names the problem: docs/course-files.md)
+ */
+export function courseLanguage(courseRoot) {
+  try {
+    const value = parseYaml(readFileSync(join(courseRoot, 'lysark', 'course.yaml'), 'utf8'))?.language
+    return LANGUAGES.includes(value) ? value : 'en'
+  } catch {
+    return 'en'
+  }
+}
+
+export function writeIndex(out, title, manifest, language = 'en') {
+  const words = INDEX_WORDS[language] ?? INDEX_WORDS.en
   const items = Object.entries(manifest.lectures)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([name, l]) => {
       const html = `${encodeURIComponent(name)}.html`
       const pdf = existsSync(join(out, `${name}.pdf`))
         ? `<a href="${encodeURIComponent(name)}.pdf">PDF</a>`
-        : '<span class="muted">PDF coming</span>'
+        : `<span class="muted">${words.pdfComing}</span>`
       return `<li><span class="title">${escapeHtml(l.title)}</span>
-  <span class="links"><a href="${html}">Open</a> <a href="${html}" download="${escapeHtml(name)}.html">Download</a> ${pdf}</span></li>`
+  <span class="links"><a href="${html}">${words.open}</a> <a href="${html}" download="${escapeHtml(name)}.html">${words.download}</a> ${pdf}</span></li>`
     })
     .join('\n')
   writeFileSync(
     join(out, 'index.html'),
     `<!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><title>${escapeHtml(title)}</title>
+<html lang="${language}"><head><meta charset="UTF-8"><title>${escapeHtml(title)}</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="${faviconHref()}">
 <style>
@@ -137,9 +174,7 @@ function writeIndex(out, title, manifest) {
 <ul>
 ${items}
 </ul>
-<footer>Open a lecture to view it in the browser. Download saves the same file to open
-offline later; it needs no internet connection. The PDF is for reading on a phone and for
-printing.</footer>
+<footer>${words.footer}</footer>
 </body></html>
 `,
   )
@@ -266,7 +301,7 @@ export async function site({ courseRoot, out, live, checkOffline }) {
   const editorDir = join(out, '_lysark', 'editor')
   try {
     console.log('\n── building the editor runtime')
-    await buildEditor(editorDir, { quiet: true })
+    await buildEditor(editorDir, { quiet: true, courseRoot })
     state.summary.push('+ editor runtime: built')
   } catch (err) {
     // the lectures still publish; only the VS Code preview is missing until the next run
@@ -277,7 +312,7 @@ export async function site({ courseRoot, out, live, checkOffline }) {
   }
 
   writeFileSync(join(out, 'versions.json'), JSON.stringify(manifest, null, 2))
-  writeIndex(out, courseTitle(courseRoot), manifest)
+  writeIndex(out, courseTitle(courseRoot), manifest, courseLanguage(courseRoot))
   writeState(courseRoot, { ...state, manifest })
   rmSync(join(out, IN_PROGRESS), { force: true })
   console.log(`\n${state.summary.join('\n')}`)
@@ -307,7 +342,7 @@ export async function sitePdf({ courseRoot, exportPdf }) {
   }
   state.pdfTodo = []
   writeFileSync(join(out, 'versions.json'), JSON.stringify(manifest, null, 2))
-  writeIndex(out, courseTitle(courseRoot), manifest)
+  writeIndex(out, courseTitle(courseRoot), manifest, courseLanguage(courseRoot))
   writeState(courseRoot, { ...state, manifest })
   console.log(`\n${state.summary.join('\n')}`)
 }

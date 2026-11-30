@@ -1,6 +1,7 @@
 import uPlot from 'uplot'
 import { PROFILES, type ProfileName, type TimeScaling } from '../time-scaling'
 import { themeColor } from '../../theme'
+import { words } from '../words'
 
 /**
  * Comparison plot (trajectory-planning lecture): one selectable quantity —
@@ -15,7 +16,6 @@ const HEIGHT = 210
 const N = 121
 
 type Series = 's' | 'v' | 'a'
-const QNAME: Record<Series, string> = { s: 'posisjon', v: 'hastighet', a: 'akselerasjon' }
 
 export interface CompareOptions {
   profiles: [ProfileName, ProfileName]
@@ -89,7 +89,7 @@ export function createCompare(opts: CompareOptions): CompareHandle {
 
   const setQuantity = (q: Series): void => {
     current = q
-    title.textContent = `${QNAME[q]} vs. tid`
+    title.textContent = words().overTime(words().quantities[q])
     tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.q === q))
     if (plot) plot.setData(dataByQ[q] as uPlot.AlignedData)
   }
@@ -99,12 +99,12 @@ export function createCompare(opts: CompareOptions): CompareHandle {
     b.type = 'button'
     b.className = 'compare-tab'
     b.dataset.q = q
-    b.textContent = QNAME[q]
+    b.textContent = words().quantities[q]
     b.classList.toggle('active', q === current)
     b.addEventListener('click', () => setQuantity(q))
     tabs.appendChild(b)
   }
-  title.textContent = `${QNAME[current]} vs. tid`
+  title.textContent = words().overTime(words().quantities[current])
 
   const init = (): void => {
     const width = host.clientWidth || el.clientWidth

@@ -640,6 +640,11 @@ author's yes, 2026-11-30. Their answers the same morning: the easy theme is a YA
 course setting file `lysark/course.yaml`, and yes to the offline check's `blob:` exception for
 video; step 7 is next.
 
+- 7, its first part (2026-11-30): a course's own folder `lysark/`, and in it the course setting
+  file `course.yaml` with the language of the engine's words; the editor runtime built with the
+  course's files; course CI rebuilding on a change there; the engine's test course in engine
+  CI: [course-files.md](course-files.md). The theme files are the next part.
+
 ## 7. Postponed
 
 Each item waits until a real lecture needs it. Details are in the archived review notes, except

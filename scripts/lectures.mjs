@@ -75,15 +75,17 @@ export async function buildLecture(lecture, outFile, { quiet = false } = {}) {
 /**
  * build the editor runtime (lysark-v2.md §5, step 3) into outDir as an
  * ordinary multi-file site with index.html at its top. It holds every scene and
- * compiles lecture text in the browser, so it needs no lecture. outDir is
- * replaced only if it is missing, empty, or an earlier editor build.
+ * compiles lecture text in the browser, so it needs no lecture; it has the
+ * course's own files (`<courseRoot>/lysark/`, docs/course-files.md), so the
+ * panel shows lectures as students get them. outDir is replaced only if it is
+ * missing, empty, or an earlier editor build.
  */
-export async function buildEditor(outDir, { quiet = false } = {}) {
+export async function buildEditor(outDir, { quiet = false, courseRoot = ENGINE_ROOT } = {}) {
   outDir = resolve(outDir)
   if (existsSync(outDir) && !readdirSync(outDir).every((name) => name === 'index.html' || name === 'assets')) {
     throw new Error(`${outDir} is not empty and is not an earlier editor build; remove it or pick another folder`)
   }
-  selectLecture({ lecturesRoot: join(ENGINE_ROOT, 'lectures'), courseRoot: ENGINE_ROOT, dir: null })
+  selectLecture({ lecturesRoot: join(courseRoot, 'lectures'), courseRoot: resolve(courseRoot), dir: null })
   const { build } = await import('vite')
   const tmp = mkdtempSync(join(tmpdir(), 'lysark-editor-'))
   try {

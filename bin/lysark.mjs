@@ -15,7 +15,8 @@ const HELP = `Usage: lysark <command>
                              step every slide, and fail on any error or request.
   pdf <file.html>            Make the PDF. Option: --out <file.pdf>
   editor-build               Build the editor runtime that the VS Code extension
-                             shows. Option: --out-dir <dir> (default dist/editor)
+                             shows, with this course's lysark/ files.
+                             Option: --out-dir <dir> (default dist/editor)
 
   site --out <dir> [--live <url>]   CI: build changed lectures for GitHub Pages
   site-pdf                           CI: add PDFs for the lectures 'site' rebuilt
@@ -95,7 +96,7 @@ async function main() {
 
     case 'editor-build': {
       const outDir = typeof options['out-dir'] === 'string' ? options['out-dir'] : join('dist', 'editor')
-      await buildEditor(outDir)
+      await buildEditor(outDir, { courseRoot: cwd })
       console.log(`✓ ${join(outDir, 'index.html')}`)
       return true
     }

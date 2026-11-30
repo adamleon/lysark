@@ -1,3 +1,5 @@
+import { words } from '../words'
+
 export interface ToggleOptions {
   /** the two choices, index 0 shown solid by default */
   labels: [string, string]
@@ -34,7 +36,7 @@ export function createToggle(opts: ToggleOptions): ToggleHandle {
   btn.type = 'button'
   btn.className = 'widget-toggle-btn'
   const render = (): void => {
-    btn.textContent = `Fremhevet: ${opts.labels[solid]}`
+    btn.textContent = words().highlighted(opts.labels[solid])
   }
   btn.addEventListener('click', () => {
     solid = solid === 0 ? 1 : 0

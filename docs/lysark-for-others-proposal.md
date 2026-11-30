@@ -247,6 +247,12 @@ has its note (docs/stage.md, layouts.md, logo.md, links.md, robotics.md). Step 7
 wait for the author's choices; step 9's video and audio wait for the `blob:` exception and step
 7's course setting file. lysark-v2.md section 6 has the list.
 
+**Status (2026-11-30, morning):** the author answered the questions (YAML for the easy theme, one
+course setting file, yes to the `blob:` exception) and asked for step 7 next. Its first part is
+built (docs/course-files.md): the course setting file with the language, the editor build with
+the course's files, CI rebuilding on a change there, and the test course; "one copy of three.js"
+moves to step 17, where course code exists to check it with.
+
 Continuing lysark-v2.md section 6 (steps 0 to 3 are done). Every step that touches the student
 file is gated on the demo's and Baneplanlegging's PDF screenshots and compiled slides staying the
 same, `lysark check`, and the editor checks in Chromium and Firefox.

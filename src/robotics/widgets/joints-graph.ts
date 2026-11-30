@@ -1,5 +1,6 @@
 import uPlot from 'uplot'
 import { themeColor } from '../../theme'
+import { words } from '../words'
 
 /**
  * Joint-space plot for the PTP/Lin slides: each driven joint's value against the
@@ -20,7 +21,8 @@ export interface JointSeries {
 }
 
 export interface JointGraphOptions {
-  label: string
+  /** the title; the course's words for "joint values q(s)" without one (src/robotics/words.ts) */
+  label?: string
   /** x samples in [0,1] */
   s: number[]
   series: JointSeries[]
@@ -44,7 +46,7 @@ export function createJointGraph(opts: JointGraphOptions): JointGraphHandle {
 
   const title = document.createElement('div')
   title.className = 'compare-title'
-  title.textContent = opts.label
+  title.textContent = opts.label ?? words().jointValues
   el.appendChild(title)
 
   const legend = document.createElement('div')

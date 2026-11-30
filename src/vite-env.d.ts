@@ -16,3 +16,10 @@ declare module 'virtual:lysark-deck' {
   const deck: import('./engine/deck').Deck
   export default deck
 }
+
+// The course's settings from its lysark/course.yaml, checked by
+// vite-plugin-course.ts (docs/course-files.md); the defaults without one.
+declare module 'virtual:lysark-course' {
+  const settings: import('./course/course-settings').CourseSettings
+  export default settings
+}

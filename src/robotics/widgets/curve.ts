@@ -1,6 +1,7 @@
 import uPlot from 'uplot'
 import { PROFILES, type ProfileName } from '../time-scaling'
 import { themeColor } from '../../theme'
+import { words } from '../words'
 
 /**
  * Static profile plot (trajectory-planning lecture): draws a time-scaling's
@@ -27,7 +28,8 @@ const SERIES: Record<Series, { token: string; label: string }> = {
 }
 
 export interface CurveOptions {
-  label: string
+  /** the title; the course's words for "time scaling – <profile>" without one (src/robotics/words.ts) */
+  label?: string
   profile: ProfileName
   show: Series[]
   /** current normalized phase 0..1, sampled once per frame for the marker */
@@ -104,7 +106,7 @@ export function createCurve(opts: CurveOptions): CurveHandle {
       {
         width,
         height,
-        title: opts.label,
+        title: opts.label ?? words().timeScaling(opts.profile),
         cursor: { show: false },
         legend: { show: false },
         scales: { x: { time: false, range: [0, 1] }, y: { range: [-1.08, 1.08] } },

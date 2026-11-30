@@ -25,10 +25,15 @@ import { FrameLoop } from './engine/frame-loop'
 import type { SceneInstance } from './engine/scene-types'
 import type { CameraTargetSpec, CompiledSlide, TrajectorySpec, WidgetSpec } from './engine/slide-types'
 import deck from 'virtual:lysark-deck'
+import course from 'virtual:lysark-course'
+import { setLanguage } from './course/language.js'
 import { initTheme, themeColor } from './theme'
 import { mountStage } from './stage'
 import { createBusyMark } from './overlay/busy-mark'
 
+// the course's language, for the engine's own words, before any widget is made
+// (lysark/course.yaml, docs/course-files.md)
+setLanguage(course.language)
 // before anything reads a colour (src/theme.ts)
 initTheme()
 
@@ -304,7 +309,7 @@ function createWidget(spec: WidgetSpec): WidgetHandle | null {
   // curve plots an analytic profile — no channel binding, no active scene needed
   if (spec.type === 'curve') {
     return createCurve({
-      label: spec.label ?? `Tidsskalering – ${spec.profile}`,
+      label: spec.label,
       profile: spec.profile,
       show: spec.show,
       phase: () => trajS,
@@ -374,7 +379,7 @@ function createWidget(spec: WidgetSpec): WidgetHandle | null {
   if (spec.type === 'jointgraph') {
     if (!trajJointSamples || trajJointSamples.series.length === 0) return null
     return createJointGraph({
-      label: spec.label ?? 'Leddverdier q(s)',
+      label: spec.label,
       s: trajJointSamples.s,
       series: trajJointSamples.series,
       phase: () => trajS,

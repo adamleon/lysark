@@ -1,3 +1,5 @@
+import { words } from '../words'
+
 export interface TransportOptions {
   label?: string
   isRunning: () => boolean
@@ -48,7 +50,7 @@ export function createTransport(opts: TransportOptions): TransportHandle {
   readout.className = 'transport-readout'
 
   const renderBtn = (): void => {
-    btn.textContent = opts.isRunning() ? '❚❚ Pause' : '▶ Kjør'
+    btn.textContent = opts.isRunning() ? words().pause : words().run
   }
   btn.addEventListener('click', () => {
     opts.setRunning(!opts.isRunning())

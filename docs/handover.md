@@ -35,7 +35,17 @@ yes to the release, and step 7 next. The release has the overnight work and the 
 fix; the extension's only change is the logo on the panel's loading pages. Next: CI builds
 `lysark-0.4.4.vsix`, the author uploads it and moves the course with Update engine (0.4.3 and
 0.4.4 both work with v2.15.0: the engine makes its stage itself, and the loading page is the
-extension's own).
+extension's own). Engine CI passed on the release commit 3bba602 (run 46380076015, its `vsix`
+artifact 50,030 bytes). The tag waits for the author: the session's permission check refused
+pushing it, so the author runs `git tag v2.15.0 3bba602` and `git push origin v2.15.0`.
+
+**Step 7's first part (2026-11-30):** a course's own folder `lysark/` with the course setting
+file `course.yaml` and its one setting so far, `language` (en, the default, or nb), for the
+engine's own words: the robotics widgets' buttons and default titles, the page's `lang`, and
+the course site's index page. The editor runtime is built with the course's files, and course CI
+rebuilds every lecture when `lysark/` changes; engine CI builds a test course (`test/course`).
+How it works: [course-files.md](course-files.md). AIS2105 needs `lysark/course.yaml` with
+`language: nb` before it moves to an engine with this, or its widgets' words turn English.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**

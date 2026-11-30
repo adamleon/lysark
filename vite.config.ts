@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { slidesPlugin } from './vite-plugin-slides'
 import { lecturePlugin } from './vite-plugin-lecture'
+import { coursePlugin } from './vite-plugin-course'
 
 // The engine's own folder: index.html, src/, and the scenes live here, also
 // when the engine is installed under a course's node_modules.
@@ -80,8 +81,9 @@ export default defineConfig(({ command, mode }) => {
     publicDir: false,
     cacheDir: join(COURSE_ROOT, 'node_modules', '.vite'),
     plugins: editor
-      ? [katexWoff2Only()]
+      ? [coursePlugin({ courseRoot: COURSE_ROOT }), katexWoff2Only()]
       : [
+          coursePlugin({ courseRoot: COURSE_ROOT }),
           slidesPlugin({ courseRoot: COURSE_ROOT }),
           lecturePlugin({ engineRoot: ENGINE_ROOT, lecturesRoot: LECTURES_ROOT, lecture: LECTURE }),
           katexWoff2Only(),
