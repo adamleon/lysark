@@ -25,8 +25,17 @@ the proposed work order, steps 4 to 19, is in
 author asked ("Start at point 4 and work your way down the list"), steps 4, 5, 6, 8 and 11 and
 step 9's links were built, each with its note (stage.md, layouts.md, logo.md, links.md,
 robotics.md); lysark-v2.md section 6 lists what each covers and what waits for the author
-(step 7's theme format and course setting file, and with it 10; video and audio). The engine is
-not tagged: the course stays on v2.14.1 until the author has tried it.
+(step 7's theme format and course setting file, and with it 10; video and audio).
+
+**Engine v2.15.0 and extension 0.4.4 (2026-11-30).** The author answered the overnight questions
+the same morning: the easy theme is a YAML file, one course setting file (`lysark/course.yaml`),
+yes to the offline check's `blob:` exception for video, `split` and the logo choices are good
+for now, the loading indicator is decided after seeing it live, the classroom is measured later,
+yes to the release, and step 7 next. The release has the overnight work and the pendulum's shadow
+fix; the extension's only change is the logo on the panel's loading pages. Next: CI builds
+`lysark-0.4.4.vsix`, the author uploads it and moves the course with Update engine (0.4.3 and
+0.4.4 both work with v2.15.0: the engine makes its stage itself, and the loading page is the
+extension's own).
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**

@@ -635,8 +635,10 @@ course stays on v2.14.1 until the author tries it and says yes:
   step 7's course setting file (the size limit).
 - 11, the robotics folder and its import test: [robotics.md](robotics.md).
 
-Waiting for the author: step 7 (the easy theme file's format, and the course setting file), and
-with it step 10 (renderer settings are theme tokens, whose names step 7 reviews).
+Released as engine v2.15.0 with extension 0.4.4 (its panel loading pages show the logo) on the
+author's yes, 2026-11-30. Their answers the same morning: the easy theme is a YAML file, one
+course setting file `lysark/course.yaml`, and yes to the offline check's `blob:` exception for
+video; step 7 is next.
 
 ## 7. Postponed
 
