@@ -76,6 +76,11 @@ the plugin watches the folder itself, and the start-up screen's styles are in in
 ([logo.md](logo.md)). `scripts/check-dev.mjs` opens `lysark dev` in engine CI for the demo and the
 test course, and fails on the old code.
 
+**Engine v2.16.0 (2026-11-30)**, on the author's yes ("tag v2.16.0"): step 7, its review's fixes
+and the `lysark dev` fix; the extension stays 0.4.4. AIS2105 has `lysark/course.yaml` (language:
+nb) since 46bdf97, so Update engine keeps its words. Next: the course logo in the lower right
+corner (the author, 2026-11-30), the rest of step 8.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`

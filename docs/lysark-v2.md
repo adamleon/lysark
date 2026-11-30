@@ -647,7 +647,9 @@ video; step 7 is next.
 - 7, its second part (2026-11-30): the theme, `lysark/theme.yaml` (colours and fonts by name,
   checked by the build, and the PDF's colours) and `lysark/custom.css`; the token names reviewed
   (each theme name is its CSS token), and the plots' labels in the theme's font. Step 7 is done:
-  [course-files.md](course-files.md).
+  [course-files.md](course-files.md). Released as engine v2.16.0 on the author's yes
+  (2026-11-30), with the fix for `lysark dev` and the start-up screen ([logo.md](logo.md)); the
+  extension stays 0.4.4.
 
 ## 7. Postponed
 
