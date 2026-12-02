@@ -3,6 +3,7 @@ import URDFLoader from 'urdf-loader'
 import urdfSrc from '../assets/arm.urdf?raw'
 import { PID } from '../../engine/pid'
 import { createIkSolver, type IkSolver } from '../ik'
+import { urdfColorsFromSrgb } from '../urdf-colors'
 import { PidChannel } from '../../engine/motion-system'
 import type { GainDefaults, SceneInstance, SceneModule } from '../../engine/scene-types'
 import { buildStage, disposeSceneGraph } from '../../scenes/stage'
@@ -22,6 +23,8 @@ export interface ArmSceneState {
 function build(): SceneInstance & { ik: IkSolver } {
   // parse(), never load() — the load() path fetches and dies under file:// (spec §9b)
   const robot = new URDFLoader().parse(urdfSrc)
+  // the colours its file names: written as sRGB, read by urdf-loader as linear
+  urdfColorsFromSrgb(robot)
 
   // URDF is Z-up, three.js is Y-up
   robot.rotation.x = -Math.PI / 2

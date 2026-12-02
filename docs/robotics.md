@@ -17,6 +17,9 @@ As the author decided (2026-11-29, decision 2 in the proposal):
   scaling and their widgets, and dragging the robot's tool in the editor:
   - `scenes/arm.ts`, `scenes/agilus.ts`, `scenes/agilus-duo.ts`: the robot scenes, each with its
     description beside it (`arm.yaml`, [scene-catalogue.md](scene-catalogue.md));
+  - `urdf-colors.ts`: a URDF's `<color rgba>` read as the sRGB it is written in (urdf-loader
+    reads it as linear light, which drew the arm much lighter than its file says); the arm's
+    scene uses it, the KUKA's colours come from its Collada files, which three.js converts;
   - `ik.ts` (the solver) and `ik-test-chain.ts` (a chain for its tests);
   - `time-scaling.ts`: the trajectory profiles (cubic, quintic, trapezoidal, S-curve);
   - `trajectory/`: a slide's `trajectory:` as a feature ([features.md](features.md)): the

@@ -182,7 +182,12 @@ one build, before and after: the demo's damping-regimes, objects and split pages
 to 3.4, 7.2 and 6.0 % of the page and now by 0.015 % at most, the trajectories lecture's compare
 page by up to 0.5 % and now not at all. What still differs is slides that don't settle within the export's 4 s (idle, the
 overshoot and pendulum-swing slides, agilus-joint after the idle slide) and a looping
-trajectory's dwell (proposal below).
+trajectory's dwell (proposal below). The arm has the colours its URDF names (the author's "it's
+probably fine" to changing 8 of the demo's PDF pages): urdf-loader set each `<color rgba>` as
+linear light, while the file writes sRGB, as RViz shows it, so its graphite drew as #818690
+instead of #383d47; `urdfColorsFromSrgb` (src/robotics/urdf-colors.ts) converts each material
+once after `parse`. The arm's yellow is now the pendulum's (`--part-signal`). The KUKA is
+unchanged: its colours come from its Collada files, which three.js's loader converts itself.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -903,13 +908,6 @@ Proposals (not built):
   config (`tsconfig.node.json`, included by `npm run typecheck`) with `@types/node` as a dev
   dependency, for their `fs` and `path`, would cover them. A new dev dependency, so the
   author's call.
-- From step 15: the arm's URDF colours are read as linear. urdf-loader sets a `<color rgba>` with
-  `setRGB(r, g, b)`, which three.js takes as linear light, while the values are written as
-  sRGB, as a colour picker gives them: the arm's graphite (0.22 0.24 0.28, #383d47 as sRGB)
-  draws as #818690, its steel (0.70 0.72 0.75) as #dadde1 rather than #b3b8bf, and its signal
-  yellow pale. Fix: after `parse`, convert each material's colour from sRGB
-  (`src/robotics/scenes/arm.ts`). The arm gets the colours its file names, darker; 8 of the
-  demo's PDF pages change. The author's call, as it changes how the arm looks.
 - From step 15: `--outline` is near-black on both palettes; on the dark screen theme the line
   shows where things overlap and against light ones, but hardly against the background. A
   lighter colour for the dark palette is one token, if the author wants the silhouette there
