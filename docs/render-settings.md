@@ -13,6 +13,7 @@ nothing looks as it did.
 | `exposure` | brighter above 1, darker below, such as `1.2`; with a tone mapping only | `1` |
 | `shadows` | `on` or `off`. Off is faster on a weak laptop, and the scene has no shadows on its floor | `on` |
 | `pixel-ratio` | the most device pixels per CSS pixel the 3D view draws on screen, from 0.5 to 4. On a sharp screen (2 or more device pixels per pixel) a lower value, such as `1.5` or `1`, draws faster and a little less sharp. The PDF always draws at 2 or more, as it gains nothing from drawing faster | `2` |
+| `look` | a named look the scene is drawn in ([looks.md](looks.md)) | `none` |
 
 ## For the whole course: lysark/theme.yaml
 
@@ -46,7 +47,7 @@ same base can differ: the settings change as the slides change, within one runni
 A mistake stops the build at its line, as in the rest of the file:
 
 ```
-lysark/theme.yaml, line 3: 'tonemapping' isn't a render setting. Did you mean 'tone-mapping'? They are: tone-mapping, exposure, shadows, pixel-ratio
+lysark/theme.yaml, line 3: 'tonemapping' isn't a render setting. Did you mean 'tone-mapping'? They are: tone-mapping, exposure, shadows, pixel-ratio, look
 scenes/workshop.yaml, line 5: shadows is 'soft': give on or off
 ```
 

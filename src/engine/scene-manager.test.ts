@@ -14,7 +14,9 @@ function fakeLayer(): SceneLayer {
   const scene = new THREE.Scene()
   scene.background = new THREE.Color()
   const domElement = { style: {}, toDataURL: () => 'data:,' }
-  return { scene, render: () => undefined, renderer: { domElement } } as unknown as SceneLayer
+  const show = (root: THREE.Object3D) => scene.add(root)
+  const hide = (root: THREE.Object3D) => scene.remove(root)
+  return { scene, show, hide, render: () => undefined, renderer: { domElement } } as unknown as SceneLayer
 }
 
 const motion = { add: () => undefined, remove: () => undefined } as unknown as MotionSystem

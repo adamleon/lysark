@@ -462,6 +462,12 @@ function validateIdle(raw: unknown, slideNo: number): Record<string, IdleOsc> | 
   return Object.keys(out).length > 0 ? out : undefined
 }
 
+/** where a key a slide doesn't have belongs instead, said after the unknown key's error */
+const ELSEWHERE: Record<string, string> = {
+  look: "A slide's look comes from its scene: give the slide a scene file with the look under render: (docs/looks.md).",
+  render: "A slide's render settings come from its scene: give the slide a scene file with them under render: (docs/render-settings.md).",
+}
+
 /**
  * The engine's slide keys after the built-in ones (slide-keys.ts): `idle:`
  * sweeps channels around the slide's pose. The modules' come after it
@@ -746,7 +752,8 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
       throw new Error(
         `slides.md, line ${lineOf(key)}: slide ${slideNo} has the key '${key}', which a slide doesn't have. ` +
           (guess ? `Did you mean '${guess}'? ` : '') +
-          `A slide's keys are: ${keyNames.join(', ')}.`,
+          `A slide's keys are: ${keyNames.join(', ')}.` +
+          (ELSEWHERE[key] ? ` ${ELSEWHERE[key]}` : ''),
       )
     }
     if (frontmatter.scene !== undefined && typeof frontmatter.scene !== 'string') {

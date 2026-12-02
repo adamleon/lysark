@@ -68,6 +68,7 @@
   --render-exposure: 1;
   --render-shadows: on;
   --render-pixel-ratio: 2;
+  --render-look: none; /* the named look (docs/looks.md) */
 
   /* not in a theme's names: set in custom.css if needed */
   --border: rgba(255, 255, 255, 0.09);

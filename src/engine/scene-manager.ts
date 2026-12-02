@@ -126,7 +126,7 @@ export class SceneManager {
     for (const name of Object.keys(this.activeInstance.channels)) {
       this.motion.remove(`${this.activeId}.${name}`)
     }
-    this.layer.scene.remove(this.activeInstance.root)
+    this.layer.hide(this.activeInstance.root)
     // GPU-only sweep; the CPU graph is retained for near-instant re-entry (§4.1)
     disposeSceneGraph(this.activeInstance.root)
     this.activeInstance = null
@@ -164,7 +164,7 @@ export class SceneManager {
       const saved = this.saved.get(sceneId)
       if (saved !== undefined) instance.restore(saved)
     }
-    this.layer.scene.add(instance.root)
+    this.layer.show(instance.root)
     const background = this.layer.scene.background as THREE.Color
     background.set(sceneColor('--background'))
     for (const [name, channel] of Object.entries(instance.channels)) {

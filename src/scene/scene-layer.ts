@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { sceneColor } from './scene-color'
 import { DEFAULT_RENDER, type RenderSettings } from '../compiler/render-types'
+import { LookSlot } from './look-slot'
 import { TONE_MAPPING } from './render-settings'
 
 /**
@@ -29,6 +30,8 @@ export class SceneLayer {
   private viewShift = 0
   /** the most device pixels per CSS pixel the view draws (render settings' pixel-ratio) */
   private maxPixelRatio = DEFAULT_RENDER['pixel-ratio']
+  /** where the scene shown is drawn, in its named look if it has one (docs/looks.md) */
+  private readonly looks = new LookSlot()
 
   constructor(
     container: HTMLElement,
@@ -83,9 +86,11 @@ export class SceneLayer {
    * The renderer's settings for the slide shown (docs/render-settings.md): the
    * course's, with its scene file's over them. three.js builds a material's
    * shader again for a new tone mapping by itself, but not for shadows switched
-   * on or off, so those materials are marked for it.
+   * on or off, so those materials are marked for it. A new look starts at the
+   * next frame.
    */
   setRender(settings: RenderSettings): void {
+    this.looks.want(settings.look)
     const r = this.renderer
     r.toneMapping = TONE_MAPPING[settings['tone-mapping']]
     r.toneMappingExposure = settings.exposure
@@ -126,7 +131,19 @@ export class SceneLayer {
     }
   }
 
+  /** a scene's root joins the world, to be drawn (src/engine/scene-manager.ts) */
+  show(root: THREE.Object3D): void {
+    this.scene.add(root)
+    this.looks.show(root)
+  }
+
+  /** the scene's root leaves the world; its look frees what it made, before the scene's own sweep */
+  hide(root: THREE.Object3D): void {
+    this.looks.hide()
+    this.scene.remove(root)
+  }
+
   render() {
-    this.renderer.render(this.scene, this.camera)
+    this.looks.render(() => this.renderer.render(this.scene, this.camera))
   }
 }
