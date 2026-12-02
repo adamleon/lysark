@@ -22,6 +22,7 @@
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { launchChromium } from './browser.mjs'
+import { ciError } from './ci-note.mjs'
 
 const file = process.argv[2]
 if (!file) {
@@ -158,6 +159,9 @@ try {
 }
 
 for (const line of passed) console.log(`✓ ${line}`)
-for (const line of problems) console.log(`✗ ${line}`)
+for (const line of problems) {
+  console.log(`✗ ${line}`)
+  ciError('check-trajectories', line)
+}
 if (problems.length > 0) process.exit(1)
 console.log('The trajectory lecture runs as it should.')

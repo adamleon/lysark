@@ -9,6 +9,7 @@
 // in dev only, which no build check could see.
 import { resolveLecture, devServer } from './lectures.mjs'
 import { launchChromium } from './browser.mjs'
+import { ciError } from './ci-note.mjs'
 
 const arg = process.argv[2]
 if (!arg) {
@@ -50,4 +51,5 @@ try {
 }
 console.log(`${problems.length ? '✗' : '✓'} lysark dev ${arg}`)
 for (const p of problems) console.log(`   ${p}`)
+if (problems.length) ciError(`lysark dev ${arg}`, problems.join('\n'))
 process.exit(problems.length ? 1 : 0)

@@ -10,6 +10,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { launchChromium } from './browser.mjs'
+import { ciError } from './ci-note.mjs'
 
 const [lectureFile, editorDir] = process.argv.slice(2)
 if (!lectureFile || !editorDir) {
@@ -20,7 +21,10 @@ if (!lectureFile || !editorDir) {
 const problems = []
 const expect = (ok, what) => {
   console.log(`${ok ? '✓' : '✗'} ${what}`)
-  if (!ok) problems.push(what)
+  if (!ok) {
+    problems.push(what)
+    ciError('check-test-course', what)
+  }
 }
 
 // the lecture, opened from disk as a student opens it
