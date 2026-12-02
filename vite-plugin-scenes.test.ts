@@ -16,8 +16,10 @@ import {
   engineModuleRuntimes,
   engineScenes,
   engineWidgets,
+  modulesUsedBy,
   scenesPlugin,
 } from './vite-plugin-scenes'
+import type { CompiledSlide } from './src/engine/slide-types'
 import robotics from './src/robotics/compile'
 
 const ENGINE = import.meta.dirname
@@ -62,6 +64,13 @@ describe("the engine's described widgets", () => {
 })
 
 describe("the engine's modules", () => {
+  it('are used by a slide with one of their slide keys or widget types', () => {
+    const slide = (more: object) => ({ widgets: [], ...more }) as unknown as CompiledSlide
+    expect(modulesUsedBy([slide({ trajectory: { from: {} } })])).toEqual([ENGINE_MODULES[0]])
+    expect(modulesUsedBy([slide({}), slide({ widgets: [{ type: 'jointgraph' }] })])).toEqual([ENGINE_MODULES[0]])
+    expect(modulesUsedBy([slide({ idle: {}, widgets: [{ type: 'plot', bind: 'joint1' }] })])).toEqual([])
+  })
+
   it('each has its compile half, its page half and its editor half, which the editor runtime gets from one module each', () => {
     expect(ENGINE_MODULES).toEqual([{ folder: 'src/robotics', compile: robotics }])
     for (const path of [...engineModuleRuntimes(), ...engineModuleCompiles(), ...engineModuleEditors()]) expect(existsSync(join(ENGINE, path)), path).toBe(true)

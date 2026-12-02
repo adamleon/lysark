@@ -24,7 +24,7 @@ describe('deckModuleCode', () => {
     const code = deck('arm', '  table:\n    box: [0.4, 0.3, 0.4]\n  part:\n    model: models/part.stl\n    parent: table\n')
     expect(code).toContain(`import slides, { models } from ${JSON.stringify(join(lecture, 'slides.md').replace(/\\/g, '/'))}`)
     expect(code).toContain('import { modelLoader } from "/engine/src/scene/models.ts"')
-    expect(code).toMatch(/defineDeck\(\{ scenes: \{ "arm": scene0 \}, slides, objects: .*"model":\{"src":"models\/part\.stl".*, models: modelLoader\(models\), modules: \[module0\], described: /)
+    expect(code).toMatch(/defineDeck\(\{ scenes: \{ "arm": scene0 \}, slides, objects: .*"model":\{"src":"models\/part\.stl".*, models: modelLoader\(models\), modules: \[\], described: /)
   })
 
   it('carries what the description of each scene it runs says, for lysark check to compare', () => {
@@ -44,10 +44,14 @@ describe('deckModuleCode', () => {
     expect(code).toContain('import scene0 from "/engine/src/robotics/scenes/arm.ts"')
   })
 
-  it("brings the engine's modules, for the page to install (docs/features.md)", () => {
-    for (const code of [deck('arm', '  table:\n    box: [0.4, 0.3, 0.4]\n'), deck(null, '  table:\n    box: [0.4, 0.3, 0.4]\n')]) {
-      expect(code).toContain('import module0 from "/engine/src/robotics/runtime.ts"')
-      expect(code).toContain(', modules: [module0], described: ')
+  it("brings the engine's modules its slides use, for the page to install, and no other (docs/features.md)", () => {
+    writeFileSync(join(lecture, 'slides.md'), '---\nscene: arm\nwidgets:\n  - { type: path }\n---\n# x\n')
+    const code = deckModuleCode(ENGINE, lecture)
+    expect(code).toContain('import module0 from "/engine/src/robotics/runtime.ts"')
+    expect(code).toContain(', modules: [module0], described: ')
+    for (const without of [deck('arm', '  table:\n    box: [0.4, 0.3, 0.4]\n'), deck(null, '  table:\n    box: [0.4, 0.3, 0.4]\n')]) {
+      expect(without).not.toContain('robotics/runtime.ts')
+      expect(without).toContain(', modules: [], described: ')
     }
   })
 
@@ -55,7 +59,7 @@ describe('deckModuleCode', () => {
     writeFileSync(join(lecture, 'slides.md'), '---\nscene: arm\nwidgets:\n  - { type: plot, bind: joint1 }\n  - { type: slider, bind: joint2 }\n---\n# x\n')
     const code = deckModuleCode(ENGINE, lecture)
     expect(code).toContain('import widget0 from "/engine/src/overlay/widgets/plot.ts"')
-    expect(code).toContain(', widgets: { "plot": widget0 }, modules: [module0], described: ')
+    expect(code).toContain(', widgets: { "plot": widget0 }, modules: [], described: ')
     for (const without of [deck('arm', '  table:\n    box: [0.4, 0.3, 0.4]\n'), deck(null, '  table:\n    box: [0.4, 0.3, 0.4]\n')]) {
       expect(without).not.toContain('widgets/plot.ts')
       expect(without).not.toContain('widgets: {')

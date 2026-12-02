@@ -4,7 +4,7 @@ import { basename, join } from 'node:path'
 import { compileLecture } from './src/compiler/compile-slides'
 import { sceneDescription, sceneModulePath, sceneNames } from './src/scenes/catalogue'
 import { lectureSceneFiles } from './vite-plugin-slides'
-import { moduleImports, widgetBuilderPath } from './vite-plugin-scenes'
+import { moduleImports, modulesUsedBy, widgetBuilderPath } from './vite-plugin-scenes'
 import { widgetDescriptions } from './src/compiler/widget-descriptions'
 
 /**
@@ -119,8 +119,9 @@ export function deckModuleCode(engineRoot: string, lectureDir: string): string {
   const builders = widgetDescriptions().filter((d) => types.has(d.type))
   const widgetImports = builders.map((d, i) => `import widget${i} from ${engine(widgetBuilderPath(d))}`)
   const widgetEntries = builders.map((d, i) => `${JSON.stringify(d.type)}: widget${i}`)
-  // the engine's modules (docs/features.md): robotics' trajectories and their widgets
-  const modules = moduleImports(engineRoot)
+  // the engine's modules the slides use (docs/features.md): robotics' only in a lecture with a
+  // trajectory or one of its widgets, so another carries none of its code
+  const modules = moduleImports(engineRoot, modulesUsedBy(slides))
   return [
     `import { defineDeck } from ${engine('src/engine/deck.ts')}`,
     ...imports,

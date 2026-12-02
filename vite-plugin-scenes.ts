@@ -5,6 +5,7 @@ import { readSceneDescriptions, type SceneDescription } from './src/compiler/sce
 import { useScenes } from './src/scenes/catalogue'
 import { useModules, type CompileModule } from './src/compiler/modules'
 import { readWidgetDescriptions, useWidgetDescriptions, type WidgetDescription } from './src/compiler/widget-descriptions'
+import type { CompiledSlide } from './src/engine/slide-types'
 import robotics from './src/robotics/compile'
 
 /**
@@ -89,9 +90,25 @@ function importsOf(engineRoot: string, paths: string[]): { imports: string[]; na
   }
 }
 
-/** imports of the engine modules' page halves, as module0, module1, …, and their names */
-export function moduleImports(engineRoot: string): { imports: string[]; names: string[] } {
-  return importsOf(engineRoot, engineModuleRuntimes())
+/**
+ * the engine modules these slides use: a slide uses a module when it has one
+ * of the module's slide keys or a widget of one of its types (robotics: a
+ * `trajectory:`, or a curve, a path, …). A lecture's file carries only these
+ * (vite-plugin-lecture.ts)
+ */
+export function modulesUsedBy(slides: readonly CompiledSlide[]): (typeof ENGINE_MODULES)[number][] {
+  return ENGINE_MODULES.filter(({ compile }) =>
+    slides.some(
+      (slide) =>
+        (compile.slideKeys ?? []).some((key) => (slide as unknown as Record<string, unknown>)[key.name] !== undefined) ||
+        slide.widgets.some((widget) => (compile.widgets ?? []).some((checker) => checker.type === widget.type)),
+    ),
+  )
+}
+
+/** imports of these engine modules' page halves, as module0, module1, …, and their names */
+export function moduleImports(engineRoot: string, modules: readonly { folder: string }[]): { imports: string[]; names: string[] } {
+  return importsOf(engineRoot, modules.map(({ folder }) => `${folder}/runtime.ts`))
 }
 
 /** the .yaml files' text in these folders, by path from the engine's folder */

@@ -74,7 +74,11 @@ after the engine's own features and widgets, before the first slide. The places 
 deck give it the modules in two ways:
 
 - a lecture's build (`lysark build`, `lysark dev`): the deck generator
-  (`vite-plugin-lecture.ts`) imports each engine module's `runtime.ts`;
+  (`vite-plugin-lecture.ts`) imports the `runtime.ts` of each engine module the slides use. A
+  slide uses a module when it has one of the module's slide keys or widget types
+  (`modulesUsedBy`, `vite-plugin-scenes.ts`): robotics comes with a lecture that has a
+  `trajectory:` or a curve, path, toggle, transport, compare or joints graph, and a lecture
+  without carries none of its code;
 - the editor runtime (the VS Code panel), which can show any lecture: it gets every engine
   module from `virtual:lysark-modules/runtime` (`vite-plugin-scenes.ts`).
 
