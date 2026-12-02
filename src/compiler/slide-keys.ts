@@ -57,13 +57,22 @@ export function moduleSlideKeys(): SlideKey[] {
 }
 
 /**
+ * the fields of a compiled slide the compiler writes itself, besides the
+ * built-in keys' (engine/slide-types.ts CompiledSlide): a key named so would
+ * overwrite the compiler's value, or be overwritten by it
+ */
+export const COMPILED_FIELDS = ['title', 'columns', 'effective', 'render', 'fragments']
+
+/**
  * every key after the built-in ones: the engine's, then the modules'. A name
- * given twice, or a built-in one, is an error, so a module can't take a key
+ * given twice, or a built-in one, is an error, so a module can't take a key;
+ * so is the name of a field the compiler writes itself
  */
 export function allSlideKeys(engine: SlideKey[]): SlideKey[] {
   const keys = [...engine, ...moduleKeys]
   const names = [...BUILT_IN_KEYS]
   for (const key of keys) {
+    if (COMPILED_FIELDS.includes(key.name)) throw new Error(`the slide key '${key.name}' is a field the compiler writes itself`)
     if (names.includes(key.name)) throw new Error(`the slide key '${key.name}' is there twice`)
     names.push(key.name)
   }

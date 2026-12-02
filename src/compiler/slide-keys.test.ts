@@ -59,4 +59,11 @@ describe('slide keys', () => {
     withModules({ ...note, name: 'camera' })
     expect(() => allSlideKeys([])).toThrow("the slide key 'camera' is there twice")
   })
+
+  it("won't let a module take a field the compiler writes itself, which it would overwrite or lose", () => {
+    for (const name of ['title', 'columns', 'effective', 'render', 'fragments']) {
+      withModules({ ...note, name })
+      expect(() => compileLecture('# A\n', {})).toThrow(`the slide key '${name}' is a field the compiler writes itself`)
+    }
+  })
 })

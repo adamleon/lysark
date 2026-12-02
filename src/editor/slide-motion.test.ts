@@ -28,6 +28,8 @@ describe("the editor's questions to the slide keys", () => {
     expect(movesItself(idle)).toBe('this slide moves the robot itself (idle:)')
     expect(movesItself(plain)).toBeNull()
     expect(movesItself({ trajectory: { from: {}, to: {} } })).toBe('this slide moves the robot along its trajectory')
+    // the engine's key comes first, so a slide with both gets idle's note
+    expect(movesItself({ idle: {}, trajectory: { from: {}, to: {} } })).toBe('this slide moves the robot itself (idle:)')
   })
 
   it('leave the joints a trajectory drives out of what a save changes, and count the trajectory', () => {

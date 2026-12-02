@@ -48,7 +48,9 @@ The compiler makes the check from the description (`src/compiler/widget-descript
 type, is an error that names the slide, the widget and the parameter, for example "slide 3 plot
 window must be a positive number of seconds". The compiled widget carries its type, then each
 parameter the slide gave or that has a default, in the description's order. For plot that is
-exactly what its check written as code gave before, so the student files are unchanged.
+exactly what its check written as code gave before, so the student files are unchanged. The
+checks are the same too but for one: `label` must be text, where the old check let any value
+through (`label: 2024` compiled to the number); no lecture had one.
 
 A mistake in a description itself is an error with the file and the line:
 "src/overlay/widgets/plot.yaml, line 6: the parameter 'window' has no type 'numbr'. Did you

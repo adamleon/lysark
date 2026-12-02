@@ -115,7 +115,7 @@ export function deckModuleCode(engineRoot: string, lectureDir: string): string {
   const named = [...(loader ? ['models'] : []), ...(hasMedia ? ['media'] : [])]
   // the builders of the engine's described widgets the slides have (docs/widgets.md): plot's
   // only in a lecture with a plot, so a lecture without carries no plotting code of its own
-  const types = new Set(slides.flatMap((slide) => slide.widgets.map((widget) => widget.type)))
+  const types = new Set<string>(slides.flatMap((slide) => slide.widgets.map((widget) => widget.type)))
   const builders = widgetDescriptions().filter((d) => types.has(d.type))
   const widgetImports = builders.map((d, i) => `import widget${i} from ${engine(widgetBuilderPath(d))}`)
   const widgetEntries = builders.map((d, i) => `${JSON.stringify(d.type)}: widget${i}`)

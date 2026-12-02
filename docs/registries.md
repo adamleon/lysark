@@ -2,13 +2,16 @@
 
 Step 14 of [lysark-for-others-proposal.md](lysark-for-others-proposal.md) (built 2026-12-02).
 What a slide can say used to be fixed tables in the compiler, and what builds it was fixed code
-in `src/main.ts`. Now they are lists that the engine and its modules fill: layouts, slide keys
-and widget types. Robotics fills its part of them as a module, and general code no longer
-imports robotics anywhere (`src/robotics/boundary.test.ts`'s list is empty). A course will
-fill them the same way later (steps 17 and 18).
+in `src/main.ts`. Now layouts are a table the engine fills, and slide keys and widget types are
+lists the engine and its modules fill. Robotics fills its part of them as a module, and general
+code under `src/` no longer imports robotics anywhere (`src/robotics/boundary.test.ts`'s list
+is empty); only the build's plugin, `vite-plugin-scenes.ts`, names it, in its list of the
+engine's modules. A course will fill them the same way later (steps 17 and 18).
 
 Nothing a lecture or a student sees changed: the compiled slides of the demo, the test course's
-lectures and Baneplanlegging are the same JSON as before step 13.
+lectures and Baneplanlegging are the same JSON as before step 13. One check is stricter: a
+plot's `label` must be text, where the old check let any value through (`label: 2024` compiled
+to the number); no lecture had one ([widgets.md](widgets.md)).
 
 ## Layouts
 
@@ -38,7 +41,9 @@ engine's `idle:`, then the modules' (robotics' `trajectory:`). An entry says:
 The compiler asks the entries in order and puts their values in the compiled slide in the same
 order, right after `anchored`, so the student file's JSON keeps its key order. An unknown key's
 error and the ban on scene-only keys on a slide without a scene list the entries with the
-built-in keys. A name given twice is an error, so a module can't take a built-in key.
+built-in keys. A name given twice is an error, so a module can't take a built-in key. So is
+the name of a field the compiler writes itself (`title`, `columns`, `effective`, `render`,
+`fragments`), which the key's value would overwrite or lose.
 
 ## Widget types
 
@@ -54,9 +59,10 @@ engine lists its modules in `ENGINE_MODULES` (`vite-plugin-scenes.ts`), each wit
 
 - `compile.ts`, the compile half (`CompileModule`, `src/compiler/modules.ts`): its slide keys
   and its widget checks. It runs wherever slides compile: in the build, in the editor panel and
-  in the tests. It imports no three.js and no DOM, and nothing that leads to the compiler
-  itself (`src/compiler/stays-out.test.ts`); the checks it shares with the compiler are in
-  `src/compiler/checks.ts`.
+  in the tests. Nothing it imports leads to three.js, uPlot or the URDF loader, the packages
+  only the page runs, nor to the compiler itself (`src/compiler/stays-out.test.ts` follows its
+  imports); it touches no DOM, since the build loads it in Node. The checks it shares with the
+  compiler are in `src/compiler/checks.ts`.
 - `runtime.ts`, the page half (`EngineModule`, `src/engine/modules.ts`): it adds its features
   and widget builders to the page ([features.md](features.md)).
 - `editor.ts`, the editor half (`EditorModule`, `src/editor/modules.ts`): what it adds to the
@@ -86,8 +92,10 @@ test pins this, `src/compiler/slide-keys.test.ts`).
 The page halves come with the deck. A lecture's file carries only what its slides use: the
 builder of a described widget only if a slide has that widget, and a module's page half only
 if a slide has one of its keys or widget types (`modulesUsedBy`, `vite-plugin-scenes.ts`). The
-demo has no trajectory and no robotics widget, so it carries no robotics code; Baneplanlegging
-and the test course's curve slide carry it. The editor runtime can show any lecture, so it gets
+demo has no trajectory and no robotics widget, so it carries none of robotics' page half (its
+trajectory and six widgets); its arm scene is robotics' too, and comes because a slide names it,
+as any scene does. Baneplanlegging and the test course's curve slide carry the page half. The
+editor runtime can show any lecture, so it gets
 every page half, builder and editor half (`virtual:lysark-modules/runtime`,
 `virtual:lysark-widgets`, `virtual:lysark-modules/editor`).
 
@@ -105,7 +113,10 @@ every page half, builder and editor half (`virtual:lysark-modules/runtime`,
   (`src/compiler/widget-checkers.test.ts`, `widget-descriptions.test.ts`), the editor's
   questions (`src/editor/slide-motion.test.ts`), the tool drag (`src/editor/modules.test.ts`,
   `src/robotics/editor.test.ts`), the modules a deck carries (`vite-plugin-lecture.test.ts`,
-  `vite-plugin-scenes.test.ts`), and the robotics line (`src/robotics/boundary.test.ts`).
+  `vite-plugin-scenes.test.ts`), the packages the compile halves stay clear of
+  (`src/compiler/stays-out.test.ts`), and the robotics line (`src/robotics/boundary.test.ts`).
+- The root plugins (`vite-plugin-scenes.ts`, `vite-plugin-lecture.ts`) run in their tests but
+  aren't type-checked: `tsconfig.json` covers `src/` only (a proposal in handover.md).
 - The compiled slides of every lecture are the same JSON as before step 13; `lysark check`,
   `check-trajectories`, `check-test-course`, `check-editor` in Chromium and Firefox, and
   `check-extension` pass.

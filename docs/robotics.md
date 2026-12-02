@@ -42,8 +42,9 @@ and the page gets them as a module that comes with the deck ([features.md](featu
 Step 14, the registries ([registries.md](registries.md)), took the last four: the compiler
 gets the `trajectory:` key and the six widgets' checks from robotics' compile half, the slide
 types get robotics' types by declaration merging, and the editor's tool drag asks robotics'
-editor half for the step. General code names robotics only in the list of the engine's
-modules, `ENGINE_MODULES` in `vite-plugin-scenes.ts`, and in the deck generator.
+editor half for the step. General code under `src/` imports nothing from robotics. The build's
+plugin, `vite-plugin-scenes.ts`, names it on purpose: its scene folder in
+`ENGINE_SCENE_FOLDERS`, and its compile half in `ENGINE_MODULES`.
 
 ## How the build finds a scene
 

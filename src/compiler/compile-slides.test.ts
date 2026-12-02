@@ -201,6 +201,19 @@ describe('compileSlides — plot widgets (M5)', () => {
     ).toThrow(/window must be a positive/)
   })
 
+  it("says what is wrong with a plot in the words its check written as code used (docs/widgets.md), and wants its label as text", () => {
+    const plot = (lines: string) => () => compileSlides(`---\nscene: arm\nwidgets:\n  - type: plot\n${lines}---\nx`)
+    expect(plot('')).toThrow("slides: widget on slide 1 is missing 'bind'")
+    expect(plot('    bind: ""\n')).toThrow("slides: widget on slide 1 is missing 'bind'")
+    expect(plot('    bind: j1\n    pid: {}\n')).toThrow("slides: slide 1 plot widget has unknown key 'pid'")
+    expect(plot('    bind: joint2.velocity\n')).toThrow("slides: slide 1 plot bind field '.velocity' must be one of measured, setpoint, error")
+    expect(plot('    bind: j1\n    range: [0]\n')).toThrow('slides: slide 1 plot range must be [min, max]')
+    expect(plot('    bind: j1\n    window: 0\n')).toThrow('slides: slide 1 plot window must be a positive number of seconds')
+    // new with the description (step 14.7): the old check let a number or an empty label through
+    expect(plot('    bind: j1\n    label: 2024\n')).toThrow('slides: slide 1 plot label must be text')
+    expect(plot('    bind: j1\n    label:\n')).toThrow('slides: slide 1 plot label must be text')
+  })
+
   it('rejects unknown keys on slider and plot widgets', () => {
     expect(() =>
       compileSlides('---\nscene: arm\nwidgets:\n  - type: slider\n    bind: j1\n    color: red\n---\nx'),

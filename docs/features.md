@@ -78,17 +78,20 @@ deck give it the modules in two ways:
   slide uses a module when it has one of the module's slide keys or widget types
   (`modulesUsedBy`, `vite-plugin-scenes.ts`): robotics comes with a lecture that has a
   `trajectory:` or a curve, path, toggle, transport, compare or joints graph, and a lecture
-  without carries none of its code;
+  without carries none of its page half (the trajectory and its six widgets). A robot scene
+  still comes by its name, as any scene does (the demo's arm);
 - the editor runtime (the VS Code panel), which can show any lecture: it gets every engine
   module from `virtual:lysark-modules/runtime` (`vite-plugin-scenes.ts`).
 
-A module may also have an editor half, `editor.ts`, which only the VS Code panel loads, from
-`virtual:lysark-modules/editor` (`src/editor/modules.ts`). Robotics' gives the drag of the
-robot's tool: the ring (`src/editor/tool-handle.ts`) asks it for each step.
+Each engine module also has an editor half, `editor.ts`, which only the VS Code panel loads,
+from `virtual:lysark-modules/editor` (`src/editor/modules.ts`); one that adds nothing to the
+panel is just `{ name }`. Robotics' gives the drag of the robot's tool: the ring
+(`src/editor/tool-handle.ts`) asks it for each step.
 
 The modules are listed in `ENGINE_MODULES` in `vite-plugin-scenes.ts`, beside the scene
-folders. General code names robotics only there and in the deck generator, not by importing it
-(docs/robotics.md).
+folders. General code under `src/` imports nothing from robotics; `vite-plugin-scenes.ts` names
+it on purpose, in `ENGINE_SCENE_FOLDERS` (its scenes) and `ENGINE_MODULES` (which imports its
+compile half) (docs/robotics.md).
 
 ## Checks
 
@@ -103,6 +106,6 @@ folders. General code names robotics only there and in the deck generator, not b
 
 ## What comes later
 
-Step 14 moves the rest of robotics behind the same line: the compiler's checks for its slide
-key and widgets, their types, and the editor's tool drag. After that, a lecture carries only the
-modules it uses.
+Step 14 put the rest of robotics behind the same line: a module's compile and editor halves,
+and a lecture that carries only the modules it uses ([registries.md](registries.md)). Looks
+(toon shading, outlines) come with step 15, and a course's own modules with steps 17 and 18.

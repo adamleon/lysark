@@ -129,10 +129,14 @@ module in three halves: `compile.ts` (its slide key and six widget checks, for t
 join the engine's by declaration merging (`src/robotics/types.ts`). Plot is described in
 `src/overlay/widgets/plot.yaml`, from which the compiler makes its check, the path course
 widgets will take. A lecture's file carries a module or a described widget's builder only if
-its slides use it: the demo carries no robotics code. The editor asks the slide keys whether a
-slide moves the robot (`src/editor/slide-motion.ts`). The robotics line's list is empty. Every
-lecture compiles to the same slides as before. How it works: [registries.md](registries.md),
-[widgets.md](widgets.md). Not tagged.
+its slides use it: the demo carries none of robotics' page half (its arm scene comes by name,
+as any scene). The editor asks the slide keys whether a slide moves the robot
+(`src/editor/slide-motion.ts`). The robotics line's list is empty. Every lecture compiles to the
+same slides as before; one check is stricter, a plot's `label` must be text. Reviewed after it
+landed: a module's key can't take a field the compiler writes (`title`, `effective`, ...), and
+tests now pin plot's messages, the plot spec against plot.yaml, and the packages the compile
+halves stay clear of. How it works: [registries.md](registries.md), [widgets.md](widgets.md).
+Not tagged.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -846,6 +850,12 @@ Proposals (not built):
     scene; a camera `stop()` that ends the tracking fixes it;
   - a task-space comparison would copy the first robot into the ghost (one IK solution for both
     tracks); unreachable today, as agilus-duo has no IK.
+- From step 14: type-check the root plugins. `tsconfig.json` includes only `src/`, so
+  `vite-plugin-*.ts` and `vite.config.ts` are never type-checked; their tests run them, but a
+  type slip passes (the review found a `Set` that typed as unknown, fixed by hand). A second
+  config (`tsconfig.node.json`, included by `npm run typecheck`) with `@types/node` as a dev
+  dependency, for their `fs` and `path`, would cover them. A new dev dependency, so the
+  author's call.
 
 The **framework** (M1–M7 + theme + Agilus mesh) is complete. On top of it, the
 **first real lecture** — *Baneplanlegging* (trajectory planning, AIS2105, Norwegian)
@@ -971,10 +981,12 @@ keep it green.
   descriptions and gives the editor every scene's code.
 - `src/robotics/` (docs/robotics.md, from 2026-11-30) — `scenes/` (`arm`, exposes `ik`;
   `agilus` + `parseAgilusRobot`, exposes `ik`; `agilus-duo`, two robots), `ik` (DLS solver,
-  + `ik-test-chain` for tests), `time-scaling`, `widgets/` (curve, compare-curve, joints-graph,
-  transport, toggle), `compile.ts`, `runtime.ts` and `editor.ts` (its halves as a module; the
-  editor half is the IK step of J's tool ring), `types.ts`, `assets/` (the URDFs and meshes).
-  `boundary.test.ts` lists where general code may import it: nowhere.
+  + `ik-test-chain` for tests), `time-scaling`, `robot-scene.ts` (the type of a robot scene:
+  its IK, its ghost), `words.ts` (its widgets' words in the course's language), `trajectory/`
+  (feature, playback, samples, traces, and its widgets' builders), `widgets/` (curve, compare-curve,
+  joints-graph, transport, toggle), `compile.ts`, `runtime.ts` and `editor.ts` (its halves as a
+  module; the editor half is the IK step of J's tool ring), `types.ts`, `assets/` (the URDFs
+  and meshes). `boundary.test.ts` lists where general code may import it: nowhere.
 - `src/overlay/` — overlay (columns, links), anchor-layer (labels + live vector), presenter,
   busy-mark (the loading indicator), `widgets/` (slider, plot with its description plot.yaml;
   docs/widgets.md), project.
@@ -1006,6 +1018,9 @@ keep it green.
 - `vite.config.ts` — reads the lecture from `LYSARK_*` env vars set by the command;
   singlefile build, KaTeX woff2-only. `vite-plugin-lecture.ts` — generated deck
   module + dev lecture picker. `vite-plugin-slides.ts` — `.md` compile.
+  `vite-plugin-scenes.ts` — the engine's scene folders and modules (`ENGINE_SCENE_FOLDERS`,
+  `ENGINE_MODULES`, `modulesUsedBy`), and the virtual modules the editor and the tests import
+  (scenes, widget descriptions and builders, the modules' three halves).
 
 ## Commands
 
@@ -1100,7 +1115,7 @@ See [step-1-split.md](step-1-split.md) for the full `lysark` command.
 ## Next steps
 
 Steps 0 to 3 of [lysark-v2.md](lysark-v2.md) section 6 are done (step 3, 2026-11-29). Of steps
-4 to 19 ([lysark-for-others-proposal.md](lysark-for-others-proposal.md)), 4 to 12 are built
+4 to 19 ([lysark-for-others-proposal.md](lysark-for-others-proposal.md)), 4 to 14 are built
 (lysark-v2.md section 6 lists them): 4, 5, 6, 8 and 11 and step 9's links on 2026-11-30, step 7
 on 2026-11-30 (tagged v2.16.0), the course logo on 2026-11-30, and video and audio
 ([media.md](media.md)) and step 10's renderer settings ([render-settings.md](render-settings.md))

@@ -48,19 +48,29 @@ function importsOf(path: string): { packages: string[]; files: string[] } {
   return { packages, files }
 }
 
-/** the heavy package a module leads to, and the way there, or null */
-function leadsToHeavy(path: string, seen = new Set<string>()): string[] | null {
+/** the first of `heavy` a module leads to, and the way there, or null */
+function leadsTo(path: string, heavy: string[], seen = new Set<string>()): string[] | null {
   if (seen.has(path)) return null
   seen.add(path)
   const { packages, files } = importsOf(path)
-  const heavy = packages.find((p) => HEAVY_PACKAGES.includes(p))
-  if (heavy) return [path, heavy]
+  const found = packages.find((p) => heavy.includes(p))
+  if (found) return [path, found]
   for (const file of files) {
-    const way = leadsToHeavy(file, seen)
+    const way = leadsTo(file, heavy, seen)
     if (way) return [path, ...way]
   }
   return null
 }
+
+/** the heavy package a module leads to, and the way there, or null */
+const leadsToHeavy = (path: string) => leadsTo(path, HEAVY_PACKAGES)
+
+/**
+ * the packages only the page runs: the compiler and the modules' compile
+ * halves run in Node too (the build loads them with its config,
+ * vite-plugin-scenes.ts), so they lead to none (docs/registries.md)
+ */
+const PAGE_PACKAGES = ['three', 'urdf-loader', 'uplot']
 
 describe('the compiler stays out of the lecture file', () => {
   it('has no module the page runs lead to markdown-it, KaTeX or the YAML parser', () => {
@@ -71,6 +81,13 @@ describe('the compiler stays out of the lecture file', () => {
       if (way) ways.push(way.join(' -> '))
     }
     expect(ways).toEqual([])
+  })
+
+  it("keeps the page's packages out of the compiler and the modules' compile halves", () => {
+    const compileSide = [...SOURCES.keys()].filter((path) => path === 'compiler/compile-slides.ts' || /^[^/]+\/compile\.ts$/.test(path))
+    expect(compileSide).toContain('robotics/compile.ts')
+    expect(compileSide.map((path) => leadsTo(path, PAGE_PACKAGES)?.join(' -> ') ?? null)).toEqual(compileSide.map(() => null))
+    expect(leadsTo('robotics/ik.ts', PAGE_PACKAGES)).toEqual(['robotics/ik.ts', 'three'])
   })
 
   it('finds the way when there is one', () => {

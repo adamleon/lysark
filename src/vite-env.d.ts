@@ -25,7 +25,6 @@ declare module 'virtual:lysark-scene-descriptions' {
 declare module 'virtual:lysark-scenes' {
   export const modules: Record<string, import('./engine/scene-types').SceneModule>
 }
-// The engine's modules' page halves (docs/features.md, vite-plugin-scenes.ts), for the editor runtime.
 // The engine's described widgets (docs/widgets.md, vite-plugin-scenes.ts): their descriptions,
 // for the editor runtime and the tests, which compile in the browser, and every builder by type,
 // for the editor runtime, which can show any lecture.
@@ -35,6 +34,7 @@ declare module 'virtual:lysark-widget-descriptions' {
 declare module 'virtual:lysark-widgets' {
   export const widgets: Record<string, import('./overlay/widgets').WidgetBuilder>
 }
+// The engine's modules' page halves (docs/features.md, vite-plugin-scenes.ts), for the editor runtime.
 declare module 'virtual:lysark-modules/runtime' {
   export const modules: import('./engine/modules').EngineModule[]
 }

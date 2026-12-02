@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import type { PlotWidgetSpec } from '../engine/slide-types'
+import type { WidgetBuilder } from '../overlay/widgets'
+import type buildPlot from '../overlay/widgets/plot'
 import plotYaml from '../overlay/widgets/plot.yaml?raw'
 import { describedChecker, readWidgetDescription, readWidgetDescriptions } from './widget-descriptions'
 
@@ -16,6 +19,16 @@ describe("a widget's description", () => {
         { name: 'window', type: 'number', above: 0, default: 6, unit: 'seconds' },
       ],
     })
+  })
+
+  it("names the fields of plot's spec, the one its builder takes (a field added to one and not the other fails here)", () => {
+    // a type error when plot.ts stops taking the spec; a type import, so uPlot stays out of the test
+    const takes = (build: typeof buildPlot): WidgetBuilder<PlotWidgetSpec> => build
+    expect(takes).toBeTypeOf('function')
+    // a type error when the spec gains a field this doesn't give
+    const every: Required<PlotWidgetSpec> = { type: 'plot', bind: 'joint2', label: 'q', range: [0, 1], window: 6 }
+    const { params } = readWidgetDescription('src/overlay/widgets/plot.yaml', plotYaml)
+    expect(params.map((param) => param.name)).toEqual(Object.keys(every).filter((key) => key !== 'type'))
   })
 
   it('names the line of what is wrong in it', () => {
