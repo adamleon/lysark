@@ -97,6 +97,11 @@ jobs:
           # the scene's description (docs/scene-catalogue.md)
           npx --no lysark build every-scene
           npx --no lysark check dist/every-scene.html
+          # every way a trajectory runs, with the robotics widgets, and what
+          # each slide does as it runs (scripts/check-trajectories.mjs)
+          npx --no lysark build trajectories
+          npx --no lysark check dist/trajectories.html
+          node "$GITHUB_WORKSPACE/scripts/check-trajectories.mjs" dist/trajectories.html
           npx --no lysark editor-build --out-dir editor
           node "$GITHUB_WORKSPACE/scripts/check-test-course.mjs" dist/course-files.html editor
 

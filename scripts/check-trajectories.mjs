@@ -1,0 +1,163 @@
+// usage: node scripts/check-trajectories.mjs <trajectories.html>
+//
+// Runs the test course's trajectory lecture (test/course/lectures/trajectories)
+// and checks what its slides do as they run, which lysark check can't see: no
+// engine lecture has a trajectory, and steps 13 and 14 of
+// docs/lysark-for-others-proposal.md move the code that runs them. On each
+// slide, found by its id:
+//
+// - every widget the slide has is on the page (a widget whose builder gives up
+//   is left out without an error: a joints graph without samples, say);
+// - the traces: both on the two slider slides, none anywhere else;
+// - idle moves its joints' setpoints;
+// - a trajectory plays: the joints get their playback once eased to the start,
+//   a profile moves them by itself, and the path slider moves them;
+// - the toggle swaps which robot of agilus-duo is the ghost;
+// - leaving a trajectory's slide for one without a scene frees its playback
+//   and traces;
+//
+// and no console error or warning on the way (a joint a trajectory names that
+// the scene hasn't only warns), but three.js's note that the KUKA's meshes are
+// Z-up, which its loader turns as it should.
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { launchChromium } from './browser.mjs'
+
+const file = process.argv[2]
+if (!file) {
+  console.error('usage: node scripts/check-trajectories.mjs <trajectories.html>')
+  process.exit(2)
+}
+
+const problems = []
+const passed = []
+const check = (ok, what, got) => (ok ? passed : problems).push(`${what}${got === undefined ? '' : ` (got ${JSON.stringify(got)})`}`)
+
+const browser = await launchChromium()
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  const messages = []
+  page.on('console', (msg) => {
+    if (msg.type() !== 'error' && msg.type() !== 'warning') return
+    if (msg.text().startsWith('THREE.ColladaLoader: You are loading an asset with a Z-UP coordinate system.')) return
+    messages.push(`${msg.type()}: ${msg.text()}`)
+  })
+  page.on('pageerror', (err) => messages.push(`pageerror: ${err.message}`))
+  await page.goto(pathToFileURL(resolve(file)).href, { waitUntil: 'load' })
+  await page.waitForFunction(() => !!window.__lysark, null, { timeout: 15000 })
+
+  /** shows the slide with this id, once its scene is built and its widgets are in place */
+  const show = async (id) => {
+    const index = await page.evaluate((id) => window.__lysark.engine.opts.slides.findIndex((s) => s.id === id), id)
+    if (index < 0) throw new Error(`the lecture has no slide '${id}'`)
+    await page.evaluate((n) => window.__lysark.engine.goTo(n, 'forward'), index)
+    await page.waitForFunction(() => !window.__lysark.sceneManager.busy, null, { timeout: 15000 })
+    // the overlay swaps the slide's content after its fade (overlay.ts)
+    await page.waitForTimeout(600)
+  }
+  /** what the slide shown has: widgets, traces and the joints' state */
+  const state = () =>
+    page.evaluate(() => {
+      const L = window.__lysark
+      const channels = L.sceneManager.active?.channels ?? {}
+      const joint = (name) => {
+        const ch = channels[name]
+        return ch ? { setpoint: ch.setpoint, x: ch.x, playback: ch.playback ? { x: ch.playback.x } : null } : null
+      }
+      return {
+        widgets: document.querySelectorAll('.slide-content.shown .slide-widgets > *').length,
+        wanted: L.engine.current.widgets.length,
+        traces: L.sceneLayer.scene.getObjectByName('trace-layer').children.length,
+        joint1: joint('joint_1'),
+        ghost1: joint('ghost_joint_1'),
+        robot0Scale: L.sceneManager.active?.root.children[0]?.scale.x ?? null,
+      }
+    })
+  /** waits until the shown slide's joint_1 has its playback (eased to the start, or 3 s) */
+  const playing = (name = 'joint_1') =>
+    page
+      .waitForFunction((name) => window.__lysark.sceneManager.active?.channels[name]?.playback != null, name, { timeout: 6000 })
+      .then(() => true)
+      .catch(() => false)
+
+  // idle: the setpoints move, the label is there
+  await show('idle')
+  let a = await state()
+  await page.waitForTimeout(700)
+  let b = await state()
+  check(a.joint1 && b.joint1 && a.joint1.setpoint !== b.joint1.setpoint, "idle: joint_1's setpoint moves", [a.joint1?.setpoint, b.joint1?.setpoint])
+  check(a.traces === 0, 'idle: no traces', a.traces)
+  const labels = () => page.evaluate(() => document.querySelectorAll('.anchor-label').length)
+  check((await labels()) === 1, 'idle: the anchored label is built', await labels())
+
+  // a slider in joint space, then in task space
+  for (const id of ['joint-space', 'task-space']) {
+    await show(id)
+    a = await state()
+    check(a.widgets === a.wanted && a.wanted === 2, `${id}: both widgets (path, joints graph) are on the page`, [a.widgets, a.wanted])
+    check(a.traces === 2, `${id}: both traces are drawn`, a.traces)
+    check(await playing(), `${id}: joint_1 gets its playback`)
+    const start = (await state()).joint1.playback?.x
+    // the path slider to its end
+    await page.evaluate(() => {
+      const input = document.querySelector('.slide-content.shown .slide-widgets input[type="range"]')
+      input.value = input.max
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    await page.waitForTimeout(300)
+    const end = (await state()).joint1.playback?.x
+    if (id === 'joint-space') check(Math.abs(end - 1.2) < 1e-6, 'joint-space: the path slider at its end puts joint_1 at the end, 1.2', [start, end])
+    else check(typeof end === 'number' && Math.abs(end - start) > 0.5, 'task-space: the path slider moves joint_1 along the line', [start, end])
+  }
+
+  // a profile on its own plays by itself
+  await show('profile')
+  a = await state()
+  check(a.widgets === a.wanted && a.wanted === 1, 'profile: the curve is on the page', [a.widgets, a.wanted])
+  check(a.traces === 0, "profile: the slider slide's traces are gone", a.traces)
+  check(await playing(), 'profile: joint_1 gets its playback')
+  /** joint_1's playback over 1.5 s: past the profile's dwell of 0.7 s, it moves */
+  const run = async (name = 'joint_1') => {
+    const xs = []
+    for (let i = 0; i < 7; i++) {
+      xs.push(await page.evaluate((name) => window.__lysark.sceneManager.active?.channels[name]?.playback?.x, name))
+      await page.waitForTimeout(250)
+    }
+    return xs
+  }
+  const moves = (xs) => new Set(xs.map((x) => x?.toFixed(3))).size > 2
+  let xs = await run()
+  check(moves(xs), 'profile: joint_1 moves by itself', xs)
+
+  // a slide without a scene frees the playback and the traces
+  await show('between')
+  a = await state()
+  check(a.traces === 0 && a.joint1 === null, 'between: no traces, no scene', [a.traces, a.joint1])
+
+  // two profiles compared on agilus-duo
+  await show('compare')
+  a = await state()
+  check(a.widgets === a.wanted && a.wanted === 3, 'compare: transport, compare and toggle are on the page', [a.widgets, a.wanted])
+  check((await playing('joint_1')) && (await playing('ghost_joint_1')), 'compare: both robots get their playback')
+  xs = await run()
+  const ghost = await run('ghost_joint_1')
+  check(moves(xs) && moves(ghost), 'compare: the time profiles play by themselves, on both robots', [xs, ghost])
+  const after = await state()
+  check(after.robot0Scale === 1, 'compare: robot 0 starts solid', after.robot0Scale)
+  await page.click('.slide-content.shown .widget-toggle-btn')
+  await page.waitForTimeout(200)
+  check((await state()).robot0Scale !== 1, 'compare: the toggle turns robot 0 into the ghost', (await state()).robot0Scale)
+
+  await show('end')
+  a = await state()
+  check(a.traces === 0 && a.joint1 === null, 'end: no traces, no scene', [a.traces, a.joint1])
+
+  check(messages.length === 0, 'no console error or warning', messages)
+} finally {
+  await browser.close()
+}
+
+for (const line of passed) console.log(`✓ ${line}`)
+for (const line of problems) console.log(`✗ ${line}`)
+if (problems.length > 0) process.exit(1)
+console.log('The trajectory lecture runs as it should.')
