@@ -4,7 +4,7 @@ import type { LookEntry, LookRun } from '../looks'
 import { isLit } from './lit'
 
 /**
- * Outlines (docs/looks.md): a dark line around each solid thing in the scene,
+ * Outlines (docs/looks.md): a line around each solid thing in the scene,
  * as in a drawing. While a frame draws, each mesh that gets one has a hull as
  * a child: its shape with the faces turned inside out, pushed out a fixed
  * width on screen, in the outline's colour. Only the hull's back shows, so

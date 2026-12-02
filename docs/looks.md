@@ -23,7 +23,7 @@ The engine's looks so far:
 - `none`, the default: the scene as the renderer's settings alone draw it.
 - `toon`: the scene's lit surfaces in flat bands of light instead of a smooth fall-off, as in a
   drawing (below).
-- `outline`: a dark line around each solid thing (below).
+- `outline`: a line around each solid thing, in the colour `--outline` (below).
 
 A slide can't name a look itself: its look is its scene's, so the look changes only
 where the scene does, or where the slides move to another scene file of the same scene. A slide

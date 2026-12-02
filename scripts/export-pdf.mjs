@@ -42,10 +42,18 @@ export async function exportPdf(file, outFile, log = () => {}) {
     /** wait for the transition/fade to finish, then for settle (or the fallback). */
     const waitSlideReady = async () => {
       // the slide entered first: goTo returns before its targets are set, and
-      // until then the motion still answers for the slide before, settled or not
-      await page.waitForFunction(() => !window.__lysark.engine.entering && !window.__lysark.sceneManager.busy, null, {
-        timeout: 15000,
-      })
+      // until then the motion still answers for the slide before, settled or not.
+      // A slide that can't be entered (its scene fails to build, a feature throws)
+      // stops the export with its number and why, not the slide before's picture
+      await page
+        .waitForFunction(() => !window.__lysark.engine.entering && !window.__lysark.sceneManager.busy, null, {
+          timeout: 15000,
+        })
+        .catch(async (err) => {
+          const at = await page.evaluate(() => window.__lysark.engine.currentIndex + 1).catch(() => '?')
+          const why = pageErrors.at(-1) ?? String(err.message).split('\n')[0]
+          throw new Error(`slide ${at} was not entered within 15 s: ${why}`)
+        })
       await page.evaluate(
         (maxMs) =>
           new Promise((res) => {
