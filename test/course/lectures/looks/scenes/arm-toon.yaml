@@ -1,0 +1,33 @@
+# the arm in toon shading (docs/looks.md): the arm's URDF materials are Phong, its objects
+# standard, a frame's axes unlit, and two models keep their own materials, one with a texture
+# and one whose surround is cut out. Slides that name the arm by its own name are the same
+# running scene, with the course's look: none
+base: arm
+render:
+  look: toon
+objects:
+  table:
+    box: [0.4, 0.3, 0.4]
+    at: [0.62, 0, -0.69]
+    rotate: 48
+    material: wood
+  part:
+    cylinder: [0.07, 0.1]
+    at: [0, 0.3, 0]
+    parent: table
+    material: blue
+  base frame:
+    frame: 0.3
+    parent: base
+  marker:
+    model: models/marker.glb
+    at: [-0.1, 0.3, 0.1]
+    rotate: 20
+    parent: table
+    material: file
+  sign:
+    model: models/sign.glb
+    at: [0.11, 0.3, -0.1]
+    rotate: -20
+    parent: table
+    material: file

@@ -32,7 +32,7 @@ describe("the renderer's settings (docs/render-settings.md)", () => {
     expect(renderValue('look', 'none')).toEqual({ value: 'none' })
     expect(renderValue('look', ' None ')).toEqual({ value: 'none' })
     expect(renderValue('look', 'nane')).toEqual({
-      problem: "look is 'nane': 'nane' isn't one of the engine's looks. Did you mean 'none'? They are: none (none is the default)",
+      problem: "look is 'nane': 'nane' isn't one of the engine's looks. Did you mean 'none'? They are: none, toon (none is the default)",
     })
     expect(renderValue('look', 'none none')).toEqual({ problem: "look is 'none none': 'none' is there twice" })
     // a number, a mapping (which the files' readers hand over as undefined), nothing

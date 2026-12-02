@@ -1,4 +1,5 @@
 import type * as THREE from 'three'
+import { toon } from './looks/toon'
 
 /**
  * The named looks (docs/looks.md): ways of drawing the 3D view beyond the
@@ -42,4 +43,4 @@ export interface LookEntry {
 }
 
 /** the engine's looks, in the order they nest: a look draws inside the ones after it */
-export const LOOKS: readonly LookEntry[] = []
+export const LOOKS: readonly LookEntry[] = [toon]

@@ -1,0 +1,4 @@
+# two KUKAs in toon shading (docs/looks.md): the second is the see-through ghost
+base: agilus-duo
+render:
+  look: toon

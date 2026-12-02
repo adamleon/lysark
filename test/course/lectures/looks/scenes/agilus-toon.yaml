@@ -1,0 +1,4 @@
+# the KUKA in toon shading (docs/looks.md): its meshes' materials are Lambert
+base: agilus
+render:
+  look: toon

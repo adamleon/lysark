@@ -1,0 +1,4 @@
+# the pendulum in toon shading (docs/looks.md): its parts are three.js's standard materials
+base: pendulum
+render:
+  look: toon

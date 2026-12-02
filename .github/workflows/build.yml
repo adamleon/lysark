@@ -102,6 +102,11 @@ jobs:
           npx --no lysark build trajectories
           npx --no lysark check dist/trajectories.html
           node "$GITHUB_WORKSPACE/scripts/check-trajectories.mjs" dist/trajectories.html
+          # the named looks on each kind of material, and what each slide's look
+          # does to its scene as it draws (scripts/check-looks.mjs, docs/looks.md)
+          npx --no lysark build looks
+          npx --no lysark check dist/looks.html
+          node "$GITHUB_WORKSPACE/scripts/check-looks.mjs" dist/looks.html
           npx --no lysark editor-build --out-dir editor
           node "$GITHUB_WORKSPACE/scripts/check-test-course.mjs" dist/course-files.html editor
 

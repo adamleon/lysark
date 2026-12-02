@@ -15,11 +15,16 @@ one scene in its scene file, or in `custom.css` as the token `--render-look`.
 # scenes/workshop.yaml
 base: agilus
 render:
-  look: none
+  look: toon
 ```
 
-The engine's looks so far: `none`, the default, which draws the scene as the renderer's settings
-alone do. A slide can't name a look itself: its look is its scene's, so the look changes only
+The engine's looks so far:
+
+- `none`, the default: the scene as the renderer's settings alone draw it.
+- `toon`: the scene's lit surfaces in flat bands of light instead of a smooth fall-off, as in a
+  drawing (below).
+
+A slide can't name a look itself: its look is its scene's, so the look changes only
 where the scene does, or where the slides move to another scene file of the same scene. A slide
 that tries is told so:
 
@@ -46,6 +51,29 @@ slides.md, line 3: slide 1 has the key 'look', which a slide doesn't have. … A
   another look. A look that doesn't draw the scene exactly once in a frame is an error in the
   console.
 
+## toon
+
+`src/scene/looks/toon.ts`. While a frame draws, each lit material in the scene (three.js's
+standard, Phong and Lambert: the pendulum, the arm, the KUKA, a scene file's objects, a model's
+own materials) is swapped for a toon twin, three.js's `MeshToonMaterial`, with the material's
+colour, textures and settings. What isn't lit stays as it is: the grid, the traces, a frame's
+axes, the floor's shadow. The ghost robot stays see-through and takes its tint each frame, as the
+twin copies the colours and the opacity every frame and the rest when the material says it
+changed (`needsUpdate`).
+
+The bands are a gradient of four steps over the angle between a surface and the key light: a
+surface turned away gets none of the key light, one 60° to 90° off it half, one within 60° of it
+0.9. The first try, three steps (0.4, 0.75, 1), lit the dark side too and washed the scene out;
+the fourth step at 0.9 keeps the white KUKA no brighter than it is without the look. The sky and
+ground light (the hemisphere light) stays smooth, so a surface turned away still shades from sky
+to ground. Flattening it would mean rewriting a piece of three.js's shader, which a three.js
+update can break, and the look reads as toon without it.
+
+A twin is made once for each material and kept for the scene's run; a material the scene no
+longer has loses its twin at the next frame. three.js compiles one toon shader program for each
+variant (with a texture, cut out, see-through): one to three on the test lecture's slides. A
+frame with the look took 0.2 to 0.6 ms in headless Chromium, about as long as without it.
+
 ## Checked
 
 - Unit tests: the look's name in the build (`src/compiler/render.test.ts`), the slot
@@ -59,6 +87,19 @@ slides.md, line 3: slide 1 has the key 'look', which a slide doesn't have. … A
   `theme-tokens.test.ts`): a token three.js can't read, such as `oklch(…)` in a course's
   `custom.css`, is an error in the console, which fails the offline check, where three.js only
   warned and drew another colour.
+- The engine's test course has a lecture for the looks (`test/course/lectures/looks`): a slide
+  for each kind of material a look meets (the pendulum's standard materials, the arm's Phong ones
+  with objects, a frame's unlit axes and models with their own materials, one with a texture
+  and one cut out, the KUKA's Lambert ones, the see-through ghost robot), and the arm in toon,
+  then without a look, then in toon again, within one running scene. Engine CI builds it, runs
+  `lysark check` on it, and runs `scripts/check-looks.mjs`, which draws a frame on each slide and
+  checks that between frames the scene is as it was built, that while a toon slide draws every
+  lit material is toon and what isn't lit stays, and that the toon programs are there while it
+  shows and gone once the look is switched off and once the scene is put away. With the toon
+  run's freeing left out, both it and `lysark check` fail.
+- Unit tests for toon (`src/scene/looks/toon.test.ts`): the twins and what they take, the
+  originals back after the draw and after a draw that throws, a twin freed with its material,
+  the gradient.
 - The scenes' lights and the pendulum's parts take their colours from tokens, at the values they
   had: `--light-sky`, `--light-ground`, `--light-key`, `--ground-shadow`, `--part-dark`,
   `--part-steel` and `--part-signal` (`src/styles.css`). The demo's pendulum page is the same PDF
