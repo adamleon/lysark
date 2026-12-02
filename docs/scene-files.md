@@ -639,7 +639,7 @@ The build (and the panel) names the file, the line and what to do. For example:
   this file nor an anchor of 'arm'. Did you mean 'table'? The parent is another object in this
   file, or an anchor of 'arm' (base, end_effector)`
 - `scenes/agilus.yaml, line 2: unknown key 'object'. Did you mean 'objects'? A scene file has
-  'base', 'views', 'poses', 'objects' and 'limits'`
+  'base', 'views', 'poses', 'objects', 'limits' and 'render'`
 - `scenes/arm.yaml, line 1: limits is 'on', but its one value is off: limits: off lifts the size
   limits on the models in this file (5 MB per file, 2048 pixels on a texture's side and
   16,777,216 pixels of textures per file). To keep the limits, leave the line out`

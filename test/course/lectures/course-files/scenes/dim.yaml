@@ -1,0 +1,4 @@
+# the arm without shadows, and otherwise the course's settings (docs/render-settings.md)
+base: arm
+render:
+  shadows: off

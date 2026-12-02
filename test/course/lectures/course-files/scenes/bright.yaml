@@ -1,5 +1,5 @@
-# a scene of its own renderer settings, over the course's (docs/render-settings.md)
+# a scene with renderer settings of its own, over the course's (docs/render-settings.md)
 base: arm
 render:
   tone-mapping: agx
-  shadows: off
+  pixel-ratio: 1

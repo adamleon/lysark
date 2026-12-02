@@ -1031,13 +1031,13 @@ See [step-1-split.md](step-1-split.md) for the full `lysark` command.
 ## Next steps
 
 Steps 0 to 3 of [lysark-v2.md](lysark-v2.md) section 6 are done (step 3, 2026-11-29). Of steps
-4 to 19 ([lysark-for-others-proposal.md](lysark-for-others-proposal.md)), 4 to 9 and 11 are built
+4 to 19 ([lysark-for-others-proposal.md](lysark-for-others-proposal.md)), 4 to 11 are built
 (lysark-v2.md section 6 lists them): 4, 5, 6, 8 and 11 and step 9's links on 2026-11-30, step 7
-on 2026-11-30 (tagged v2.16.0), the course logo on 2026-11-30 and video and audio on 2026-12-02
-([media.md](media.md)), these two not tagged yet. The author's questions from 2026-11-30 are
-answered (YAML theme, one course setting file, yes to the media `blob:`). Next: the author tries
-video and audio and says when to tag; then step 10 (renderer settings, now theme settings) or
-steps 12 to 14 (robotics as a module), as the author chooses. A media limit above 100 MB waits
+on 2026-11-30 (tagged v2.16.0), the course logo on 2026-11-30, and video and audio
+([media.md](media.md)) and step 10's renderer settings ([render-settings.md](render-settings.md))
+on 2026-12-02; the logo, media and renderer settings are not tagged yet. The author's questions
+from 2026-11-30 are answered (YAML theme, one course setting file, yes to the media `blob:`).
+Next: the author tries them and says when to tag; then steps 12 to 14 (robotics as a module). A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of

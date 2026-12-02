@@ -53,4 +53,21 @@ scene: bright
 ---
 ## A scene with its own renderer settings
 
-Its scene file, scenes/bright.yaml, sets AgX and no shadows over the course's ACES.
+Its scene file, scenes/bright.yaml, sets AgX and at most 1 device pixel per pixel over the
+course's ACES and 1.5.
+
+---
+id: dim
+scene: dim
+---
+## The same arm without shadows
+
+scenes/dim.yaml switches shadows off, within the same running scene.
+
+---
+id: lit
+scene: arm
+---
+## And with them again
+
+The arm by its own name has the course's settings, shadows on.

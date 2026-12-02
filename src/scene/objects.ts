@@ -183,7 +183,8 @@ function frameAxes(length: number, color: (token: string) => string): THREE.Grou
     ['z', '--axis-z', new THREE.Euler(Math.PI / 2, 0, 0)],
   ]
   return axes.map(([axis, token, turn]) => {
-    const material = new THREE.MeshBasicMaterial({ color: color(token) })
+    // the theme's colour exactly, whatever the tone mapping (docs/render-settings.md)
+    const material = new THREE.MeshBasicMaterial({ color: color(token), toneMapped: false })
     // built along y, from the origin out, then turned onto its axis
     const line = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, shaft, 16), material)
     line.position.y = shaft / 2

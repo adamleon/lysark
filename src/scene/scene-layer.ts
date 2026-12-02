@@ -64,12 +64,15 @@ export class SceneLayer {
 
   /**
    * Device pixels per CSS pixel, at most the render settings' pixel-ratio (2
-   * unless a course or scene says otherwise). When the stage shows smaller than
-   * its layout size (the panel's 16:9 shape, scaled to fit), the view renders
-   * at the size it shows, not at 1600×900.
+   * unless a course or scene says otherwise). The PDF keeps at least 2, the
+   * export's own: the cap is for speed on screen, and a PDF only loses sharpness
+   * by it. When the stage shows smaller than its layout size (the panel's 16:9
+   * shape, scaled to fit), the view renders at the size it shows, not at 1600×900.
    */
   private pixelRatio(): number {
-    const ratio = Math.min(window.devicePixelRatio, this.maxPixelRatio)
+    const print = document.documentElement.dataset.theme === 'print'
+    const cap = print ? Math.max(this.maxPixelRatio, DEFAULT_RENDER['pixel-ratio']) : this.maxPixelRatio
+    const ratio = Math.min(window.devicePixelRatio, cap)
     const w = this.frame.clientWidth
     const shown = this.frame.getBoundingClientRect().width
     // a stage that fills the window shows at its own size, give or take rounding

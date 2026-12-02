@@ -87,7 +87,8 @@ function clearTraces(): void {
 
 function drawTrace(points: THREE.Vector3[], color: string): void {
   const geometry = new THREE.BufferGeometry().setFromPoints(points)
-  const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9 })
+  // the theme's colour exactly, whatever the tone mapping (docs/render-settings.md)
+  const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9, toneMapped: false })
   traceGroup.add(new THREE.Line(geometry, material))
 }
 
@@ -717,6 +718,8 @@ const engine = new SlideEngine({
     shiftSnaps = true
     rebuildDebugSceneSection(binding)
   },
+  // the slide's renderer settings before its scene's first frame, at a boundary
+  onPrepareScene: (slide) => sceneLayer.setRender(slideRender(slide.render)),
   onSlideChange: (index, slide) => {
     hideSplash()
     presenter.setSlide(index)

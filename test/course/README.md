@@ -2,7 +2,8 @@
 
 A course with its own files in `lysark/` set away from the defaults, so engine CI sees them reach
 what a course builds (docs/course-files.md): `course.yaml` (the language nb), `theme.yaml` (an
-accent, a plot colour, a headings font, the PDF's accent and renderer settings) and `custom.css` (the plot colour
+accent, a plot colour, a headings font, the PDF's accent and renderer settings, with the scene
+files `bright` and `dim` setting their own: docs/render-settings.md) and `custom.css` (the plot colour
 again, which must win, a rule, and two images over Vite's 4 kB inline limit, `lysark/mark.svg`
 and `assets/stripe.svg`), and a logo, `logo.svg`. Its lecture has video and audio
 (docs/media.md): `videos/clip.mp4` (H.264), `videos/clip.webm` (VP8), `audio/tone.m4a` (AAC) and

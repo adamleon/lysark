@@ -199,10 +199,19 @@ try {
   // the renderer's settings (docs/render-settings.md): the course's from
   // theme.yaml on a slide of the arm, and scenes/bright.yaml's over them on
   // its own slide; back to the course's on the next slide of the arm
+  // and whether the floor's shader draws shadows: switching shadows within a
+  // running scene must make the materials' shaders again (three.js doesn't by itself)
   const renderer = () =>
     page.evaluate(() => {
-      const r = window.__lysark.sceneLayer.renderer
-      return { toneMapping: r.toneMapping, exposure: r.toneMappingExposure, shadows: r.shadowMap.enabled, pixelRatio: r.getPixelRatio() }
+      const L = window.__lysark
+      const r = L.sceneLayer.renderer
+      let floorShadows = null
+      L.sceneLayer.scene.traverse((node) => {
+        if (!node.material?.isShadowMaterial) return
+        const program = r.properties.get(node.material).currentProgram
+        if (program) floorShadows = r.getContext().getShaderSource(program.fragmentShader).includes('#define USE_SHADOWMAP')
+      })
+      return { toneMapping: r.toneMapping, exposure: r.toneMappingExposure, shadows: r.shadowMap.enabled, pixelRatio: r.getPixelRatio(), floorShadows }
     })
   const goToScene = async (id) => {
     await page.evaluate((id) => {
@@ -214,6 +223,10 @@ try {
   }
   await goToScene('bright')
   const bright = await renderer()
+  await goToScene('dim')
+  const dim = await renderer()
+  await goToScene('lit')
+  const lit = await renderer()
   await goToScene('curve')
   const course = await renderer()
   expect(
@@ -221,8 +234,12 @@ try {
     `the course's renderer settings: ACES, exposure 1.1, shadows, at most 1.5 device pixels per pixel (${JSON.stringify(course)})`,
   )
   expect(
-    bright.toneMapping === 6 && bright.exposure === 1.1 && bright.shadows === false && bright.pixelRatio === 1.5,
-    `a scene file's settings over the course's: AgX, no shadows, the course's exposure (${JSON.stringify(bright)})`,
+    bright.toneMapping === 6 && bright.exposure === 1.1 && bright.shadows === true && bright.pixelRatio === 1,
+    `a scene file's settings over the course's: AgX, at most 1 device pixel per pixel, the course's exposure and shadows (${JSON.stringify(bright)})`,
+  )
+  expect(
+    dim.toneMapping === 4 && dim.shadows === false && dim.floorShadows === false && lit.shadows === true && lit.floorShadows === true,
+    `shadows switched off and on again within one running scene, its shaders made again each time (${JSON.stringify({ dim, lit })})`,
   )
 
   // an autoplay video in a reveal step: still until its step is shown, playing
@@ -247,7 +264,7 @@ try {
   expect(errors.length === 0, `the lecture runs without errors${errors.length ? `: ${errors.join('; ')}` : ''}`)
 
   // the PDF's look: the print colours from theme.yaml, on the engine's light palette
-  const print = await browser.newPage({ viewport: { width: 1600, height: 900 } })
+  const print = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 2 })
   await print.goto(`${pathToFileURL(resolve(lectureFile)).href}?theme=print`)
   await print.waitForFunction(() => !!window.__lysark, null, { timeout: 30_000 })
   const printed = await print.evaluate(() => {
@@ -258,6 +275,14 @@ try {
     printed.accent === '#0a4f96' && printed.background === '#ffffff',
     `the PDF has the theme's print accent on the light palette (got ${printed.accent} on ${printed.background})`,
   )
+  // its 3D view at the export's 2 device pixels per pixel, not the course's 1.5 for the screen
+  await print.evaluate(() => {
+    const L = window.__lysark
+    L.engine.goTo(L.engine.opts.slides.findIndex((s) => s.id === 'curve'), 'forward')
+  })
+  await print.waitForFunction(() => window.__lysark.engine.current.id === 'curve' && !window.__lysark.sceneManager.busy, null, { timeout: 30_000 })
+  const printRatio = await print.evaluate(() => window.__lysark.sceneLayer.renderer.getPixelRatio())
+  expect(printRatio === 2, `the PDF draws the 3D view at 2 device pixels per pixel, whatever the course's pixel-ratio (got ${printRatio})`)
   // and its video and audio: a frame of the video without controls, a note
   // naming each, in the course's language; no audio player
   await print.evaluate(() => {

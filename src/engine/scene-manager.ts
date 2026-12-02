@@ -58,18 +58,24 @@ export class SceneManager {
     return this.pending > 0
   }
 
-  /** serialized: concurrent calls run in order, so rapid navigation is safe */
-  transitionTo(sceneId: string | undefined): Promise<TransitionResult> {
+  /**
+   * serialized: concurrent calls run in order, so rapid navigation is safe.
+   * `prepare` runs just before the new scene is built or restored, after the
+   * old one is put away: the renderer's settings of the slide it is for go in
+   * there (docs/render-settings.md), so the new scene's shaders are made once,
+   * with them, and not first with the previous slide's.
+   */
+  transitionTo(sceneId: string | undefined, prepare?: () => void): Promise<TransitionResult> {
     const myGen = ++this.gen
     this.pending++
-    const run = this.queue.then(() => this.doTransition(sceneId, myGen))
+    const run = this.queue.then(() => this.doTransition(sceneId, myGen, prepare))
     this.queue = run.catch(() => undefined).then(() => {
       this.pending--
     })
     return run
   }
 
-  private async doTransition(sceneId: string | undefined, myGen: number): Promise<TransitionResult> {
+  private async doTransition(sceneId: string | undefined, myGen: number, prepare?: () => void): Promise<TransitionResult> {
     // superseded while queued: skip entirely — the newest request transitions
     // from the true current state, so rapid navigation pays for one
     // suspend/activate and one snapshot, not a stacked chain of them
@@ -93,6 +99,7 @@ export class SceneManager {
       this.layer.render()
       const snapshot = this.showSnapshot(canvas.toDataURL('image/jpeg', 0.92))
       this.suspendActive()
+      prepare?.()
       await this.activate(sceneId)
       this.layer.render()
       this.fadeOutSnapshot(snapshot)
@@ -105,6 +112,7 @@ export class SceneManager {
       // scene-less → scene, or first activation: build/restore, fade in
       canvas.style.opacity = '0'
       canvas.style.visibility = 'visible'
+      prepare?.()
       await this.activate(sceneId)
       this.layer.render()
       void this.fadeCanvas(1)

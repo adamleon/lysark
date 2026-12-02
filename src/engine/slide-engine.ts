@@ -15,6 +15,12 @@ export interface SlideEngineOptions {
   applyCamera(spec: CameraTargetSpec, opts: { snap: boolean; sceneDefaults?: CameraTargetSpec }): void
   /** fired after a boundary transition, with the new binding (null = scene-less) */
   onSceneChange?(binding: SceneInstance | null): void
+  /**
+   * fired just before a slide's scene is built or restored at a boundary, so
+   * the renderer has the slide's settings for the scene's first frame
+   * (docs/render-settings.md); onSlideChange sets them for every slide too
+   */
+  onPrepareScene?(slide: CompiledSlide): void
   /** (re)build anchored labels for the destination slide (§4.2); runs for
       every slide, scene or scene-less, so stale anchors never linger */
   applyAnchors?(slide: CompiledSlide, binding: SceneInstance | null): void
@@ -122,7 +128,7 @@ export class SlideEngine {
   }
 
   private async transitionAndApply(slide: CompiledSlide, seq: number): Promise<void> {
-    const { binding, boundary } = await this.opts.scenes.transitionTo(slide.scene)
+    const { binding, boundary } = await this.opts.scenes.transitionTo(slide.scene, () => this.opts.onPrepareScene?.(slide))
     // latch before the supersession check: if THIS navigation crossed the
     // boundary but a faster one wins, the survivor must still fire the
     // boundary side effects (snap camera, onSceneChange)

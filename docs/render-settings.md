@@ -12,7 +12,7 @@ nothing looks as it did.
 | `tone-mapping` | how three.js maps the scene's light to the screen's colours: `none`, `linear`, `reinhard`, `cineon`, `aces`, `agx` or `neutral`. `aces` and `agx` give a more film-like look, with bright parts that don't burn out | `none` |
 | `exposure` | brighter above 1, darker below, such as `1.2`; with a tone mapping only | `1` |
 | `shadows` | `on` or `off`. Off is faster on a weak laptop, and the scene has no shadows on its floor | `on` |
-| `pixel-ratio` | the most device pixels per CSS pixel the 3D view draws, from 0.5 to 4. On a sharp screen (2 or more device pixels per pixel) a lower value, such as `1.5` or `1`, draws faster and a little less sharp | `2` |
+| `pixel-ratio` | the most device pixels per CSS pixel the 3D view draws on screen, from 0.5 to 4. On a sharp screen (2 or more device pixels per pixel) a lower value, such as `1.5` or `1`, draws faster and a little less sharp. The PDF always draws at 2 or more, as it gains nothing from drawing faster | `2` |
 
 ## For the whole course: lysark/theme.yaml
 
@@ -26,7 +26,7 @@ render:
 
 Each is the CSS token `--render-<name>` (src/styles.css, at the top), as a theme's colours are
 their tokens, so `custom.css` can set them too (`:root { --render-shadows: off; }`). They are the
-same on screen and in the PDF.
+same on screen and in the PDF, but for pixel-ratio, above.
 
 ## For one scene: its scene file
 
@@ -47,7 +47,7 @@ A mistake stops the build at its line, as in the rest of the file:
 
 ```
 lysark/theme.yaml, line 3: 'tonemapping' isn't a render setting. Did you mean 'tone-mapping'? They are: tone-mapping, exposure, shadows, pixel-ratio
-scenes/workshop.yaml, line 4: shadows is 'soft': give on or off
+scenes/workshop.yaml, line 5: shadows is 'soft': give on or off
 ```
 
 ## How it works
@@ -61,20 +61,29 @@ scenes/workshop.yaml, line 4: shadows is 'soft': give on or off
 - When a slide is shown, `src/main.ts` reads the tokens (`themeRender` in
   `src/scene/render-settings.ts`), puts the slide's own over them, and hands them to the renderer
   (`SceneLayer.setRender`): the tone mapping and exposure, shadows on or off, and the pixel-ratio
-  cap, which was a fixed 2 before. three.js builds a material's shader again for a new tone
-  mapping by itself, but not for shadows switched on or off, so `setRender` marks the scene's
-  materials for it. A token that can't be read (a mistake in `custom.css`) is said in the
+  cap, which was a fixed 2 before. Where the slide brings another scene, they are set just
+  before that scene is built or restored (`onPrepareScene`, through `SceneManager.transitionTo`),
+  so its shaders are made once, with them; set after its first frame, as first written, they
+  were made twice (found by the review, 2026-12-02). three.js makes a material's shader again for
+  a new tone mapping by itself, but not for shadows switched on or off, so `setRender` marks the
+  scene's materials for it. A token that can't be read (a mistake in `custom.css`) is said in the
   browser's console, which fails the offline check, and the default is used.
-- A tone mapping changes the colours objects are drawn in a little, as it changes all the
-  scene's light; the page's background and text keep the theme's colours exactly.
+- A tone mapping changes the colours of the lit objects in the scene (the robot, objects in
+  scene files, the ghost robot), noticeably with AgX, which draws them greyer and darker. The
+  page's background and text, the 3D view's background and grid, the traces of a trajectory and
+  a frame's axes keep the theme's colours exactly: they aren't lit, and are drawn without the
+  tone mapping.
 
 ## Checked
 
 Unit tests (`src/compiler/render.test.ts`, the theme's and the scene files' tests, the token
-test). The engine's test course sets ACES, exposure 1.1 and pixel-ratio 1.5 in its theme, and a
-scene file `bright` with AgX and no shadows; `scripts/check-test-course.mjs` checks the renderer
-on a slide of each, with two device pixels per pixel so the cap shows. The demo and
-Baneplanlegging, which set nothing, draw with the same settings as before.
+test). The engine's test course sets ACES, exposure 1.1 and pixel-ratio 1.5 in its theme, a scene
+file `bright` with AgX and pixel-ratio 1, and a scene file `dim` with shadows off.
+`scripts/check-test-course.mjs` checks the renderer on a slide of each, with two device pixels
+per pixel so the cap shows, and that the floor's shader draws shadows, or not, as shadows are
+switched within one running scene (from `dim` to the arm by its own name; without the marking
+above the check fails). The demo and Baneplanlegging, which set nothing, draw every slide with
+the same settings as before.
 
 Not here yet: shadow quality (the shadow map's size) and the scene's lights, which come with the
 named looks (step 15).
