@@ -93,9 +93,11 @@ export function createPlot(opts: PlotOptions): PlotHandle {
 /**
  * The `plot` widget's builder (src/overlay/widgets.ts): a live plot of a
  * channel of the active scene, or of its setpoint or error (`joint2.error`),
- * over the last `window` seconds.
+ * over the last `window` seconds. plot.yaml, beside this, describes what a
+ * slide writes; a lecture's file has this only if a slide has a plot
+ * (vite-plugin-lecture.ts).
  */
-export function buildPlot(spec: PlotWidgetSpec, ctx: WidgetContext): WidgetHandle | null {
+export default function buildPlot(spec: PlotWidgetSpec, ctx: WidgetContext): WidgetHandle | null {
   const binding = ctx.scene()
   if (!binding) {
     console.warn(`widget bind: no active scene for '${spec.bind}'`)

@@ -12,6 +12,7 @@ import { lectureObjects, readSceneFiles, type SceneFile } from './scene-files'
 import { slideRanges, splitLines } from './slide-ranges'
 import { allSlideKeys, BUILT_IN_KEYS, SCENE_ONLY_BUILT_INS, type SlideKey, type SlideKeyContext } from './slide-keys'
 import { allWidgetCheckers, type WidgetChecker } from './widget-checkers'
+import { describedWidgetCheckers } from './widget-descriptions'
 import { isFiniteNumber, isMapping, isVec2, isVec3 } from './checks'
 import type {
   AnchoredSpec,
@@ -298,8 +299,6 @@ function named<T>(
   return (kind === 'view' ? found.camera : found.joints) as T
 }
 
-const PLOT_FIELDS = ['measured', 'setpoint', 'error']
-
 /** each widget by its type's checker (widget-checkers.ts) */
 function validateWidgets(raw: unknown, slideNo: number, checkers: WidgetChecker[]): WidgetSpec[] {
   if (raw === undefined) return []
@@ -318,7 +317,7 @@ function validateWidgets(raw: unknown, slideNo: number, checkers: WidgetChecker[
   })
 }
 
-/** slider and plot show a channel: either without one is an error */
+/** a slider shows a channel: one without is an error */
 function needsBind(w: Record<string, unknown>, slideNo: number): void {
   if (typeof w.bind !== 'string' || w.bind.length === 0) {
     throw new Error(`slides: widget on slide ${slideNo} is missing 'bind'`)
@@ -326,14 +325,13 @@ function needsBind(w: Record<string, unknown>, slideNo: number): void {
 }
 
 /**
- * The engine's widget checkers (widget-checkers.ts), before the modules'
+ * The engine's widget checker written as code (widget-checkers.ts): the
+ * slider's, whose pid the slide engine applies. The engine's described
+ * widgets follow it (plot, widget-descriptions.ts), then the modules'
  * (robotics' six, src/robotics/compile.ts), in the order the unknown type's
- * error lists them
+ * error lists them.
  */
-const ENGINE_WIDGETS: WidgetChecker[] = [
-  { type: 'slider', check: (w, slideNo) => (needsBind(w, slideNo), validateSlider(w, slideNo)) },
-  { type: 'plot', check: (w, slideNo) => (needsBind(w, slideNo), validatePlot(w, slideNo)) },
-]
+const ENGINE_WIDGETS: WidgetChecker[] = [{ type: 'slider', check: (w, slideNo) => (needsBind(w, slideNo), validateSlider(w, slideNo)) }]
 
 function validateSlider(w: Record<string, unknown>, slideNo: number): WidgetSpec {
   for (const key of Object.keys(w)) {
@@ -353,34 +351,6 @@ function validateSlider(w: Record<string, unknown>, slideNo: number): WidgetSpec
     }
   }
   return w as unknown as WidgetSpec
-}
-
-function validatePlot(w: Record<string, unknown>, slideNo: number): WidgetSpec {
-  for (const key of Object.keys(w)) {
-    if (!['type', 'bind', 'label', 'range', 'window'].includes(key)) {
-      throw new Error(`slides: slide ${slideNo} plot widget has unknown key '${key}'`)
-    }
-  }
-  const dot = (w.bind as string).indexOf('.')
-  if (dot !== -1) {
-    const field = (w.bind as string).slice(dot + 1)
-    if (!PLOT_FIELDS.includes(field)) {
-      throw new Error(`slides: slide ${slideNo} plot bind field '.${field}' must be one of ${PLOT_FIELDS.join(', ')}`)
-    }
-  }
-  if (w.range !== undefined && !isVec2(w.range)) {
-    throw new Error(`slides: slide ${slideNo} plot range must be [min, max]`)
-  }
-  if (w.window !== undefined && (!isFiniteNumber(w.window) || w.window <= 0)) {
-    throw new Error(`slides: slide ${slideNo} plot window must be a positive number of seconds`)
-  }
-  return {
-    type: 'plot',
-    bind: w.bind as string,
-    ...(w.label !== undefined ? { label: w.label as string } : {}),
-    ...(w.range !== undefined ? { range: w.range as [number, number] } : {}),
-    window: (w.window as number | undefined) ?? 6,
-  }
 }
 
 function validateAnchored(raw: unknown, slideNo: number): AnchoredSpec[] {
@@ -726,7 +696,7 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
   const scenes = readSceneFiles(sceneFiles)
   // the keys after the built-in ones, and every key a slide may have; any other is a typo the build reports (decision 8)
   const keys = allSlideKeys(ENGINE_KEYS)
-  const widgetCheckers = allWidgetCheckers(ENGINE_WIDGETS)
+  const widgetCheckers = allWidgetCheckers([...ENGINE_WIDGETS, ...describedWidgetCheckers()])
   const keyNames = [...BUILT_IN_KEYS, ...keys.map((key) => key.name)]
   const sceneOnly = [...SCENE_ONLY_BUILT_INS, ...keys.filter((key) => key.sceneOnly).map((key) => key.name)]
   const raw = splitSlides(

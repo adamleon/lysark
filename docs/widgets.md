@@ -1,0 +1,98 @@
+# Widgets
+
+A slide's widgets are the controls and plots under the text, listed under `widgets:` in the
+slide's front matter. Each has a `type`. The engine has `slider` and `plot`. Robotics adds
+`curve`, `path`, `toggle`, `transport`, `compare` and `jointgraph` (docs/robotics.md).
+
+A widget type has two halves:
+
+- a **check**, which the compiler runs on each widget of that type in the slides. It reads what
+  the slide wrote, refuses what doesn't fit, fills in defaults, and gives the spec the compiled
+  slide carries.
+- a **builder**, which the page runs when the slide is shown. It turns the spec into the widget
+  on the page (`src/overlay/widgets.ts`, [features.md](features.md)).
+
+There are two ways to write the check.
+
+## A description: plot
+
+Most widgets show a channel of the scene with a few settings, and their check is the same work
+every time. Such a widget can be described instead of checked by code. A `.yaml` file beside the
+builder says what a slide may write. Plot is described this way in
+`src/overlay/widgets/plot.yaml`, beside its builder `plot.ts`:
+
+```yaml
+params:
+  bind: { type: channel, fields: [measured, setpoint, error], required: true }
+  label: { type: text }
+  range: { type: range }
+  window: { type: number, above: 0, default: 6, unit: seconds }
+```
+
+The file's name is the type slides write (`type: plot`). Each parameter has a type:
+
+- `text`: a string.
+- `number`: a number. It may have `above` or `atLeast`, a `unit` the messages name, and a
+  `default`.
+- `range`: `[min, max]`.
+- `channel`: the name of a channel of the scene. A field may follow it (`joint2.error`) if the
+  description lists the field in `fields`. A channel isn't checked against the scene's
+  description, because some scenes have channels their description doesn't list (agilus-duo's
+  ghost joints).
+
+`required: true` means a slide must give the parameter. Otherwise a slide may leave it out, and
+then it takes its `default` if it has one.
+
+The compiler makes the check from the description (`src/compiler/widget-descriptions.ts`,
+`describedChecker`). A widget with a key that isn't a parameter, or with a value of the wrong
+type, is an error that names the slide, the widget and the parameter, for example "slide 3 plot
+window must be a positive number of seconds". The compiled widget carries its type, then each
+parameter the slide gave or that has a default, in the description's order. For plot that is
+exactly what its check written as code gave before, so the student files are unchanged.
+
+A mistake in a description itself is an error with the file and the line:
+"src/overlay/widgets/plot.yaml, line 6: the parameter 'window' has no type 'numbr'. Did you
+mean 'number'?"
+
+## Code: slider and robotics' six
+
+A check written as code is a `WidgetChecker` (`src/compiler/widget-checkers.ts`): the type and
+a function from what the slide wrote to the spec. The slider's is code because its `pid` is a
+mapping of gains, which the slide engine applies to the channel. Robotics' six are code in its
+compile half (`src/robotics/compile.ts`), because their parameters come from the trajectory
+(profile names, which curves to draw).
+
+The compiler takes the checks in this order: the slider's, then the described widgets', then
+the modules'. An unknown type's error lists them in that order: "unknown widget type 'gauge'
+on slide 1 (supports: slider, plot, curve, path, toggle, transport, compare, jointgraph)". A
+type there twice is an error.
+
+## Where the descriptions are read
+
+The compiler never reads files, so it is given the descriptions:
+
+- in the build, `vite-plugin-scenes.ts` reads every `.yaml` in `src/overlay/widgets/` and gives
+  them to the compiler, as it does for the scenes' descriptions;
+- the editor runtime and the tests compile in the browser. They get the descriptions from
+  `virtual:lysark-widget-descriptions` (`src/editor/runtime.ts`, `src/test-setup.ts`).
+
+## What a lecture file carries
+
+A lecture's file carries the builder of a described widget only if one of its slides has that
+widget. The deck generator (`vite-plugin-lecture.ts`) imports `plot.ts` for a lecture with a
+plot and gives it to the deck as `widgets: { plot }`. `src/main.ts` adds the deck's builders
+after the slider's, before the modules'. The editor runtime can show any lecture, so it gets
+every builder from `virtual:lysark-widgets`.
+
+If a slide has a type that nothing builds, the console says "this lecture file has nothing that
+builds it", and `lysark check` fails on that.
+
+## Checks
+
+- Unit tests: the reader and the checker it makes (`src/compiler/widget-descriptions.test.ts`),
+  plot's messages through the compiler (`src/compiler/compile-slides.test.ts`), the order and the
+  unknown type's message (`src/compiler/widget-checkers.test.ts`), and the deck carrying `plot.ts`
+  only for a lecture with a plot (`vite-plugin-lecture.test.ts`).
+- The compiled slides of the demo, the test course's lectures and Baneplanlegging are the same
+  JSON as before plot was described. The demo's three plots run in `lysark check` and
+  `check-editor`.

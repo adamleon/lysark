@@ -4,7 +4,8 @@ import { basename, join } from 'node:path'
 import { compileLecture } from './src/compiler/compile-slides'
 import { sceneDescription, sceneModulePath, sceneNames } from './src/scenes/catalogue'
 import { lectureSceneFiles } from './vite-plugin-slides'
-import { moduleImports } from './vite-plugin-scenes'
+import { moduleImports, widgetBuilderPath } from './vite-plugin-scenes'
+import { widgetDescriptions } from './src/compiler/widget-descriptions'
 
 /**
  * Turns a lecture folder into the deck the runtime imports (lysark-v2.md §3).
@@ -112,16 +113,24 @@ export function deckModuleCode(engineRoot: string, lectureDir: string): string {
   // the video and audio list too, only for a lecture with some (docs/media.md)
   const hasMedia = media.length > 0
   const named = [...(loader ? ['models'] : []), ...(hasMedia ? ['media'] : [])]
+  // the builders of the engine's described widgets the slides have (docs/widgets.md): plot's
+  // only in a lecture with a plot, so a lecture without carries no plotting code of its own
+  const types = new Set(slides.flatMap((slide) => slide.widgets.map((widget) => widget.type)))
+  const builders = widgetDescriptions().filter((d) => types.has(d.type))
+  const widgetImports = builders.map((d, i) => `import widget${i} from ${engine(widgetBuilderPath(d))}`)
+  const widgetEntries = builders.map((d, i) => `${JSON.stringify(d.type)}: widget${i}`)
   // the engine's modules (docs/features.md): robotics' trajectories and their widgets
   const modules = moduleImports(engineRoot)
   return [
     `import { defineDeck } from ${engine('src/engine/deck.ts')}`,
     ...imports,
+    ...widgetImports,
     ...modules.imports,
     named.length > 0 ? `import slides, { ${named.join(', ')} } from ${slidesModule}` : `import slides from ${slidesModule}`,
     ...(loader ? [`import { modelLoader } from ${engine('src/scene/models.ts')}`] : []),
     `export default defineDeck({ scenes: { ${entries.join(', ')} }, slides, objects: ${JSON.stringify(placed)}` +
-      `${loader ? ', models: modelLoader(models)' : ''}${hasMedia ? ', media' : ''}, modules: [${modules.names.join(', ')}]` +
+      `${loader ? ', models: modelLoader(models)' : ''}${hasMedia ? ', media' : ''}` +
+      `${builders.length > 0 ? `, widgets: { ${widgetEntries.join(', ')} }` : ''}, modules: [${modules.names.join(', ')}]` +
       `, described: ${JSON.stringify(described)} })`,
   ].join('\n')
 }

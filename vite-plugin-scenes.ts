@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { readSceneDescriptions, type SceneDescription } from './src/compiler/scene-descriptions'
 import { useScenes } from './src/scenes/catalogue'
 import { useModules, type CompileModule } from './src/compiler/modules'
+import { readWidgetDescriptions, useWidgetDescriptions, type WidgetDescription } from './src/compiler/widget-descriptions'
 import robotics from './src/robotics/compile'
 
 /**
@@ -33,6 +34,14 @@ import robotics from './src/robotics/compile'
  * and `virtual:lysark-modules/editor` every editor half, for the editor
  * runtime. A lecture's own file imports the page halves itself
  * (vite-plugin-lecture.ts).
+ *
+ * And the engine's described widgets (docs/widgets.md): each has its
+ * description beside its builder (`src/overlay/widgets/plot.yaml` beside
+ * `plot.ts`). This reads them, tells the build's compiler how to check them,
+ * and gives `virtual:lysark-widget-descriptions`, the descriptions, for the
+ * editor runtime and the tests, and `virtual:lysark-widgets`, every builder by
+ * type, for the editor runtime. A lecture's own file imports only the builders
+ * of the widgets its slides have (vite-plugin-lecture.ts).
  */
 
 /** the folders of the engine's scenes, from its folder */
@@ -40,6 +49,12 @@ export const ENGINE_SCENE_FOLDERS = ['src/scenes', 'src/robotics/scenes']
 
 export const DESCRIPTIONS_MODULE = 'virtual:lysark-scene-descriptions'
 export const SCENES_MODULE = 'virtual:lysark-scenes'
+
+/** the folders of the engine's described widgets, from its folder */
+export const ENGINE_WIDGET_FOLDERS = ['src/overlay/widgets']
+
+export const WIDGET_DESCRIPTIONS_MODULE = 'virtual:lysark-widget-descriptions'
+export const WIDGETS_MODULE = 'virtual:lysark-widgets'
 
 /**
  * the engine's modules (docs/features.md): robotics. Each has its folder, from
@@ -79,10 +94,10 @@ export function moduleImports(engineRoot: string): { imports: string[]; names: s
   return importsOf(engineRoot, engineModuleRuntimes())
 }
 
-/** the engine's scene descriptions' text, by path from its folder */
-export function engineSceneFiles(engineRoot: string): Record<string, string> {
+/** the .yaml files' text in these folders, by path from the engine's folder */
+function yamlFiles(engineRoot: string, folders: string[]): Record<string, string> {
   const out: Record<string, string> = {}
-  for (const folder of ENGINE_SCENE_FOLDERS) {
+  for (const folder of folders) {
     const dir = join(engineRoot, folder)
     if (!existsSync(dir)) continue
     for (const name of readdirSync(dir).sort()) {
@@ -92,16 +107,33 @@ export function engineSceneFiles(engineRoot: string): Record<string, string> {
   return out
 }
 
+/** the engine's scene descriptions' text, by path from its folder */
+export function engineSceneFiles(engineRoot: string): Record<string, string> {
+  return yamlFiles(engineRoot, ENGINE_SCENE_FOLDERS)
+}
+
 /** the engine's scenes, from their descriptions, checked */
 export function engineScenes(engineRoot: string): SceneDescription[] {
   return readSceneDescriptions(engineSceneFiles(engineRoot))
 }
 
+/** the engine's described widgets, checked, by type */
+export function engineWidgets(engineRoot: string): WidgetDescription[] {
+  return readWidgetDescriptions(yamlFiles(engineRoot, ENGINE_WIDGET_FOLDERS))
+}
+
+/** a described widget's builder, beside its description, by path from the engine's folder */
+export function widgetBuilderPath(description: WidgetDescription): string {
+  return description.path.replace(/\.ya?ml$/i, '.ts')
+}
+
 export function scenesPlugin({ engineRoot }: { engineRoot: string }): Plugin {
   const descriptions = engineScenes(engineRoot)
+  const widgets = engineWidgets(engineRoot)
   // the build's own compiles ask the catalogue from now on (vite-plugin-slides.ts, vite-plugin-lecture.ts),
-  // and know the modules' slide keys and widgets
+  // and know the described widgets and the modules' slide keys and widgets
   useScenes(descriptions)
+  useWidgetDescriptions(widgets)
   useModules(ENGINE_MODULES.map(({ compile }) => compile))
   const resolved = (id: string) => `\0${id}`
 
@@ -109,11 +141,20 @@ export function scenesPlugin({ engineRoot }: { engineRoot: string }): Plugin {
     name: 'lysark-scenes',
 
     resolveId(id) {
-      return [DESCRIPTIONS_MODULE, SCENES_MODULE, MODULES_RUNTIME, MODULES_COMPILE, MODULES_EDITOR].includes(id) ? resolved(id) : null
+      const ids = [DESCRIPTIONS_MODULE, SCENES_MODULE, WIDGET_DESCRIPTIONS_MODULE, WIDGETS_MODULE, MODULES_RUNTIME, MODULES_COMPILE, MODULES_EDITOR]
+      return ids.includes(id) ? resolved(id) : null
     },
 
     load(id) {
       if (id === resolved(DESCRIPTIONS_MODULE)) return `export const descriptions = ${JSON.stringify(descriptions)}`
+      if (id === resolved(WIDGET_DESCRIPTIONS_MODULE)) return `export const descriptions = ${JSON.stringify(widgets)}`
+      if (id === resolved(WIDGETS_MODULE)) {
+        const builder = (d: WidgetDescription) => JSON.stringify(normalizePath(join(engineRoot, widgetBuilderPath(d))))
+        return [
+          ...widgets.map((d, i) => `import widget${i} from ${builder(d)}`),
+          `export const widgets = { ${widgets.map((d, i) => `${JSON.stringify(d.type)}: widget${i}`).join(', ')} }`,
+        ].join('\n')
+      }
       const halves: Record<string, () => string[]> = {
         [resolved(MODULES_RUNTIME)]: engineModuleRuntimes,
         [resolved(MODULES_COMPILE)]: engineModuleCompiles,
@@ -135,7 +176,7 @@ export function scenesPlugin({ engineRoot }: { engineRoot: string }): Plugin {
     configureServer(server) {
       // a description changed in lysark dev: the build's catalogue and these
       // modules are made from it once, so start the dev server afresh
-      const folders = ENGINE_SCENE_FOLDERS.map((folder) => normalizePath(join(engineRoot, folder)))
+      const folders = [...ENGINE_SCENE_FOLDERS, ...ENGINE_WIDGET_FOLDERS].map((folder) => normalizePath(join(engineRoot, folder)))
       for (const folder of folders) server.watcher.add(folder)
       server.watcher.on('change', (file) => {
         const path = normalizePath(file)

@@ -18,8 +18,8 @@ const SOURCES = new Map(
 /** the packages that stay out of the lecture file */
 const HEAVY_PACKAGES = ['markdown-it', 'katex', 'yaml']
 
-/** where only the build, the editor or the compiler runs, which may use them */
-const OFF_PAGE = [/^compiler\//, /^editor\//, /^course\/(course-settings|theme-file|yaml-file)\.ts$/]
+/** where only the build, the editor, the compiler or the tests' setup run, which may use them */
+const OFF_PAGE = [/^compiler\//, /^editor\//, /^course\/(course-settings|theme-file|yaml-file)\.ts$/, /^test-setup\.ts$/]
 
 /** `rel` from the folder of `from`, as a path from src/, with its extension as the file has it */
 function resolveImport(from: string, rel: string): string | undefined {

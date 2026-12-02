@@ -51,6 +51,17 @@ describe('deckModuleCode', () => {
     }
   })
 
+  it('carries the builders of the described widgets its slides have, and no other (docs/widgets.md)', () => {
+    writeFileSync(join(lecture, 'slides.md'), '---\nscene: arm\nwidgets:\n  - { type: plot, bind: joint1 }\n  - { type: slider, bind: joint2 }\n---\n# x\n')
+    const code = deckModuleCode(ENGINE, lecture)
+    expect(code).toContain('import widget0 from "/engine/src/overlay/widgets/plot.ts"')
+    expect(code).toContain(', widgets: { "plot": widget0 }, modules: [module0], described: ')
+    for (const without of [deck('arm', '  table:\n    box: [0.4, 0.3, 0.4]\n'), deck(null, '  table:\n    box: [0.4, 0.3, 0.4]\n')]) {
+      expect(without).not.toContain('widgets/plot.ts')
+      expect(without).not.toContain('widgets: {')
+    }
+  })
+
   it('carries no model loader for a lecture without models, or with them only in a scene no slide runs', () => {
     for (const code of [deck('arm', '  table:\n    box: [0.4, 0.3, 0.4]\n'), deck(null, '  part:\n    model: models/part.stl\n')]) {
       expect(code).not.toContain('modelLoader')

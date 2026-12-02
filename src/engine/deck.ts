@@ -3,6 +3,7 @@ import type { MediaEntry } from '../overlay/media'
 import type { CompiledSlide } from './slide-types'
 import type { SceneModule } from './scene-types'
 import type { EngineModule } from './modules'
+import type { WidgetBuilder } from '../overlay/widgets'
 
 export interface Deck {
   scenes: Record<string, SceneModule>
@@ -25,6 +26,11 @@ export interface Deck {
    * lysark check compares it with the scene as it runs
    */
   described?: Record<string, { path: string; joints: { name: string; min: number; max: number }[]; anchors: string[] }>
+  /**
+   * the builders of the engine's described widgets the slides use, by type
+   * (docs/widgets.md): plot's only in a deck with a plot (vite-plugin-lecture.ts)
+   */
+  widgets?: Record<string, WidgetBuilder>
   /**
    * the engine modules the page installs, after its own features and widgets
    * (docs/features.md): robotics' trajectories and their widgets

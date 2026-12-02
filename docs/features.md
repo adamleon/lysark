@@ -55,8 +55,9 @@ still once no feature is settling, which means once the camera has arrived.
 
 ## Widgets by type
 
-A slide's widgets are built by type (`src/overlay/widgets.ts`). The engine adds `slider` and
-`plot`, and robotics adds its six. A builder gets the widget's spec and a small context: the
+A slide's widgets are built by type (`src/overlay/widgets.ts`). The engine adds `slider`, the
+deck brings the builders of the described widgets its slides have (`plot`,
+[widgets.md](widgets.md)), and robotics adds its six. A builder gets the widget's spec and a small context: the
 active scene and a way to wake the loop. If a slide names a type that nothing builds, the
 console says so, and `lysark check` fails on that.
 

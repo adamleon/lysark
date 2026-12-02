@@ -1,0 +1,6 @@
+# A live plot of one channel over the last seconds (docs/widgets.md); its builder is plot.ts, beside this.
+params:
+  bind: { type: channel, fields: [measured, setpoint, error], required: true }
+  label: { type: text }
+  range: { type: range }
+  window: { type: number, above: 0, default: 6, unit: seconds }

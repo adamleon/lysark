@@ -7,9 +7,11 @@ import type { CameraTargetSpec } from '../engine/slide-types'
 import { placeNode } from '../scene/objects'
 import { sceneNames, useScenes } from '../scenes/catalogue'
 import { descriptions } from 'virtual:lysark-scene-descriptions'
+import { descriptions as widgetDescriptions } from 'virtual:lysark-widget-descriptions'
 import { modules as compileModules } from 'virtual:lysark-modules/compile'
 import { modules as editorModules } from 'virtual:lysark-modules/editor'
 import { useModules } from '../compiler/modules'
+import { useWidgetDescriptions } from '../compiler/widget-descriptions'
 import { viewNameProblem, type CameraView } from './camera-edit'
 import { compileForEditor, updateTargets } from './editor-compile'
 import { createHost, type HostChange } from './host'
@@ -52,10 +54,11 @@ import {
   type SaveAsChoices,
 } from './save-view'
 
-// the engine's scenes, from their descriptions (docs/scene-catalogue.md), and its
-// modules' slide keys and widgets (docs/registries.md): the compiler asks them, so
-// they are given before any lecture text is compiled
+// the engine's scenes, from their descriptions (docs/scene-catalogue.md), its described
+// widgets (docs/widgets.md), and its modules' slide keys and widgets (docs/registries.md):
+// the compiler asks them, so they are given before any lecture text is compiled
 useScenes(descriptions)
+useWidgetDescriptions(widgetDescriptions)
 useModules(compileModules)
 
 /**

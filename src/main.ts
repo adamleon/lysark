@@ -3,7 +3,6 @@ import 'katex/dist/katex.min.css'
 import 'uplot/dist/uPlot.min.css'
 import { SceneLayer } from './scene/scene-layer'
 import { buildSlider, createSlider } from './overlay/widgets/slider'
-import { buildPlot } from './overlay/widgets/plot'
 import { WidgetBuilders } from './overlay/widgets'
 import { Overlay } from './overlay/overlay'
 import { Presenter } from './overlay/presenter'
@@ -17,6 +16,7 @@ import { createAnchoredLabels } from './features/anchored'
 import { createIdle } from './features/idle'
 import { FrameLoop } from './engine/frame-loop'
 import type { SceneInstance } from './engine/scene-types'
+import type { WidgetSpec } from './engine/slide-types'
 import deck from 'virtual:lysark-deck'
 import { setLanguage } from './course/language.js'
 import { initTheme } from './theme'
@@ -95,11 +95,13 @@ const overlay = new Overlay(overlayHost, media)
 // disturbs the screen-mode slide content (§4.2), a feature (src/features/anchored.ts)
 const { feature: anchoredFeature, layer: anchorLayer } = createAnchoredLabels(overlayHost, sceneLayer)
 
-// the widgets, built by type (src/overlay/widgets.ts): the engine's slider and plot;
-// robotics adds its six (src/robotics/runtime.ts), as a module the deck brings
+// the widgets, built by type (src/overlay/widgets.ts): the engine's slider; the builders of
+// the engine's described widgets the slides use (plot), which come with the deck
+// (vite-plugin-lecture.ts); robotics adds its six (src/robotics/runtime.ts), as a module the
+// deck brings
 const widgets = new WidgetBuilders({ scene: () => sceneManager.active, wake: () => ensureTicking() })
 widgets.add('slider', buildSlider)
-widgets.add('plot', buildPlot)
+for (const [type, build] of Object.entries(deck.widgets ?? {})) widgets.add(type as WidgetSpec['type'], build)
 
 // what a slide does in the 3D view beyond its joints (src/engine/features.ts,
 // docs/features.md), in the order they start and work in each frame
