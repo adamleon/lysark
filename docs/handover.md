@@ -109,7 +109,8 @@ anchors, the anchors objects can hang on), read by `vite-plugin-scenes.ts` and h
 compiler through `src/scenes/catalogue.ts`, in place of registry.ts, joints.ts, anchors.ts and
 all.ts. `lysark check` compares each scene a lecture runs with its description; engine CI builds
 and checks `test/course/lectures/every-scene`, which runs all four scenes. The robotics line's
-list is down to 11. How it works: [scene-catalogue.md](scene-catalogue.md). Not tagged.
+list is down to 11. How it works: [scene-catalogue.md](scene-catalogue.md). Released as engine
+v2.18.0.
 
 **Step 13, the feature hook (2026-12-02):** the camera, anchored labels and `idle:` are features
 (`src/engine/features.ts`, `src/features/`) that start when a slide is entered and stop when it
@@ -119,7 +120,8 @@ are robotics' own (`src/robotics/trajectory/`), installed as a module (`src/robo
 that comes with the lecture's deck. The robotics line's list is down to 4. A check lecture,
 `test/course/lectures/trajectories`, with its probe `scripts/check-trajectories.mjs`, runs in
 engine CI. Every lecture compiles to the same slides as before, and the PDFs differ from step 12's
-only as two exports of one build do. How it works: [features.md](features.md). Not tagged.
+only as two exports of one build do. How it works: [features.md](features.md). Released as
+engine v2.18.0.
 
 **Step 14, the registries (2026-12-02):** layouts (`src/engine/layouts.ts`), slide keys
 (`src/compiler/slide-keys.ts`: the engine's `idle:`, robotics' `trajectory:`) and widget types
@@ -136,7 +138,8 @@ same slides as before; one check is stricter, a plot's `label` must be text. Rev
 landed: a module's key can't take a field the compiler writes (`title`, `effective`, ...), and
 tests now pin plot's messages, the plot spec against plot.yaml, and the packages the compile
 halves stay clear of. How it works: [registries.md](registries.md), [widgets.md](widgets.md).
-Not tagged.
+Released as engine v2.18.0 on the author's yes (2026-12-02: "tag it and go for step 15"), with
+steps 12 and 13; the extension stays 0.4.4.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -1122,11 +1125,11 @@ on 2026-11-30 (tagged v2.16.0), the course logo on 2026-11-30, and video and aud
 on 2026-12-02; the logo, media and renderer settings are released as engine v2.17.0 (the
 author's yes, 2026-12-02: "tag it and go for 12-14"), and step 12's scene catalogue
 ([scene-catalogue.md](scene-catalogue.md)), step 13's feature hook ([features.md](features.md))
-and step 14's registries ([registries.md](registries.md)) on 2026-12-02, not tagged; robotics
-is now a module and general code doesn't import it. The author's questions from
-2026-11-30 are answered (YAML theme, one course setting file, yes to the media `blob:`). Next:
-the author's look at steps 12 to 14 and at the proposals they raised, then step 15, named
-looks. A media limit above 100 MB waits
+and step 14's registries ([registries.md](registries.md)) on 2026-12-02, released as engine
+v2.18.0 (the author's yes, 2026-12-02: "tag it and go for step 15"); robotics is now a module
+and general code doesn't import it. The author's questions from 2026-11-30 are answered (YAML
+theme, one course setting file, yes to the media `blob:`). Next: step 15, named looks, as the
+author asked; the proposals steps 12 to 14 raised wait for the author's call. A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of

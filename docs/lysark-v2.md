@@ -674,7 +674,8 @@ video; step 7 is next.
   [registries.md](registries.md), [widgets.md](widgets.md).
 
 Released as engine v2.17.0 on the author's yes (2026-12-02): the course logo, video and audio,
-and the renderer's settings; the extension stays 0.4.4.
+and the renderer's settings; the extension stays 0.4.4. Released as engine v2.18.0 on the
+author's yes (2026-12-02): steps 12 to 14, robotics as a module; the extension stays 0.4.4.
 
 ## 7. Postponed
 
