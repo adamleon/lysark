@@ -177,7 +177,7 @@ const EVEN: Stretch = { key: '', stretch: null }
  */
 const shapes = new WeakMap<THREE.BufferGeometry, Map<string, { version: number; shape: THREE.BufferGeometry }>>()
 /**
- * the stretches kept for one geometry besides those the hulls draw: a mesh
+ * the stretches kept for one geometry, more while the hulls draw more: a mesh
  * stretched anew each frame would otherwise add one each frame
  */
 const STRETCHES = 4

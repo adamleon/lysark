@@ -127,9 +127,9 @@ own hull but at its edges, where the line is. The hulls are taken off before the
   and little line at its caps). A turn doesn't change the shape, nor does a mirror (a URDF's
   left part scaled by -1 from its right), which would otherwise turn the normals in. Two
   stretches are told apart to a thousandth of each axis's length, so a plate 0.5 mm thick and
-  one 3.5 mm thick get a shape each. Every stretch the hulls draw is kept, and up to four more
-  of one geometry that are no longer drawn (a mesh stretched anew each frame would otherwise
-  add one each frame). Made once for each geometry and stretch and kept for the scene's next
+  one 3.5 mm thick get a shape each. Four stretches of one geometry are kept, the ones last
+  asked for, and more while the hulls draw more, as every stretch a hull draws is kept (a mesh
+  stretched anew each frame would otherwise add one each frame). Made once for each geometry and stretch and kept for the scene's next
   run; a run frees the shapes' GPU buffers when it ends. The cost is
   in the first frame of a scene with the look: the KUKA's 116,000 corners make that frame about
   80 ms in headless Chromium (the weld, then the upload and the shader), where it is about 1 ms
