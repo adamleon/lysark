@@ -117,8 +117,9 @@ export default defineConfig(({ command, mode }) => {
         'uplot',
       ],
     },
-    // vitest: every test file starts with the scene catalogue filled (src/test-setup.ts)
-    test: { setupFiles: [join(ENGINE_ROOT, 'src', 'test-setup.ts')] },
+    // vitest: every test file starts with the scene catalogue filled (src/test-setup.ts), and the
+    // engine's stylesheet reads as its text, for the tests that check a class has its CSS
+    test: { setupFiles: [join(ENGINE_ROOT, 'src', 'test-setup.ts')], css: { include: [/\/src\/styles\.css(\?|$)/] } },
     server: {
       port: process.env.PORT ? Number(process.env.PORT) : 5173,
       strictPort: !!process.env.PORT,

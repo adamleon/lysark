@@ -2,6 +2,7 @@ import MarkdownIt from 'markdown-it'
 import katex from 'katex'
 import { isMap, isScalar, LineCounter, parseDocument, parse as parseYaml, type Pair } from 'yaml'
 import { mergeCameraSpec } from '../engine/camera-merge'
+import { layoutNamed, layoutNames } from '../engine/layouts'
 import { sceneJoints, sceneNames } from '../scenes/catalogue'
 import type { SceneObject } from '../engine/object-types'
 import { closest } from './closest'
@@ -47,9 +48,6 @@ const FENCE = /^(?:`{3,}|~{3,})/
 const PAUSE_LINE = /^<!--\s*pause\s*-->\s*$/
 /** starts the next column of a slide (docs/layouts.md); text before the first one spans the slide */
 const COLUMN_LINE = /^<!--\s*column\s*-->\s*$/
-
-/** a slide's layouts (slide-types.ts); anything else in `layout:` is an error at its line */
-export const LAYOUTS = ['panel', 'center', 'graph', 'split'] as const
 
 interface RawSlide {
   frontmatter: Record<string, unknown>
@@ -1102,13 +1100,14 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
           .map((chunk) => renderChunk(chunk.trim(), true))
           .filter((html) => html.length > 0)
 
-    if (frontmatter.layout !== undefined && !(LAYOUTS as readonly unknown[]).includes(frontmatter.layout)) {
+    // the layouts (src/engine/layouts.ts); anything else in `layout:` is an error at its line
+    if (frontmatter.layout !== undefined && (typeof frontmatter.layout !== 'string' || !layoutNamed(frontmatter.layout))) {
       const written = typeof frontmatter.layout === 'string' ? frontmatter.layout : JSON.stringify(frontmatter.layout)
-      const guess = typeof frontmatter.layout === 'string' ? closest(frontmatter.layout, [...LAYOUTS]) : null
+      const guess = typeof frontmatter.layout === 'string' ? closest(frontmatter.layout, layoutNames()) : null
       throw new Error(
         `slides.md, line ${lineOf('layout')}: slide ${slideNo} has layout: ${written}, which isn't a layout. ` +
           (guess ? `Did you mean '${guess}'? ` : '') +
-          `The layouts are: ${LAYOUTS.join(', ')}.`,
+          `The layouts are: ${layoutNames().join(', ')}.`,
       )
     }
 
@@ -1131,7 +1130,7 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
       id,
       title: extractTitle(body, id),
       scene,
-      layout: (frontmatter.layout as CompiledSlide['layout'] | undefined) ?? 'panel',
+      layout: (frontmatter.layout as string | undefined) ?? layoutNames()[0],
       ...(columned ? { columns: columned.columns } : {}),
       effective,
       widgets,

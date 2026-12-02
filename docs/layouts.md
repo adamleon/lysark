@@ -18,6 +18,11 @@ slides.md, line 7: slide 2 has layout: centre, which isn't a layout. Did you mea
 Before, a misspelled layout silently became `panel`. Both lectures use only `center` and
 `graph`, so none of them changes.
 
+The layouts are one table, `src/engine/layouts.ts` (step 14, 2026-12-02): each has its name and
+what it does to the 3D view (`split` moves it a quarter of the screen right). The compiler takes
+only its names, and the page moves the view by it. Where a layout puts the text is its CSS,
+`.layout-<name>` in `src/styles.css`, which a test checks each layout has.
+
 ## Columns
 
 A `<!-- column -->` line in a slide's text starts the next column. The text before the first one

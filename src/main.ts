@@ -11,6 +11,7 @@ import { MotionSystem, SpringChannel } from './engine/motion-system'
 import { SceneManager } from './engine/scene-manager'
 import { SlideEngine } from './engine/slide-engine'
 import { Features } from './engine/features'
+import { layoutNamed } from './engine/layouts'
 import { createCamera } from './features/camera'
 import { createAnchoredLabels } from './features/anchored'
 import { createIdle } from './features/idle'
@@ -129,7 +130,7 @@ const engine = new SlideEngine({
     // the split layout centres the scene in the right half (docs/layouts.md): the shift
     // moves on the camera's spring within a scene, and jumps where the scene changes
     // (under the crossfade) or on a slide without one
-    const shift = slide.layout === 'split' ? 0.25 : 0
+    const shift = layoutNamed(slide.layout)?.viewShift ?? 0
     if (shiftSnaps || !slide.scene) viewShift.reset(shift)
     else viewShift.target = shift
     shiftSnaps = false
