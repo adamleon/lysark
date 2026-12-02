@@ -1,0 +1,59 @@
+/**
+ * A slide's keys beyond the built-in ones (docs/registries.md): each is an
+ * entry that says whether it needs a scene and how to read its value. The
+ * engine's own is `idle:`; a module adds its own with useSlideKeys (robotics'
+ * `trajectory:`). compileLecture asks them in order, after the built-in keys,
+ * and puts what they give in the compiled slide under their name, in the same
+ * order, right after `anchored`.
+ */
+
+/** what a key's reader gets for one slide */
+export interface SlideKeyContext {
+  slideNo: number
+  /** the line a key is written on in slides.md; 'trajectory.from' for a key one level down in a `nested` key */
+  lineOf(key: string): number
+  /** a pose of the slide's scene by name, as the joints it sets (docs/scene-files.md); an unknown one is an error at `line` */
+  pose(name: string, line: number): Record<string, number>
+}
+
+export interface SlideKey {
+  name: string
+  /** only a slide with a scene may have it (spec §3) */
+  sceneOnly: boolean
+  /** its own keys get their lines too, for its errors */
+  nested?: boolean
+  /** reads the value written (never undefined); returns what the compiled slide carries, or undefined for nothing */
+  parse(raw: unknown, ctx: SlideKeyContext): unknown
+}
+
+/** the keys compileLecture reads itself, in the order the error lists them */
+export const BUILT_IN_KEYS = ['id', 'scene', 'layout', 'joints', 'camera', 'widgets', 'anchored']
+
+/** of those, the ones only a slide with a scene may have (spec §3) */
+export const SCENE_ONLY_BUILT_INS = ['joints', 'camera', 'widgets', 'anchored']
+
+let moduleKeys: SlideKey[] = []
+
+/** the modules' keys, after the engine's own (src/compiler/modules.ts); replaces the ones before */
+export function useSlideKeys(keys: SlideKey[]): void {
+  moduleKeys = [...keys]
+}
+
+/** the modules' keys, in the order they were given */
+export function moduleSlideKeys(): SlideKey[] {
+  return moduleKeys
+}
+
+/**
+ * every key after the built-in ones: the engine's, then the modules'. A name
+ * given twice, or a built-in one, is an error, so a module can't take a key
+ */
+export function allSlideKeys(engine: SlideKey[]): SlideKey[] {
+  const keys = [...engine, ...moduleKeys]
+  const names = [...BUILT_IN_KEYS]
+  for (const key of keys) {
+    if (names.includes(key.name)) throw new Error(`the slide key '${key.name}' is there twice`)
+    names.push(key.name)
+  }
+  return keys
+}

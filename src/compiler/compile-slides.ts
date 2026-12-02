@@ -10,6 +10,7 @@ import { extensionOf, MEDIA_ATTR, MEDIA_EXTENSIONS, mediaKindOf, mediaType, type
 import type { ModelRef } from './model-types'
 import { lectureObjects, readSceneFiles, type SceneFile } from './scene-files'
 import { slideRanges, splitLines } from './slide-ranges'
+import { allSlideKeys, BUILT_IN_KEYS, SCENE_ONLY_BUILT_INS, type SlideKey, type SlideKeyContext } from './slide-keys'
 import { PROFILES, type ProfileName } from '../robotics/time-scaling'
 import type {
   AnchoredSpec,
@@ -56,7 +57,8 @@ interface RawSlide {
   lineOf: (key: string) => number
 }
 
-function splitSlides(source: string): RawSlide[] {
+/** `nested`: the keys whose own keys get their lines too (slide-keys.ts) */
+function splitSlides(source: string, nested: string[]): RawSlide[] {
   // fences tolerate trailing whitespace (the classic invisible authoring error)
   // and are ignored inside code fences; slide-ranges.ts holds the rules
   const lines = splitLines(source)
@@ -74,11 +76,11 @@ function splitSlides(source: string): RawSlide[] {
       for (const item of doc.contents.items as Pair[]) {
         const key = item.key as { value?: unknown; range?: [number, number, number] } | null
         if (isScalar(key) && key.range) keyLines.set(String(key.value), counter.linePos(key.range[0]).line)
-        // a trajectory's from: and to: may name poses; their errors point at their own lines
-        if (isScalar(key) && key.value === 'trajectory' && isMap(item.value)) {
-          for (const end of item.value.items as Pair[]) {
-            const k = end.key as { value?: unknown; range?: [number, number, number] } | null
-            if (isScalar(k) && k.range) keyLines.set(`trajectory.${String(k.value)}`, counter.linePos(k.range[0]).line)
+        // a nested key's own keys (a trajectory's from: and to:, which may name poses): their errors point at their own lines
+        if (isScalar(key) && nested.includes(String(key.value)) && isMap(item.value)) {
+          for (const inner of item.value.items as Pair[]) {
+            const k = inner.key as { value?: unknown; range?: [number, number, number] } | null
+            if (isScalar(k) && k.range) keyLines.set(`${String(key.value)}.${String(k.value)}`, counter.linePos(k.range[0]).line)
           }
         }
       }
@@ -88,9 +90,6 @@ function splitSlides(source: string): RawSlide[] {
     return { frontmatter: frontmatter as Record<string, unknown>, body: lines.slice(r.bodyStart, r.bodyEnd).join('\n'), lineOf }
   })
 }
-
-/** the keys a slide's frontmatter may have; any other is a typo the build reports (decision 8) */
-export const SLIDE_KEYS = ['id', 'scene', 'layout', 'joints', 'camera', 'widgets', 'anchored', 'idle', 'trajectory']
 
 /**
  * Plaintext title from the slide's first markdown heading, for the presenter
@@ -713,6 +712,46 @@ function validateTrajectory(raw: unknown, slideNo: number): TrajectorySpec | und
   }
 }
 
+/** `trajectory:`: its `from:` and `to:` may name poses of the scene, as the joints they set */
+function parseTrajectory(raw: unknown, { slideNo, lineOf, pose }: SlideKeyContext): TrajectorySpec | undefined {
+  if (isMapping(raw)) {
+    raw = { ...raw }
+    const poseNames: Partial<Record<'from' | 'to', string>> = {}
+    for (const end of ['from', 'to'] as const) {
+      const value = (raw as Record<string, unknown>)[end]
+      if (typeof value === 'string') {
+        poseNames[end] = value
+        ;(raw as Record<string, unknown>)[end] = { ...pose(value, lineOf(`trajectory.${end}`)) }
+      }
+    }
+    // both ends must set the same joints; with a pose at either end, say which joints each sets
+    const { from, to } = raw as Record<string, unknown>
+    if ((poseNames.from !== undefined || poseNames.to !== undefined) && isMapping(from) && isMapping(to)) {
+      const fromJoints = Object.keys(from)
+      const toJoints = Object.keys(to)
+      if (fromJoints.length !== toJoints.length || fromJoints.some((joint) => !Object.hasOwn(to, joint))) {
+        const sets = (end: 'from' | 'to', joints: string[]) =>
+          `'${end}'${poseNames[end] !== undefined ? ` (the pose '${poseNames[end]}')` : ''} sets ${joints.join(', ')}`
+        throw new Error(
+          `slides.md, line ${lineOf('trajectory')}: slide ${slideNo} trajectory ${sets('from', fromJoints)}, ` +
+            `but ${sets('to', toJoints)}. Both ends must set the same joints: two list poses always do.`,
+        )
+      }
+    }
+  }
+  return validateTrajectory(raw, slideNo)
+}
+
+/**
+ * The engine's slide keys after the built-in ones (slide-keys.ts), in the
+ * order they are read and carried: `idle:` sweeps channels around the slide's
+ * pose; `trajectory:` plays a path between two poses
+ */
+const ENGINE_KEYS: SlideKey[] = [
+  { name: 'idle', sceneOnly: true, parse: (raw, { slideNo }) => validateIdle(raw, slideNo) },
+  { name: 'trajectory', sceneOnly: true, nested: true, parse: parseTrajectory },
+]
+
 // ---------------------------------------------------------------------------
 // Images (lysark-v2.md step 2). The compiler never reads files (design rule in
 // lysark-v2.md §5): it swaps each <img src> for a placeholder and reports the
@@ -938,7 +977,14 @@ export function compileSlides(source: string, sceneFiles: Record<string, string>
  */
 export function compileLecture(source: string, sceneFiles: Record<string, string> = {}): CompiledLecture {
   const scenes = readSceneFiles(sceneFiles)
-  const raw = splitSlides(source)
+  // the keys after the built-in ones, and every key a slide may have; any other is a typo the build reports (decision 8)
+  const keys = allSlideKeys(ENGINE_KEYS)
+  const keyNames = [...BUILT_IN_KEYS, ...keys.map((key) => key.name)]
+  const sceneOnly = [...SCENE_ONLY_BUILT_INS, ...keys.filter((key) => key.sceneOnly).map((key) => key.name)]
+  const raw = splitSlides(
+    source,
+    keys.filter((key) => key.nested).map((key) => key.name),
+  )
   const out: CompiledSlide[] = []
   const images: ImageRef[] = []
   const imageIndex = new Map<string, number>()
@@ -965,12 +1011,12 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
   raw.forEach(({ frontmatter, body, lineOf }, index) => {
     const slideNo = index + 1
     for (const key of Object.keys(frontmatter)) {
-      if (SLIDE_KEYS.includes(key)) continue
-      const guess = closest(key, SLIDE_KEYS)
+      if (keyNames.includes(key)) continue
+      const guess = closest(key, keyNames)
       throw new Error(
         `slides.md, line ${lineOf(key)}: slide ${slideNo} has the key '${key}', which a slide doesn't have. ` +
           (guess ? `Did you mean '${guess}'? ` : '') +
-          `A slide's keys are: ${SLIDE_KEYS.join(', ')}.`,
+          `A slide's keys are: ${keyNames.join(', ')}.`,
       )
     }
     if (frontmatter.scene !== undefined && typeof frontmatter.scene !== 'string') {
@@ -1017,19 +1063,14 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
 
     let effective: SlideTargets = {}
     let anchored: AnchoredSpec[] = []
-    let idle: Record<string, IdleOsc> | undefined
-    let trajectory: TrajectorySpec | undefined
+    /** what the keys after the built-in ones give, by name, in their order */
+    const given: Record<string, unknown> = {}
     if (scene === undefined) {
-      // scene-less slides carry overlay content only (spec §3)
-      if (
-        frontmatter.joints !== undefined ||
-        frontmatter.camera !== undefined ||
-        widgets.length > 0 ||
-        frontmatter.anchored !== undefined ||
-        frontmatter.idle !== undefined ||
-        frontmatter.trajectory !== undefined
-      ) {
-        throw new Error(`slides: scene-less slide ${slideNo} cannot declare joints, camera, widgets, anchored, idle, or trajectory (spec §3)`)
+      // scene-less slides carry overlay content only (spec §3); an empty widgets: list is no widget
+      if (sceneOnly.some((key) => (key === 'widgets' ? widgets.length > 0 : frontmatter[key] !== undefined))) {
+        throw new Error(
+          `slides: scene-less slide ${slideNo} cannot declare ${sceneOnly.slice(0, -1).join(', ')}, or ${sceneOnly.at(-1)} (spec §3)`,
+        )
       }
     } else {
       // a named pose sets the joints it lists, as a `joints:` block does (docs/scene-files.md)
@@ -1050,37 +1091,17 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
       effective = { joints: { ...joints } }
       if (camera) effective.camera = structuredClone(camera)
       anchored = validateAnchored(frontmatter.anchored, slideNo)
-      idle = validateIdle(frontmatter.idle, slideNo)
-      // `from: q0`, `to: qf`: named poses, as the joints they set
-      let rawTrajectory = frontmatter.trajectory
-      if (isMapping(rawTrajectory)) {
-        rawTrajectory = { ...rawTrajectory }
-        const poseNames: Partial<Record<'from' | 'to', string>> = {}
-        for (const end of ['from', 'to'] as const) {
-          const value = (rawTrajectory as Record<string, unknown>)[end]
-          if (typeof value === 'string') {
-            poseNames[end] = value
-            ;(rawTrajectory as Record<string, unknown>)[end] = {
-              ...named<Record<string, number>>('pose', value, frontmatter.scene as string, sceneFile, scenes, slideNo, lineOf(`trajectory.${end}`)),
-            }
-          }
-        }
-        // both ends must set the same joints; with a pose at either end, say which joints each sets
-        const { from, to } = rawTrajectory as Record<string, unknown>
-        if ((poseNames.from !== undefined || poseNames.to !== undefined) && isMapping(from) && isMapping(to)) {
-          const fromJoints = Object.keys(from)
-          const toJoints = Object.keys(to)
-          if (fromJoints.length !== toJoints.length || fromJoints.some((joint) => !Object.hasOwn(to, joint))) {
-            const sets = (end: 'from' | 'to', joints: string[]) =>
-              `'${end}'${poseNames[end] !== undefined ? ` (the pose '${poseNames[end]}')` : ''} sets ${joints.join(', ')}`
-            throw new Error(
-              `slides.md, line ${lineOf('trajectory')}: slide ${slideNo} trajectory ${sets('from', fromJoints)}, ` +
-                `but ${sets('to', toJoints)}. Both ends must set the same joints: two list poses always do.`,
-            )
-          }
-        }
-      }
-      trajectory = validateTrajectory(rawTrajectory, slideNo)
+    }
+    // the keys after the built-in ones, each on the slides it may be on
+    const ctx: SlideKeyContext = {
+      slideNo,
+      lineOf,
+      pose: (name, line) => named<Record<string, number>>('pose', name, frontmatter.scene as string, sceneFile, scenes, slideNo, line),
+    }
+    for (const key of keys) {
+      if (frontmatter[key.name] === undefined || (key.sceneOnly && scene === undefined)) continue
+      const value = key.parse(frontmatter[key.name], ctx)
+      if (value !== undefined) given[key.name] = value
     }
 
     // a slide with columns: each step's pieces, each in a box that names its
@@ -1135,8 +1156,7 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
       effective,
       widgets,
       anchored,
-      ...(idle ? { idle } : {}),
-      ...(trajectory ? { trajectory } : {}),
+      ...(given as Partial<CompiledSlide>),
       // the renderer's settings of the scene file it names, over the course's (docs/render-settings.md)
       ...(sceneFile && Object.keys(sceneFile.render).length > 0 ? { render: sceneFile.render } : {}),
       fragments: fragments.length > 0 ? fragments : [''],
