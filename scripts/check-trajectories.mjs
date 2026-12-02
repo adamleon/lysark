@@ -18,7 +18,9 @@
 //
 // and no console error or warning on the way (a joint a trajectory names that
 // the scene hasn't only warns), but three.js's note that the KUKA's meshes are
-// Z-up, which its loader turns as it should.
+// Z-up, which its loader turns as it should, and the GL driver's performance
+// notes: on CI's software OpenGL, Chromium notes a stall when the canvas is
+// read for the snapshot a scene-to-scene change shows (spec §4.1).
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { launchChromium } from './browser.mjs'
@@ -41,6 +43,7 @@ try {
   page.on('console', (msg) => {
     if (msg.type() !== 'error' && msg.type() !== 'warning') return
     if (msg.text().startsWith('THREE.ColladaLoader: You are loading an asset with a Z-UP coordinate system.')) return
+    if (/^\[\.WebGL-\w+\]GL Driver Message \(OpenGL, Performance,/.test(msg.text())) return
     messages.push(`${msg.type()}: ${msg.text()}`)
   })
   page.on('pageerror', (err) => messages.push(`pageerror: ${err.message}`))
