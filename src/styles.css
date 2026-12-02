@@ -77,6 +77,16 @@
   --floor-grid: rgba(74, 68, 84, 0.5); /* grid floor behind scene-less slides */
   --plot-grid: rgba(255, 255, 255, 0.07);
   --stage-bars: #0b0a0d; /* around the editor panel's 16:9 stage (src/editor/panel-aids.ts) */
+
+  /* the engine scenes' lights and materials (src/scenes/stage.ts, pendulum.ts), read when a
+     scene is built; the same on screen and in the PDF */
+  --light-sky: #dfe6f0; /* the soft light from above, */
+  --light-ground: #30343a; /* and from below */
+  --light-key: #ffffff; /* the light that casts the shadows */
+  --ground-shadow: #000000; /* the shadows on the floor, at a third of their strength */
+  --part-dark: #383c44; /* graphite: the pendulum's stand */
+  --part-steel: #b2b6bc; /* steel: its rod */
+  --part-signal: #f5c542; /* signal yellow: its hub and bob */
 }
 
 /* The light palette: the PDF's (lysark-v2.md step 2), and a theme's with

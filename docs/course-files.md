@@ -198,8 +198,11 @@ the twin itself).
   would lose that colour; AIS2105's don't, and the demo's one use is renamed.
   `theme-tokens.test.ts` (at the top of the repo, as it reads src/styles.css from disk) fails on
   any token the engine uses that the stylesheet doesn't define.
-- The 3D scenes' own materials and lights keep their colours in code until the named looks (step
-  15), as CLAUDE.md says; the objects in scene files already follow the theme.
+- The 3D scenes' own lights and materials take their colours from tokens too (step 15): the
+  stage's lights and floor shadow and the pendulum's parts (`--light-*`, `--ground-shadow`,
+  `--part-*`, not in a theme's names, so set in `custom.css` if at all). The robots' colours
+  are in their model files (the arm's URDF, the KUKA's meshes) and stay there. The objects in
+  scene files follow the theme already.
 
 ## How the settings reach the lecture
 

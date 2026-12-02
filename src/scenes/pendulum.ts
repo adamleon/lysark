@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { PID } from '../engine/pid'
 import { PidChannel } from '../engine/motion-system'
 import type { SceneInstance, SceneModule } from '../engine/scene-types'
+import { sceneColor } from '../scene/scene-color'
 import { buildStage, disposeSceneGraph } from './stage'
 
 interface PendulumState {
@@ -18,9 +19,9 @@ function build(): SceneInstance {
   root.name = 'scene:pendulum'
   root.add(buildStage())
 
-  const graphite = new THREE.MeshStandardMaterial({ color: 0x383c44, roughness: 0.6 })
-  const steel = new THREE.MeshStandardMaterial({ color: 0xb2b6bc, roughness: 0.35, metalness: 0.4 })
-  const signal = new THREE.MeshStandardMaterial({ color: 0xf5c542, roughness: 0.45 })
+  const graphite = new THREE.MeshStandardMaterial({ color: sceneColor('--part-dark'), roughness: 0.6 })
+  const steel = new THREE.MeshStandardMaterial({ color: sceneColor('--part-steel'), roughness: 0.35, metalness: 0.4 })
+  const signal = new THREE.MeshStandardMaterial({ color: sceneColor('--part-signal'), roughness: 0.45 })
 
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.08, 48), graphite)
   base.position.y = 0.04
