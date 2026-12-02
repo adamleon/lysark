@@ -1,0 +1,198 @@
+import * as THREE from 'three'
+import { channelNamed } from '../../engine/channel-binding'
+import type { Feature, SlideEntry } from '../../engine/features'
+import type { PidChannel } from '../../engine/motion-system'
+import type { SceneInstance } from '../../engine/scene-types'
+import type { TrajectorySpec } from '../../engine/slide-types'
+import type { IkSolver } from '../ik'
+import type { RobotScene } from '../robot-scene'
+import { PROFILES, type ProfileName, type TimeScaling } from '../time-scaling'
+import type { JointSeries } from '../widgets/joints-graph'
+import { advanceTime, pingPong, type TimeClock } from './playback'
+import { computeJointSamples } from './samples'
+import { createTraces } from './traces'
+
+/**
+ * A slide's `trajectory:`, a feature (src/engine/features.ts, docs/robotics.md):
+ * kinematic path playback, moving the WHOLE robot from q₀ to q_f along one
+ * shared path parameter s. Every listed joint replays q(s) = from + s·(to − from)
+ * EXACTLY via PidChannel.playback (no PID lag), so the robot's motion is the
+ * geometry/curve on screen. `auto` advances s = s(t) along the profile
+ * (ping-pong + dwell); `slider` leaves s to the path widget; `time` runs a
+ * normalized time the transport drives, through each profile. `space: task`
+ * moves the tool along the straight line instead, by the scene's IK.
+ *
+ * On entering a slide the robot eases to q₀ under its PID first, and the
+ * playback starts once it is there (or after 3 s). Leaving the slide releases
+ * the joints and takes the traces away.
+ */
+
+/** what the trajectory's widgets read and drive (./widgets.ts) */
+export interface TrajectoryState extends TimeClock {
+  /** the path parameter s: the curve's and the joints graph's markers show it, the path widget sets it */
+  s: number
+  /** which robot the comparison toggle shows solid; back to the first on entering a slide with a trajectory */
+  solid: number
+  /** `control: time`: whether the transport runs the time (`time` in TimeClock) */
+  running: boolean
+  /** precomputed joint-value curves q(s) for the joint-space graph (PTP/Lin) */
+  samples: { s: number[]; series: JointSeries[] } | null
+}
+
+interface TrajJoint {
+  ch: PidChannel
+  name: string
+  from: number
+  to: number
+}
+// a track = one profile driving one set of channels; a comparison slide runs two
+// (primary on `joint_*`, `compare` on `ghost_joint_*`, agilus-duo's two robots)
+// on the same clock
+interface TrajTrack {
+  prof: TimeScaling
+  joints: TrajJoint[]
+}
+
+function applyTrack(track: TrajTrack, s: number, sVel: number): void {
+  for (const j of track.joints) {
+    const span = j.to - j.from
+    j.ch.playback = { x: j.from + s * span, v: sVel * span }
+  }
+}
+
+function buildTrack(spec: TrajectorySpec, scene: SceneInstance, profileName: ProfileName, chanKey: (joint: string) => string): TrajTrack {
+  const joints: TrajJoint[] = []
+  for (const name of Object.keys(spec.from)) {
+    const ch = channelNamed(scene.channels, chanKey(name))
+    if (!ch) {
+      console.warn(`trajectory: unknown channel '${chanKey(name)}'`)
+      continue
+    }
+    joints.push({ ch, name, from: spec.from[name], to: spec.to[name] })
+  }
+  return { prof: PROFILES[profileName], joints }
+}
+
+export function createTrajectory(world: THREE.Object3D): { feature: Feature; state: TrajectoryState } {
+  const traces = createTraces(world)
+  const state: TrajectoryState = { s: 0, solid: 0, time: 0, dir: 1, dwell: 0, running: true, samples: null }
+  let spec: TrajectorySpec | null = null
+  let tracks: TrajTrack[] = []
+  let armed = false // engaged only after PID has eased the robot(s) to q₀
+  let armStart = 0
+  let t0 = 0
+  let lastNow = 0
+  // task-space (Lin) driving: solve IK toward a point on the straight line each frame
+  let ik: IkSolver | null = null
+  const taskA = new THREE.Vector3()
+  const taskB = new THREE.Vector3()
+
+  /** Lin/MoveL: place the tool at fraction s along the straight line, joints via IK */
+  function applyTaskIk(s: number): void {
+    if (!ik) return
+    const target = taskA.clone().lerp(taskB, s)
+    const solution = ik.solve(target, { iterations: 15 })
+    for (const track of tracks) {
+      for (const j of track.joints) {
+        j.ch.playback = { x: solution[j.name] ?? j.from + s * (j.to - j.from), v: 0 }
+      }
+    }
+  }
+
+  function start({ slide, scene, now }: SlideEntry): void {
+    if (!slide.trajectory || !scene) return
+    const next = slide.trajectory
+    const built: TrajTrack[] = [buildTrack(next, scene, next.profile, (n) => n)]
+    if (next.compare) built.push(buildTrack(next, scene, next.compare, (n) => `ghost_${n}`))
+    spec = next
+    tracks = built
+    state.s = 0
+    state.solid = 0
+    state.running = true // `time` slides auto-play on entry; the transport can pause
+    state.time = 0
+    state.dir = 1
+    state.dwell = 0
+
+    // task-space (Lin): precompute the straight tool line xA→xB (world) via FK;
+    // also used, with FK, to draw the reference paths
+    const sceneIk = (scene as RobotScene).ik ?? null
+    if (next.space === 'task') {
+      if (sceneIk) {
+        ik = sceneIk
+        taskA.copy(sceneIk.fk(next.from))
+        taskB.copy(sceneIk.fk(next.to))
+      } else {
+        console.warn(`trajectory space:task but scene '${slide.scene}' exposes no ik`)
+      }
+    }
+    traces.draw(next, sceneIk)
+    state.samples = computeJointSamples(next, sceneIk)
+
+    // ease to q₀ under PID first (no teleport between poses); kinematic playback
+    // engages only once the robot(s) have arrived (frame arms it)
+    for (const t of tracks) for (const j of t.joints) j.ch.setpoint = j.from
+    armStart = now
+  }
+
+  /** release whatever the slide was driving */
+  function stop(): void {
+    for (const t of tracks) for (const j of t.joints) j.ch.playback = null
+    spec = null
+    tracks = []
+    armed = false
+    ik = null
+    state.samples = null
+    traces.clear()
+  }
+
+  // before the motion is stepped: the playback is what the integrator replays this frame
+  function frame(now: number): void {
+    if (!spec) return
+    if (!armed) {
+      // hold PID control until the robot(s) reach q₀ (or a 3 s fallback), so
+      // entry is a smooth move, not a snap
+      const atStart = tracks.every((t) => t.joints.every((j) => Math.abs(j.ch.x - j.from) < 0.02 && Math.abs(j.ch.v) < 0.05))
+      if (!atStart && (now - armStart) / 1000 < 3) return
+      armed = true
+      t0 = now
+      lastNow = now
+    }
+    const taskMode = spec.space === 'task' && ik !== null
+    if (spec.control === 'slider') {
+      // manual scrub: hold at fraction s; the path widget sets it
+      if (taskMode) applyTaskIk(state.s)
+      else for (const t of tracks) applyTrack(t, state.s, 0)
+      return
+    }
+    if (spec.control === 'time') {
+      // transport-driven: one normalized time u feeds every track through its own
+      // profile, so the two robots (and the graph marker) stay in lockstep
+      const dt = Math.min(Math.max((now - lastNow) / 1000, 0), 0.1)
+      lastNow = now
+      if (state.running) advanceTime(state, dt, spec.duration, spec.dwell)
+      const tReal = state.time * spec.duration
+      if (taskMode) {
+        // Lin: one profile maps u→s, then the tool follows the straight line via IK
+        applyTaskIk(tracks[0].prof(tReal, spec.duration).s)
+      } else {
+        for (const track of tracks) {
+          const smp = track.prof(tReal, spec.duration)
+          applyTrack(track, smp.s, state.running ? smp.v * state.dir : 0)
+        }
+      }
+      return
+    }
+    // auto: each track maps the shared clock through its own profile, so the two
+    // robots diverge mid-move and meet at the ends
+    const { duration, dwell } = spec
+    const cycle = 2 * (dwell + duration)
+    const c = ((now - t0) / 1000) % cycle
+    tracks.forEach((track, i) => {
+      const { s, v } = pingPong(track.prof, c, duration, dwell)
+      if (i === 0) state.s = s
+      applyTrack(track, s, v)
+    })
+  }
+
+  return { feature: { name: 'trajectory', start, stop, frame }, state }
+}

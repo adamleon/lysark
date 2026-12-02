@@ -1,5 +1,9 @@
 import uPlot from 'uplot'
+import { channelNamed, parseBinding, readField } from '../../engine/channel-binding'
+import type { PlotWidgetSpec } from '../../engine/slide-types'
 import { themeColor, themeFont } from '../../theme'
+import type { WidgetHandle } from '../overlay'
+import type { WidgetContext } from '../widgets'
 
 export interface PlotOptions {
   label: string
@@ -84,4 +88,29 @@ export function createPlot(opts: PlotOptions): PlotHandle {
       plot = null
     },
   }
+}
+
+/**
+ * The `plot` widget's builder (src/overlay/widgets.ts): a live plot of a
+ * channel of the active scene, or of its setpoint or error (`joint2.error`),
+ * over the last `window` seconds.
+ */
+export function buildPlot(spec: PlotWidgetSpec, ctx: WidgetContext): WidgetHandle | null {
+  const binding = ctx.scene()
+  if (!binding) {
+    console.warn(`widget bind: no active scene for '${spec.bind}'`)
+    return null
+  }
+  const { channel, field } = parseBinding(spec.bind)
+  const ch = channelNamed(binding.channels, channel)
+  if (!ch) {
+    console.warn(`plot bind: unknown channel '${channel}'`)
+    return null
+  }
+  return createPlot({
+    label: spec.label ?? spec.bind,
+    range: spec.range,
+    window: spec.window ?? 6,
+    sample: () => readField(ch, field),
+  })
 }

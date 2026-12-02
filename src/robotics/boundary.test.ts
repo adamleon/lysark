@@ -13,13 +13,7 @@ const ALLOWED = [
   'editor/runtime.ts -> robotics/editor/tool-handle.ts',
   'editor/runtime.ts -> robotics/ik.ts',
   'engine/slide-types.ts -> robotics/time-scaling.ts',
-  'main.ts -> robotics/ik.ts',
-  'main.ts -> robotics/time-scaling.ts',
-  'main.ts -> robotics/widgets/compare-curve.ts',
-  'main.ts -> robotics/widgets/curve.ts',
-  'main.ts -> robotics/widgets/joints-graph.ts',
-  'main.ts -> robotics/widgets/toggle.ts',
-  'main.ts -> robotics/widgets/transport.ts',
+  'main.ts -> robotics/runtime.ts',
 ]
 
 /** every source file under src/, as text, by its path from src/ (Vite reads them, as the other tests' ?raw imports do) */
