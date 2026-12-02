@@ -116,6 +116,24 @@ describe('the toon look', () => {
     expect(twin.side).toBe(THREE.FrontSide)
   })
 
+  it("takes the glow's strength and the normal map's scale", () => {
+    // a glTF sets them: KHR_materials_emissive_strength, and normalTexture.scale (y turned over
+    // without tangents)
+    const material = new THREE.MeshStandardMaterial({
+      emissive: '#102010',
+      emissiveIntensity: 2.5,
+      normalMap: new THREE.Texture(),
+      normalScale: new THREE.Vector2(0.5, -0.5),
+    })
+    const root = new THREE.Group()
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(), material)
+    root.add(mesh)
+    let twin: THREE.MeshToonMaterial | undefined
+    run(root).render({ draw: () => (twin = mesh.material as unknown as THREE.MeshToonMaterial) })
+    expect(twin!.emissiveIntensity).toBe(2.5)
+    expect(twin!.normalScale.toArray()).toEqual([0.5, -0.5])
+  })
+
   it('takes every setting it keeps from a material that has it', () => {
     const toonOwn = new THREE.MeshToonMaterial() as unknown as Record<string, unknown>
     const lambert = new THREE.MeshLambertMaterial() as unknown as Record<string, unknown>

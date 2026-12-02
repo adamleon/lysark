@@ -111,35 +111,55 @@ own hull but at its edges, where the line is. The hulls are taken off before the
   edge), so it stays small.
 - **The hull's shape.** A copy of the geometry's positions alone, welded where corners meet,
   with one normal for each corner: a box's corners have three normals each and a model's hard
-  edges are split, and pushed out along those the hull would open at every edge. The normal is
-  the faces' at the corner, each weighted by the face's angle there, so a box's corner points
-  out evenly between its faces whatever its size. three.js's own average weights them by area,
-  so a face split in two triangles counts double at one corner, a long box's long sides outweigh
-  its ends, and a cylinder's cap, a fan of thin triangles, counts for little at its rim: the
-  pendulum's column top, the test lecture's table and the part's rim had almost no line. A face
-  so flat it is a line (a CAD model's sliver, filling a crack, whose normal is the rounding of
-  its corners) has nearly 180° at its middle corner and would turn that corner any way at all,
-  on the KUKA up to straight into the surface, so it counts only at a corner with no other
-  face. A mesh its world matrix stretches unevenly gets a shape of its own, with the angles
-  taken as it is seen: a URDF's box and cylinder are unit ones, scaled to size (its sphere is
-  scaled evenly), and the shader's normal matrix, which undoes the stretch, would otherwise lean
-  the corners (the arm's upper cylinder, 0.06 by 0.13, had its rim at 17° where it needs 43°,
-  and little line at its caps). A turn doesn't change the shape, nor does a mirror (a URDF's
-  left part scaled by -1 from its right), which would otherwise turn the normals in. Two
-  stretches are told apart to a thousandth of each axis's length, so a plate 0.5 mm thick and
-  one 3.5 mm thick get a shape each. Four stretches of one geometry are kept, the ones last
-  asked for, and more while the hulls draw more, as every stretch a hull draws is kept (a mesh
-  stretched anew each frame would otherwise add one each frame). Made once for each geometry and stretch and kept for the scene's next
-  run; a run frees the shapes' GPU buffers when it ends. The cost is
-  in the first frame of a scene with the look: the KUKA's 116,000 corners make that frame about
-  80 ms in headless Chromium (the weld, then the upload and the shader), where it is about 1 ms
-  after; the arm's 2,500, 25 to 40 ms.
+  edges are split, and pushed out along those the hull would open at every edge. The weld joins
+  corners closer than 1e-4 in the model's units, 0.1 mm in metres, so a scene file's rod 0.5 mm
+  across has its rim's corners joined and no line along its length.
+- **The corners' normals.** The faces' normals at the corner, each weighted by the face's angle
+  there, so a box's corner points out evenly between its faces whatever its size. three.js's
+  own average weights them by area, so a face split in two triangles counts double at the two
+  corners its triangles share, a long box's long sides outweigh its ends, and a cylinder's cap,
+  a fan of thin triangles, counts for little at its rim (the part's rim pointed 13° up from its
+  side, where the angles give 44°). Where that turns a corner's push along an edge on screen,
+  the edge loses its line: the pendulum's column top had almost none. A rim's push still
+  crosses the rim, so the part kept its line, and the test lecture's table, nearly a cube, kept
+  one too, under 1 px at worst on a side edge, where it is now 1.6 px. A cylinder's rim now
+  pushes out halfway between its side and its cap, so the line along its side, which only the
+  rim's corners push, is under 2 px: 1.5 to 1.7 px on the arm's upper cylinder.
+- **Flat faces.** A face whose height is under a ten-thousandth of its longest side is one of
+  two kinds. A sliver has its third corner along its longest side, nearly 180° there: a CAD
+  model fills its cracks with them, and their normals, which the rounding of their corners sets,
+  would turn that corner any way at all, on the KUKA up to straight into the surface. A needle
+  has its third corner near an end and two corners near 90°, as a thin cylinder's sides do, and
+  the rim needs them. So a sliver counts only at a corner with no other face, and so does a
+  needle so thin next to its distance from the model's origin that no part a lecture shows is:
+  under 3e-5 of that distance, where the KUKA's flat faces are all under 1.3e-5 and a thin
+  rod's sides 1e-4 or more. Counted with the slivers, the needles left a rod over about 650
+  times as long as it is wide (48 sides) no line along its length; now that takes about 4,400
+  times, with the rod's middle at the origin.
+- **A stretched mesh.** A mesh its world matrix stretches unevenly gets a shape of its own,
+  with the angles taken as it is seen: a URDF's box and cylinder are unit ones, scaled to size
+  (its sphere is scaled evenly), and the shader's normal matrix, which undoes the stretch, would
+  otherwise lean the corners (the arm's upper cylinder, 0.06 by 0.13, had its rim at 17° where
+  it needs 43°, and little line at its caps). A turn doesn't change the shape, nor does a mirror
+  (a URDF's left part scaled by -1 from its right), which would otherwise turn the normals in.
+  Two stretches are told apart to a thousandth of each axis's length and by the angles between
+  the axes, so a plate 0.5 mm thick and one 3.5 mm thick get a shape each, as does a part turned
+  inside a model that is stretched unevenly. Four stretches of one geometry are kept, the ones
+  last asked for, and more while the hulls draw more, as every stretch a hull draws is kept (a
+  mesh stretched anew each frame would otherwise add one each frame).
+- **The cost.** A shape is made once for each geometry and stretch and kept for the scene's
+  next run; a run frees the shapes' GPU buffers when it ends. The cost is in the first frame of
+  a scene with the look: the KUKA's 116,000 corners make that frame about 80 ms in headless
+  Chromium (the weld, then the upload and the shader), where it is about 1 ms after; the arm's
+  2,500, 25 to 40 ms.
 - **The KUKA's specks.** Weighting by angle draws the KUKA's 1-to-3-pixel specks inside its
   outline on the two-robot slide 97 to 107 times in two counts, where weighting by area drew
   them 78 to 89 times: where its meshes have cracks or meet, the hull's far side can show
-  through. Leaving the slivers out of the weighting turns only a few corners on each robot back
-  and changed the count little (105 to 108 before). The boxes and cylinders, which are most of
-  what a lecture outlines, gain whole lines, so the angle stays.
+  through. Leaving the slivers out of the weighting turns 119 of each robot's 21,763 welded
+  corners by more than a degree (45 by more than 45°, the most a full 180° on link_2), and
+  changed the count little (105 to 108 before). Counting a thin rod's needles changes none of
+  the KUKA's corners. The boxes and cylinders, which are most of what a lecture outlines, gain
+  whole lines, so the angle stays.
 - **The colour.** The token `--outline`, read when the scene's run starts: near-black, the
   same on screen and in the PDF. It isn't one of a theme's names yet; a course can set it in
   `custom.css`.
@@ -181,19 +201,25 @@ leaves the hulls' material, which isn't lit, as it is. `none` goes alone.
   without the material's texture, it fails on the arm's three toon slides.
 - Unit tests for the looks (`src/scene/looks/toon.test.ts`, `outline.test.ts`,
   `src/scene/looks.test.ts`, `src/scene/look-slot.test.ts`): toon's twins and what they take
-  (colours, textures, cut-out, sides, anew when the material changes), outline's choice of
-  meshes, its hulls and their welded shapes, the corners' normals on a long box, on the part's
-  cylinder, at a sliver, and on stretched boxes and a URDF's cylinder (that a turn and a mirror
-  keep the shape, and that two thin plates get a shape each), a stretched mesh under a turned
-  joint drawn with its own shape on a scene's first frame, the stretches kept while five meshes
-  draw one geometry, the scene's own back after a draw and after a draw that throws, what a run
-  made freed with what it was for and when it stops, the slot's error, and the two looks drawn
-  together. Each of these fails with what it checks broken: three.js's area-weighted normals, a
-  sliver weighted as a face, the stretch left out of the normals or of the draw, the world
-  matrices not brought up to date before the first frame, the key rounded in thousandths of the
-  stretch's overall size, a drawn shape pushed out of the cache, a twin without its texture, side or
-  cut-out, the slot's error said once a page. The push's turn behind the camera is in the
-  shader, which no unit test runs; a review checked it with a software rasteriser.
+  (colours and the glow's strength, textures and the normal map's scale, cut-out, sides, anew
+  when the material changes), outline's choice of meshes, its hulls and their welded shapes,
+  the corners' normals on the column, on the part's cylinder, at a sliver, on a thin rod and a
+  CAD model's moved shaft, at a needle folded into a crack, and on stretched boxes and a URDF's
+  cylinder (that a turn and a mirror keep the shape, and that two thin plates and a sheared
+  box get a shape each), a stretched mesh under a turned joint drawn with its own shape on a
+  scene's first frame, the shape a hull draws once its mesh is stretched anew or its positions
+  change, the stretches kept while five meshes draw one geometry and a sixth before them is
+  stretched anew each frame, the scene's own back after a draw and after a draw that throws,
+  what a run made freed with what it was for and when it stops, the slot's error, and the two
+  looks drawn together. Each of these fails with what it checks broken: three.js's area-weighted
+  normals, a sliver weighted as a face, a thin rod's sides left out or a crack's needle
+  counted, the stretch left out of the normals or of the draw, the world matrices not brought
+  up to date before the first frame, the key rounded in thousandths of the stretch's overall
+  size or without the angles between the axes, a hull keeping its first shape, a drawn shape
+  pushed out of the cache or last frame's shapes not kept from it, a twin without its texture,
+  side, cut-out, glow's strength or normal map's scale, the slot's error said once a page. The
+  push's turn behind the camera is in the shader, which no unit test runs; a review checked it
+  with a software rasteriser.
 - The scenes' lights and the pendulum's parts take their colours from tokens, at the values they
   had: `--light-sky`, `--light-ground`, `--light-key`, `--ground-shadow`, `--part-dark`,
   `--part-steel` and `--part-signal` (`src/styles.css`). The demo's pendulum page is the same PDF

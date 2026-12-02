@@ -69,13 +69,14 @@ export function outlined(mesh: THREE.Mesh): boolean {
  * points out evenly between its three faces whatever its size. Weighting by
  * area (three.js's computeVertexNormals) leans it to whichever faces have more
  * triangle area at the corner: a face split in two triangles counts twice at
- * one corner, a long box's long sides outweigh its ends, and a cylinder's cap,
- * a fan of thin triangles, counts for little at its rim.
+ * the two corners its triangles share, a long box's long sides outweigh its
+ * ends, and a cylinder's cap, a fan of thin triangles, counts for little at its
+ * rim.
  *
- * A face so flat it is a line (a CAD model's sliver, filling a crack, whose
- * normal is the rounding of its corners) has an angle of nearly 180° at its
- * middle corner, and would turn that corner's normal any way at all; it counts
- * only at a corner that has no other face.
+ * A face that fills a crack (below) counts only at a corner that has no other
+ * face: a CAD model's sliver has nearly 180° at its middle corner, and its
+ * normal, which the rounding of its corners sets, would turn that corner any
+ * way at all.
  *
  * `stretch` is the mesh's world matrix without its size, when it stretches
  * the shape unevenly (a URDF's box or cylinder is a unit one, scaled): the
@@ -100,16 +101,17 @@ function cornerNormals(shape: THREE.BufferGeometry, stretch: THREE.Matrix3 | nul
       ids[k] = index.getX(t + k)
       corners[k].fromBufferAttribute(position, ids[k])
     }
-    // how flat the face is, unstretched (a stretched unit box's faces aren't slivers): its area
-    // over its longest side's square
+    // taken unstretched (a stretched unit box's faces fill no crack): flat, its height under a
+    // ten-thousandth of its longest side, and then whether it fills a crack
     const longest = Math.max(corners[0].distanceToSquared(corners[1]), corners[1].distanceToSquared(corners[2]), corners[2].distanceToSquared(corners[0]))
-    const flat = face.crossVectors(ab.subVectors(corners[1], corners[0]), ac.subVectors(corners[2], corners[0])).length() < 1e-4 * longest
+    const twiceArea = face.crossVectors(ab.subVectors(corners[1], corners[0]), ac.subVectors(corners[2], corners[0])).length()
+    const filler = twiceArea < 1e-4 * longest && fillsACrack(corners, twiceArea / Math.sqrt(longest))
     if (stretch) for (const corner of corners) corner.applyMatrix3(stretch)
     face.crossVectors(ab.subVectors(corners[1], corners[0]), ac.subVectors(corners[2], corners[0]))
     // a face the weld folded to a line or a point has no normal
     if (face.lengthSq() === 0) continue
     face.normalize()
-    const into = flat ? slivers : sums
+    const into = filler ? slivers : sums
     for (let k = 0; k < 3; k++) {
       const angle = toNext.subVectors(corners[(k + 1) % 3], corners[k]).angleTo(toLast.subVectors(corners[(k + 2) % 3], corners[k]))
       into[3 * ids[k]] += face.x * angle
@@ -126,6 +128,28 @@ function cornerNormals(shape: THREE.BufferGeometry, stretch: THREE.Matrix3 | nul
     normal.normalize().toArray(sums, 3 * i)
   }
   return new THREE.BufferAttribute(sums, 3)
+}
+
+/**
+ * whether a flat face, `height` under a ten-thousandth of its longest side,
+ * fills a crack rather than being a thin part's side. A sliver does, whatever
+ * its size: its third corner lies along its longest side, nearly 180° there. A
+ * needle, its third corner near an end, two corners near 90° (as a thin
+ * cylinder's sides are), does only when it is so thin next to its distance
+ * from the model's origin that no part a lecture shows is: the KUKA's flat
+ * faces are all under 1.3e-5 of that distance, a thin rod's sides 1e-4 or
+ * more. Without this, a rod over about 650 times as long as it is wide lost
+ * its line along its length.
+ */
+function fillsACrack(corners: THREE.Vector3[], height: number): boolean {
+  const reach = Math.max(...corners.map((corner) => Math.max(Math.abs(corner.x), Math.abs(corner.y), Math.abs(corner.z))))
+  if (height < 3e-5 * reach) return true
+  // the largest angle, across from the longest side
+  const sides = [0, 1, 2].map((k) => corners[(k + 1) % 3].distanceToSquared(corners[(k + 2) % 3]))
+  const k = sides.indexOf(Math.max(...sides))
+  const toNext = corners[(k + 1) % 3].clone().sub(corners[k])
+  const toLast = corners[(k + 2) % 3].clone().sub(corners[k])
+  return toNext.angleTo(toLast) > (150 * Math.PI) / 180
 }
 
 /** how unevenly a mesh is stretched: a key for its hull shape, and the matrix that stretches it */

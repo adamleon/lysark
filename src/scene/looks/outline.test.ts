@@ -154,8 +154,9 @@ describe('the outline look', () => {
   })
 
   it("pushes a long box's corners and a cylinder's rim out by their faces' angles, not their areas", () => {
-    // the pendulum's boom: weighting by area left its ends and its column's top almost no line
-    expectEven(corners(hullShape(new THREE.BoxGeometry(0.34, 0.08, 0.08))))
+    // the pendulum's column: weighting by area leaned its corners to its long sides and left its
+    // top almost no line
+    expectEven(corners(hullShape(new THREE.BoxGeometry(0.1, 1.2, 0.1))))
     // the test lecture's part, a cylinder of 48 sides: by area its rim leaned to its side, 13° up
     const part = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.1, 48), lit())
     const rims = rimAngles(hullShape(part.geometry), part, 0.035)
@@ -163,19 +164,50 @@ describe('the outline look', () => {
     for (const rim of rims) expect(rim).toBeCloseTo(rimFor(48), 4)
   })
 
-  it("leaves out a face so flat it is a line, unless a corner has nothing else", () => {
+  it("leaves out a sliver filling a crack, unless a corner has nothing else", () => {
     // a CAD model's crack filled with a sliver: its middle corner, M, is also a real face's
-    // corner, at 53°; the sliver's normal, the rounding of a 1e-5 bump, points the other way
-    const M = [0, 1e-5, 0]
+    // corner, at 53°; the sliver's normal, set by a 5e-5 bump, points the other way. The bump is
+    // big enough next to M's distance from the origin that only the sliver's 180° marks it
+    const M = [0, 5e-5, 0]
     const positions = [[-1, 0, 0], M, [1, 0, 0], M, [0.5, 1, 0], [-0.5, 1, 0]].flat()
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3))
     const shape = hullShape(geometry)
     const at = (x: number, y: number) =>
       corners(shape).find(({ local }) => Math.abs(local.x - x) < 1e-6 && Math.abs(local.y - y) < 1e-6)!.out
-    expect(at(0, 1e-5).toArray().map((v) => +v.toFixed(6))).toEqual([0, 0, 1])
+    expect(at(0, 5e-5).toArray().map((v) => +v.toFixed(6))).toEqual([0, 0, 1])
     // the sliver's ends have no other face: it gives them a normal, not none
     expect(at(-1, 0).length()).toBeCloseTo(1, 6)
+  })
+
+  it("keeps a thin rod's sides, long thin faces, but not a needle folded into a crack", () => {
+    // a scene file's rod 3 mm across and 2 m long: its sides' faces are needles, two corners at
+    // 90°, under a ten-thousandth as wide as they are long, and its rim needs them
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, 2, 48), lit())
+    const rims = rimAngles(hullShape(rod.geometry), rod, 0.0015)
+    expect(rims).toHaveLength(96)
+    for (const rim of rims) expect(rim).toBeCloseTo(rimFor(48), 4)
+    // a CAD model's shaft in millimetres, 4 by 1000, turned and moved inside the model
+    const shaft = new THREE.CylinderGeometry(2, 2, 1000, 128)
+    const turn = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.3, 0.7, 0.2))
+    const middle = new THREE.Vector3(250, 400, -120)
+    shaft.applyMatrix4(turn).translate(middle.x, middle.y, middle.z)
+    const axis = new THREE.Vector3(0, 1, 0).applyMatrix4(turn)
+    const shaftRims = corners(hullShape(shaft))
+      .filter(({ local }) => local.clone().sub(middle).projectOnPlane(axis).length() > 1)
+      .map(({ out }) => Math.asin(Math.abs(out.dot(axis))))
+    expect(shaftRims).toHaveLength(256)
+    for (const rim of shaftRims) expect(rim).toBeCloseTo(rimFor(128), 3)
+    // a needle folded back over a face, as a CAD model's crack has: 2 µm wide where its corners
+    // are a metre from the origin, under 3e-5 of that, so it fills a crack. A, its 90° corner,
+    // is the face's 45° one, and counted it would turn A's normal into the face
+    const A = [1000, 0, 0]
+    const B = [1030, 0, 0]
+    const positions = [A, B, [1030, 30, 0], A, [1000, 0.002, 0], B].flat()
+    const folded = new THREE.BufferGeometry()
+    folded.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3))
+    const at = corners(hullShape(folded)).find(({ local }) => local.x === 1000 && local.y === 0)!
+    expect(at.out.toArray().map((v) => +v.toFixed(6))).toEqual([0, 0, 1])
   })
 
   it('pushes a stretched mesh out as it is seen, stretched, and keeps its shape while it turns', () => {
@@ -258,6 +290,23 @@ describe('the outline look', () => {
     expectEven(corners(thick, plates[1]), 3)
   })
 
+  it('tells a sheared mesh from one with the same axis lengths', () => {
+    // a part turned inside a model that a URDF's <mesh scale> stretches unevenly: its axes are as
+    // long as the plain box's, but not at right angles, and it pushes out its own way
+    const geometry = new THREE.BoxGeometry(1, 1, 1)
+    const parent = new THREE.Group()
+    parent.scale.set(1, 1, 0.2)
+    const sheared = new THREE.Mesh(geometry, lit())
+    sheared.rotation.x = Math.PI / 4
+    parent.add(sheared)
+    parent.updateMatrixWorld(true)
+    const length = Math.hypot(Math.SQRT1_2, 0.2 * Math.SQRT1_2)
+    const plain = new THREE.Mesh(geometry, lit())
+    plain.scale.set(1, length, length)
+    plain.updateMatrixWorld()
+    expect(hullShape(geometry, stretchOf(sheared))).not.toBe(hullShape(geometry, stretchOf(plain)))
+  })
+
   it('draws a stretched mesh with its stretched shape, on a scene\'s first frame too', () => {
     // no updateMatrixWorld: three.js works out where things are inside the draw
     const root = new THREE.Group()
@@ -275,7 +324,30 @@ describe('the outline look', () => {
     expectEven(corners(drawn!, link))
   })
 
-  it('keeps every stretch the hulls draw, and a few more, freeing the one asked for longest ago past them', () => {
+  it('draws the shape the mesh has now: stretched anew, or its positions changed', () => {
+    const root = new THREE.Group()
+    const geometry = new THREE.BoxGeometry()
+    const mesh = new THREE.Mesh(geometry, lit())
+    root.add(mesh)
+    const look = run(root)
+    const drawn = () => {
+      let shape: THREE.BufferGeometry | undefined
+      look.render({ draw: () => (shape = hullsOf(mesh)[0].geometry) })
+      return shape!
+    }
+    const first = drawn()
+    mesh.scale.set(1, 1, 3)
+    const stretched = drawn()
+    expect(stretched).not.toBe(first)
+    expect(stretched).toBe(hullShape(geometry, stretchOf(mesh)))
+    // and not the shape hullShape freed when the positions changed
+    geometry.getAttribute('position').needsUpdate = true
+    const moved = drawn()
+    expect(moved).not.toBe(stretched)
+    expect(moved).toBe(hullShape(geometry, stretchOf(mesh)))
+  })
+
+  it('keeps the four stretches last asked for, more while the hulls draw more, and frees the one asked for longest ago that no hull draws', () => {
     const geometry = new THREE.BoxGeometry()
     const mesh = new THREE.Mesh(geometry, lit())
     const shapeAt = (stretch: number) => {
@@ -297,20 +369,21 @@ describe('the outline look', () => {
     // five meshes of one geometry, each stretched its own way: each frame draws the same five
     const root = new THREE.Group()
     const box = new THREE.BoxGeometry()
+    // and one before them stretched anew each frame, as no lecture does yet: its new stretch is
+    // made before the parts ask for theirs, so only last frame's shapes keep theirs in the cache
+    const growing = new THREE.Mesh(box, lit())
+    root.add(growing)
     for (const stretch of [2, 3, 4, 5, 6]) {
       const part = new THREE.Mesh(box, lit())
       part.scale.set(1, 1, stretch)
       root.add(part)
     }
-    // and one beside them stretched anew each frame, as no lecture does yet
-    const growing = new THREE.Mesh(box, lit())
-    root.add(growing)
     const look = run(root)
     const frames: THREE.BufferGeometry[][] = []
     const disposed = vi.fn()
     for (let i = 0; i < 8; i++) {
       growing.scale.set(1, 1, 10 + i)
-      look.render({ draw: () => frames.push(root.children.slice(0, 5).map((part) => hullsOf(part)[0].geometry)) })
+      look.render({ draw: () => frames.push(root.children.slice(1).map((part) => hullsOf(part)[0].geometry)) })
       if (i === 0) for (const shape of frames[0]) shape.addEventListener('dispose', disposed)
     }
     for (const frame of frames) expect(frame).toEqual(frames[0])
