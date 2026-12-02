@@ -76,16 +76,18 @@ export function createCamera({ sceneLayer, motion, anchors: activeAnchors }: Cam
   /**
    * seed replaces the live camera as the reference for position-less specs
    * (distance / lookAt-only) — on scene boundaries the live camera still holds
-   * the OUTGOING scene's pose, which must not leak across (§4.1).
+   * the OUTGOING scene's pose, which must not leak across (§4.1). quiet: an
+   * anchor that isn't there isn't said, for a flight that follows one frame by
+   * frame (its slide said so when it started, if its scene had none).
    */
-  function resolveCameraPose(spec: CameraTargetSpec, seed?: CameraPose): CameraPose | null {
+  function resolveCameraPose(spec: CameraTargetSpec, seed?: CameraPose, quiet = false): CameraPose | null {
     let look: THREE.Vector3
     if (typeof spec.lookAt === 'string') {
       // own keys only: a name like 'constructor' must warn, not find Object's
       const anchors = activeAnchors()
       const anchor = anchors && Object.hasOwn(anchors, spec.lookAt) ? anchors[spec.lookAt] : undefined
       if (!anchor) {
-        console.warn(`camera lookAt: unknown anchor '${spec.lookAt}'`)
+        if (!quiet) console.warn(`camera lookAt: unknown anchor '${spec.lookAt}'`)
         return null
       }
       look = anchor.getWorldPosition(new THREE.Vector3())
@@ -172,8 +174,10 @@ export function createCamera({ sceneLayer, motion, anchors: activeAnchors }: Cam
     afterMotion: () => {
       if (cameraCtl.active) {
         if (cameraTrack) {
-          // follow the anchor while joints are still moving (mid-flight re-target)
-          const pose = resolveCameraPose(cameraTrack)
+          // follow the anchor while joints are still moving (mid-flight re-target);
+          // when the next slide changes scenes, there's no scene for some frames,
+          // and then another's, until its slide starts: the flight keeps its target
+          const pose = resolveCameraPose(cameraTrack, undefined, true)
           if (pose) cameraCtl.moveTo(pose.position, pose.look, controls.target)
         }
         if (cameraCtl.drive()) {
