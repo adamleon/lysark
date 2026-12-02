@@ -88,6 +88,9 @@ function cornerNormals(shape: THREE.BufferGeometry, stretch: THREE.Matrix3 | nul
   const position = shape.getAttribute('position')
   const index = shape.getIndex()!
   const sums = new Float32Array(position.count * 3)
+  // the shape's size, unstretched (its box's diagonal): what a crack's needle is thin next to,
+  // wherever the model's origin is
+  const size = new THREE.Box3().setFromBufferAttribute(position as THREE.BufferAttribute).getSize(new THREE.Vector3()).length()
   const slivers = new Float32Array(position.count * 3)
   const corners = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
   const ids = [0, 0, 0]
@@ -105,7 +108,7 @@ function cornerNormals(shape: THREE.BufferGeometry, stretch: THREE.Matrix3 | nul
     // ten-thousandth of its longest side, and then whether it fills a crack
     const longest = Math.max(corners[0].distanceToSquared(corners[1]), corners[1].distanceToSquared(corners[2]), corners[2].distanceToSquared(corners[0]))
     const twiceArea = face.crossVectors(ab.subVectors(corners[1], corners[0]), ac.subVectors(corners[2], corners[0])).length()
-    const filler = twiceArea < 1e-4 * longest && fillsACrack(corners, twiceArea / Math.sqrt(longest))
+    const filler = twiceArea < 1e-4 * longest && fillsACrack(corners, twiceArea / Math.sqrt(longest), size)
     if (stretch) for (const corner of corners) corner.applyMatrix3(stretch)
     face.crossVectors(ab.subVectors(corners[1], corners[0]), ac.subVectors(corners[2], corners[0]))
     // a face the weld folded to a line or a point has no normal
@@ -132,18 +135,20 @@ function cornerNormals(shape: THREE.BufferGeometry, stretch: THREE.Matrix3 | nul
 
 /**
  * whether a flat face, `height` under a ten-thousandth of its longest side,
- * fills a crack rather than being a thin part's side. A sliver does, whatever
- * its size: its third corner lies along its longest side, nearly 180° there. A
- * needle, its third corner near an end, two corners near 90° (as a thin
- * cylinder's sides are), does only when it is so thin next to its distance
- * from the model's origin that no part a lecture shows is: the KUKA's flat
- * faces are all under 1.3e-5 of that distance, a thin rod's sides 1e-4 or
- * more. Without this, a rod over about 650 times as long as it is wide lost
- * its line along its length.
+ * fills a crack rather than being a thin part's side, told by its largest
+ * angle, across from its longest side. Over 150°, a sliver, its third corner
+ * along that side, does whatever its size (a CAD model's are mostly near
+ * 180°). At 150° or under, a needle, its third corner near an end (a thin
+ * cylinder's sides are needles, two corners near 90°), does only when it is
+ * under 3e-5 of the shape's `size`, thinner than any part a lecture shows:
+ * the KUKA's needles are all under 1.5e-5 of their mesh's size. A scene
+ * file's rod, 48 sides, then keeps its line along its length up to about
+ * 2,200 times as long as it is wide, wherever it is in its model; leaving
+ * every flat face out lost it past about 650 times (a shaft of 128 sides past
+ * 245).
  */
-function fillsACrack(corners: THREE.Vector3[], height: number): boolean {
-  const reach = Math.max(...corners.map((corner) => Math.max(Math.abs(corner.x), Math.abs(corner.y), Math.abs(corner.z))))
-  if (height < 3e-5 * reach) return true
+function fillsACrack(corners: THREE.Vector3[], height: number, size: number): boolean {
+  if (height < 3e-5 * size) return true
   // the largest angle, across from the longest side
   const sides = [0, 1, 2].map((k) => corners[(k + 1) % 3].distanceToSquared(corners[(k + 2) % 3]))
   const k = sides.indexOf(Math.max(...sides))

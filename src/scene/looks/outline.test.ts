@@ -166,16 +166,17 @@ describe('the outline look', () => {
 
   it("leaves out a sliver filling a crack, unless a corner has nothing else", () => {
     // a CAD model's crack filled with a sliver: its middle corner, M, is also a real face's
-    // corner, at 53°; the sliver's normal, set by a 5e-5 bump, points the other way. The bump is
-    // big enough next to M's distance from the origin that only the sliver's 180° marks it
-    const M = [0, 5e-5, 0]
+    // corner, at 53°; the sliver's normal, set by a 1e-4 bump, points the other way. The bump is
+    // 4.5e-5 of the shape's size (its box's diagonal, 2.24), over the 3e-5 under which any flat
+    // face fills a crack, so only the sliver's 180° marks it
+    const M = [0, 1e-4, 0]
     const positions = [[-1, 0, 0], M, [1, 0, 0], M, [0.5, 1, 0], [-0.5, 1, 0]].flat()
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3))
     const shape = hullShape(geometry)
     const at = (x: number, y: number) =>
       corners(shape).find(({ local }) => Math.abs(local.x - x) < 1e-6 && Math.abs(local.y - y) < 1e-6)!.out
-    expect(at(0, 5e-5).toArray().map((v) => +v.toFixed(6))).toEqual([0, 0, 1])
+    expect(at(0, 1e-4).toArray().map((v) => +v.toFixed(6))).toEqual([0, 0, 1])
     // the sliver's ends have no other face: it gives them a normal, not none
     expect(at(-1, 0).length()).toBeCloseTo(1, 6)
   })
@@ -198,16 +199,19 @@ describe('the outline look', () => {
       .map(({ out }) => Math.asin(Math.abs(out.dot(axis))))
     expect(shaftRims).toHaveLength(256)
     for (const rim of shaftRims) expect(rim).toBeCloseTo(rimFor(128), 3)
-    // a needle folded back over a face, as a CAD model's crack has: 2 µm wide where its corners
-    // are a metre from the origin, under 3e-5 of that, so it fills a crack. A, its 90° corner,
-    // is the face's 45° one, and counted it would turn A's normal into the face
-    const A = [1000, 0, 0]
-    const B = [1030, 0, 0]
-    const positions = [A, B, [1030, 30, 0], A, [1000, 0.002, 0], B].flat()
-    const folded = new THREE.BufferGeometry()
-    folded.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3))
-    const at = corners(hullShape(folded)).find(({ local }) => local.x === 1000 && local.y === 0)!
-    expect(at.out.toArray().map((v) => +v.toFixed(6))).toEqual([0, 0, 1])
+    // a needle folded back over a face, as a CAD model's crack has: 0.7 µm wide in a shape 42 mm
+    // across, 1.65e-5 of it, just over the KUKA's widest (1.45e-5), and under 3e-5, so it fills a
+    // crack. A, its 90° corner, is the face's 45° one, and counted it would turn A's normal into
+    // the face; far from the model's origin and near it alike
+    for (const x of [1000, -15]) {
+      const A = [x, 0, 0]
+      const B = [x + 30, 0, 0]
+      const positions = [A, B, [x + 30, 30, 0], A, [x, 0.0007, 0], B].flat()
+      const folded = new THREE.BufferGeometry()
+      folded.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3))
+      const at = corners(hullShape(folded)).find(({ local }) => local.x === x && local.y === 0)!
+      expect(at.out.toArray().map((v) => +v.toFixed(6)), `x ${x}`).toEqual([0, 0, 1])
+    }
   })
 
   it('pushes a stretched mesh out as it is seen, stretched, and keeps its shape while it turns', () => {

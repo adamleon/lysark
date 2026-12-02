@@ -156,20 +156,21 @@ pixels (15.3). A check lecture, `test/course/lectures/looks`, with its probe
 `scripts/check-looks.mjs`, runs in engine CI. On the way, the camera's per-frame anchor follow
 was made quiet (15de23f), as its warnings made the new probe fail on a busy machine: see the
 proposal below, which it settles another way. Every lecture compiles to the same slides; the
-PDFs differ only as two exports of one build do. A review of the step found the outline's lines
-thin or missing where it matters most: its normals were weighted by area, which left a long
-box's ends almost no line (the pendulum's column top); a URDF's boxes and cylinders, unit ones
-scaled to size, had their corners leaned by the stretch, which thinned their lines; and its push
-wasn't measured in pixels. All three are fixed: the normals are weighted by angle, taken on the
-shape as it is seen, and the push is measured on screen. The fix costs the KUKA some specks (looks.md). The review
-also found a look's error said once a page instead of each time the slides change to the look,
-a slide key named `constructor` or `toString` adding Object's source to its error, and tests
-that checked less than they said. A second review found the pixel push turned backwards behind
-the camera, CAD slivers turning the KUKA's corner normals, thin plates sharing one stretched
-shape, and the stretch cache throwing out shapes it was drawing; all fixed, the last three with
-unit tests (the push is in the shader, which no unit test runs). A third found the sliver rule
-taking a thin rod's sides too, which left a long rod no line along its length; fixed, with the
-KUKA's corners unchanged. How it works: [looks.md](looks.md). Not tagged.
+PDFs differ only as two exports of one build do. A review of the step found the outline's lines thin
+or missing where it matters most: its normals were weighted by area, which left a long box's ends
+almost no line (the pendulum's column top); a URDF's boxes and cylinders, unit ones scaled to size,
+had their corners leaned by the stretch, which thinned their lines; and its push wasn't measured in
+pixels. All three are fixed: the normals are weighted by angle, taken on the shape as it is seen,
+and the push is measured on screen. The fix costs the KUKA some specks (looks.md). The review also
+found a look's error said once a page instead of each time the slides change to the look, a slide
+key named `constructor` or `toString` adding Object's source to its error, and tests that checked
+less than they said. A second review found the pixel push turned backwards behind the camera, CAD
+slivers turning the KUKA's corner normals, thin plates sharing one stretched shape, and the stretch
+cache throwing out shapes it was drawing; all fixed, the last three with unit tests (the push is in
+the shader, which no unit test runs). A third found the sliver rule taking a thin rod's sides too,
+which left a long rod no line along its length; fixed, with the KUKA's corners unchanged, and a
+fourth made that fix measure a needle against its shape's size, not its distance from the model's
+origin, which a re-centred KUKA showed. How it works: [looks.md](looks.md). Not tagged.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**

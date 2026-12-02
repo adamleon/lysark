@@ -112,8 +112,12 @@ own hull but at its edges, where the line is. The hulls are taken off before the
 - **The hull's shape.** A copy of the geometry's positions alone, welded where corners meet,
   with one normal for each corner: a box's corners have three normals each and a model's hard
   edges are split, and pushed out along those the hull would open at every edge. The weld joins
-  corners closer than 1e-4 in the model's units, 0.1 mm in metres, so a scene file's rod 0.5 mm
-  across has its rim's corners joined and no line along its length.
+  corners in the same cell of a grid a ten-thousandth of the model's units across, 0.1 mm in
+  metres (the cell at each axis's zero is twice that), not corners closer than a distance: two
+  corners however close can fall either side of a cell's edge and stay apart, and a 2 mm rod's
+  rim, its corners 0.13 mm apart, still loses 4 of its 48. A scene file's rod 0.5 mm across
+  keeps 16 of its rim's 48 corners and a line along its length, 1.5 to 1.9 px; one 0.1 mm
+  across welds to a line and has no outline at all.
 - **The corners' normals.** The faces' normals at the corner, each weighted by the face's angle
   there, so a box's corner points out evenly between its faces whatever its size. three.js's
   own average weights them by area, so a face split in two triangles counts double at the two
@@ -126,16 +130,18 @@ own hull but at its edges, where the line is. The hulls are taken off before the
   pushes out halfway between its side and its cap, so the line along its side, which only the
   rim's corners push, is under 2 px: 1.5 to 1.7 px on the arm's upper cylinder.
 - **Flat faces.** A face whose height is under a ten-thousandth of its longest side is one of
-  two kinds. A sliver has its third corner along its longest side, nearly 180° there: a CAD
-  model fills its cracks with them, and their normals, which the rounding of their corners sets,
-  would turn that corner any way at all, on the KUKA up to straight into the surface. A needle
-  has its third corner near an end and two corners near 90°, as a thin cylinder's sides do, and
-  the rim needs them. So a sliver counts only at a corner with no other face, and so does a
-  needle so thin next to its distance from the model's origin that no part a lecture shows is:
-  under 3e-5 of that distance, where the KUKA's flat faces are all under 1.3e-5 and a thin
-  rod's sides 1e-4 or more. Counted with the slivers, the needles left a rod over about 650
-  times as long as it is wide (48 sides) no line along its length; now that takes about 4,400
-  times, with the rod's middle at the origin.
+  two kinds, told apart by its largest angle, across from that side. A sliver has over 150°
+  there, its third corner along the side (65 of the KUKA's 76 are over 170°): a CAD model fills
+  its cracks with them, and their normals, which the rounding of their corners sets, would turn
+  that corner any way at all, on the KUKA up to straight into the surface. A needle has 150° or
+  less, its third corner near an end; a thin cylinder's sides are needles, two corners near
+  90°, and the rim needs them. So a sliver counts only at a corner with no other face, and so
+  does a needle thinner than any part a lecture shows: under 3e-5 of its shape's size (the
+  box's diagonal), where the KUKA's needles are all under 1.5e-5 of their mesh's. A needle's
+  distance from the model's origin doesn't come into it: a part modelled about its middle and
+  one far from it are the same. Leaving every flat face out took a scene file's rod's line
+  along its length past about 650 times as long as it is wide (48 sides); now that takes about
+  2,200 times.
 - **A stretched mesh.** A mesh its world matrix stretches unevenly gets a shape of its own,
   with the angles taken as it is seen: a URDF's box and cylinder are unit ones, scaled to size
   (its sphere is scaled evenly), and the shader's normal matrix, which undoes the stretch, would
