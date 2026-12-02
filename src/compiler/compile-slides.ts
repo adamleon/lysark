@@ -467,7 +467,19 @@ function validateIdle(raw: unknown, slideNo: number): Record<string, IdleOsc> | 
  * sweeps channels around the slide's pose. The modules' come after it
  * (robotics' `trajectory:`, src/robotics/compile.ts)
  */
-const ENGINE_KEYS: SlideKey[] = [{ name: 'idle', sceneOnly: true, parse: (raw, { slideNo }) => validateIdle(raw, slideNo) }]
+const ENGINE_KEYS: SlideKey[] = [
+  {
+    name: 'idle',
+    sceneOnly: true,
+    parse: (raw, { slideNo }) => validateIdle(raw, slideNo),
+    moves: () => 'this slide moves the robot itself (idle:)',
+  },
+]
+
+/** every slide key after the built-in ones: the engine's, then the modules' (slide-keys.ts), as the compiler and the editor ask them */
+export function slideKeys(): SlideKey[] {
+  return allSlideKeys(ENGINE_KEYS)
+}
 
 // ---------------------------------------------------------------------------
 // Images (lysark-v2.md step 2). The compiler never reads files (design rule in
@@ -695,7 +707,7 @@ export function compileSlides(source: string, sceneFiles: Record<string, string>
 export function compileLecture(source: string, sceneFiles: Record<string, string> = {}): CompiledLecture {
   const scenes = readSceneFiles(sceneFiles)
   // the keys after the built-in ones, and every key a slide may have; any other is a typo the build reports (decision 8)
-  const keys = allSlideKeys(ENGINE_KEYS)
+  const keys = slideKeys()
   const widgetCheckers = allWidgetCheckers([...ENGINE_WIDGETS, ...describedWidgetCheckers()])
   const keyNames = [...BUILT_IN_KEYS, ...keys.map((key) => key.name)]
   const sceneOnly = [...SCENE_ONLY_BUILT_INS, ...keys.filter((key) => key.sceneOnly).map((key) => key.name)]

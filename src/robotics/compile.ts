@@ -260,7 +260,19 @@ function parseTrajectory(raw: unknown, { slideNo, lineOf, pose }: SlideKeyContex
 
 const robotics: CompileModule = {
   name: 'robotics',
-  slideKeys: [{ name: 'trajectory', sceneOnly: true, nested: true, parse: parseTrajectory }],
+  slideKeys: [
+    {
+      name: 'trajectory',
+      sceneOnly: true,
+      nested: true,
+      parse: parseTrajectory,
+      // what the editor asks (src/editor/slide-motion.ts): the slide moves the robot, from its
+      // start pose's joints, and its ends may be poses, which change with them
+      moves: () => 'this slide moves the robot along its trajectory',
+      drives: (value) => Object.keys((value as TrajectorySpec).from),
+      inPlace: ['from', 'to'],
+    },
+  ],
   // in the order the unknown widget type's error lists them, after the engine's slider and plot
   widgets: [
     { type: 'curve', check: validateCurve },

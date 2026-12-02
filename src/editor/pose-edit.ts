@@ -17,6 +17,7 @@ import {
   type Range,
 } from './camera-edit'
 import { slideHeads } from './save-view'
+import { drivingValues } from './slide-motion'
 import { matchSlide, singleEdit } from './slide-match'
 
 /**
@@ -274,9 +275,9 @@ export function namedPoseEdit(sceneText: string, name: string, values: Record<st
   }
 }
 
-/** how a compiled slide moves the robot: its joints, and its trajectory (whose ends may be poses) */
-export function motionOf(slide: { effective: { joints?: unknown }; trajectory?: unknown }): string {
-  return JSON.stringify([slide.effective.joints ?? null, slide.trajectory ?? null])
+/** how a compiled slide moves the robot: its joints, and the keys that drive it (its trajectory, whose ends may be poses) */
+export function motionOf(slide: { effective: { joints?: unknown } }): string {
+  return JSON.stringify([slide.effective.joints ?? null, ...drivingValues(slide)])
 }
 
 /**

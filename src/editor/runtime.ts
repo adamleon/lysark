@@ -23,6 +23,7 @@ import { createObjectHandles, type ObjectsState } from './object-handles'
 import { loadImages } from './panel-images'
 import { limitsChanged, loadModels } from './panel-models'
 import { createToolHandle } from './tool-handle'
+import { inPlaceDiffers, movesItself, robotShown } from './slide-motion'
 import { toolDragOf, type ToolDrag } from './modules'
 import { EDITOR_PROTOCOL } from './panel-page.js'
 import { panelAids, type AidsState } from './panel-aids'
@@ -126,8 +127,6 @@ interface LysarkHandle {
     current: {
       scene?: string
       effective: { camera?: { lookAt?: unknown; spring?: { omega?: number; zeta?: number } }; joints?: Record<string, number> }
-      trajectory?: unknown
-      idle?: Record<string, unknown>
     }
     goTo(index: number, direction?: 'forward' | 'backward'): void
     reshow(): void
@@ -320,7 +319,7 @@ async function updateInPlace(files: Record<string, string>): Promise<boolean> {
     changed.every((joint) => !!nextJoints && Object.hasOwn(nextJoints, joint) && Object.hasOwn(pose.values, joint) && nextJoints[joint] === pose.values[joint])
   if (posesSlideShown && !fromSavedPose) return false
   // the slide shown runs its trajectory from the ends it had when it was entered
-  if (JSON.stringify(fresh[i]?.trajectory) !== JSON.stringify(deck.slides[i]?.trajectory)) return false
+  if (inPlaceDiffers(fresh[i], deck.slides[i])) return false
   if (updateTargets(deck.slides, fresh) === null) return false
   // the saved view is used up once its edit's text has come (or it was put on
   // the slide shown). Until then it waits: files in between (VS Code reports a
@@ -908,13 +907,6 @@ function showSaved(text: string): void {
 
 // ---- pose the robot (J, P; docs/scene-files.md) ---------------------------
 
-/** why the robot on this slide can't be posed, if it can't: the slide moves it itself */
-function movesItself(slide: LysarkHandle['engine']['current']): string | null {
-  if (slide.trajectory) return 'this slide moves the robot along its trajectory'
-  if (slide.idle && Object.keys(slide.idle).length > 0) return 'this slide moves the robot itself (idle:)'
-  return null
-}
-
 /**
  * Whether P writes this joint on the slide shown: it is away from where the
  * slide puts it (its own joints, carried ones, a pose, the scene's), or the
@@ -1079,21 +1071,6 @@ function moveTool(
   }
   L.ensureTicking()
   return step.left
-}
-
-/**
- * What a slide shows of the robot, to tell whether a save changes it: the
- * joints the engine puts (the scene's `defaults` under the slide's, in any
- * order; those its trajectory drives left out), and its trajectory.
- */
-function robotShown(slide: { effective: { joints?: Record<string, number> }; trajectory?: unknown }, defaults: Record<string, number>): string {
-  const joints: Record<string, number> = { ...defaults, ...slide.effective.joints }
-  const driven = (slide.trajectory as { from?: Record<string, number> } | undefined)?.from ?? {}
-  const put = Object.keys(joints)
-    .filter((name) => !Object.hasOwn(driven, name))
-    .sort()
-    .map((name) => [name, joints[name]])
-  return JSON.stringify([put, slide.trajectory ?? null])
 }
 
 /** how the slides move the robot as the panel shows them (the running deck) */

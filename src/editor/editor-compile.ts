@@ -1,5 +1,7 @@
-import { compileLecture, IMAGE_TOKEN, MEDIA_ATTR, type MediaRef } from '../compiler/compile-slides'
+import { compileLecture, IMAGE_TOKEN, MEDIA_ATTR, slideKeys, type MediaRef } from '../compiler/compile-slides'
 import type { CompiledSlide } from '../engine/slide-types'
+import { isMapping } from '../compiler/checks'
+import { valueOf } from './slide-motion'
 
 /**
  * Compile lecture text for the editor runtime: the normal compiler, with each
@@ -60,20 +62,27 @@ function imagePlaceholder(src: string): string {
 }
 
 /**
- * Copy the cameras, joints and trajectory ends of `fresh` into `running` (the
- * deck's own slide objects, which the engine reads when it enters a slide),
- * if those are all that differ. Returns the indices whose camera, joints or
- * trajectory changed, or null if anything else differs and the panel must
- * load afresh.
+ * Copy the cameras, joints and the parts of slide keys that may change in
+ * place (a trajectory's ends: slide-keys.ts, `inPlace`) of `fresh` into
+ * `running` (the deck's own slide objects, which the engine reads when it
+ * enters a slide), if those are all that differ. Returns the indices whose
+ * camera, joints or such a key changed, or null if anything else differs and
+ * the panel must load afresh.
  */
 export function updateTargets(running: CompiledSlide[], fresh: CompiledSlide[]): number[] | null {
   if (running.length !== fresh.length) return null
+  const inPlace = slideKeys().filter((key) => key.inPlace)
   const rest = (s: CompiledSlide) =>
     JSON.stringify({
       ...s,
       effective: { ...s.effective, camera: undefined, joints: undefined },
       // a trajectory's ends may be poses (docs/scene-files.md), which change with them
-      trajectory: s.trajectory ? { ...s.trajectory, from: undefined, to: undefined } : undefined,
+      ...Object.fromEntries(
+        inPlace.map((key) => {
+          const value = valueOf(s, key)
+          return [key.name, isMapping(value) ? { ...value, ...Object.fromEntries(key.inPlace!.map((part) => [part, undefined])) } : value]
+        }),
+      ),
     })
   for (let i = 0; i < running.length; i++) {
     if (rest(running[i]) !== rest(fresh[i])) return null
@@ -88,9 +97,11 @@ export function updateTargets(running: CompiledSlide[], fresh: CompiledSlide[]):
       if (value) (running[i].effective as Record<string, unknown>)[key] = value
       else delete running[i].effective[key]
     }
-    if (JSON.stringify(running[i].trajectory) !== JSON.stringify(fresh[i].trajectory)) {
+    for (const key of inPlace) {
+      const value = valueOf(fresh[i], key)
+      if (JSON.stringify(valueOf(running[i], key)) === JSON.stringify(value)) continue
       differs = true
-      running[i].trajectory = fresh[i].trajectory
+      ;(running[i] as unknown as Record<string, unknown>)[key.name] = value
     }
     if (differs) changed.push(i)
   }

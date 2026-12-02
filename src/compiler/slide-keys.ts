@@ -24,6 +24,18 @@ export interface SlideKey {
   nested?: boolean
   /** reads the value written (never undefined); returns what the compiled slide carries, or undefined for nothing */
   parse(raw: unknown, ctx: SlideKeyContext): unknown
+  /**
+   * The editor's questions, for a key that moves the robot
+   * (src/editor/slide-motion.ts). `moves`: why the panel can't pose a slide
+   * with this value, the note the joint sliders show ("this slide moves the
+   * robot itself (idle:)"). `drives`: the joints the value sets, which a pose
+   * saved on the slide leaves to it. `inPlace`: the parts of the value that may
+   * change without the panel loading afresh (a trajectory's ends, which may
+   * name poses).
+   */
+  moves?(value: unknown): string
+  drives?(value: unknown): string[]
+  inPlace?: string[]
 }
 
 /** the keys compileLecture reads itself, in the order the error lists them */
