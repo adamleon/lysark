@@ -11,10 +11,11 @@ it with `LYSARK_PIECE_BYTES=3072`, so each file is stored in several pieces. CI 
 into it as a course installs it, builds the `course-files` lecture and the editor runtime, and
 runs `scripts/check-test-course.mjs` on them.
 
-To try it on this computer, from the engine's folder:
+To try it on this computer, from the engine's folder (in Git Bash; in PowerShell, set
+`$env:LYSARK_PIECE_BYTES = 3072` first and leave it off the build line):
 
 ```
-node bin/lysark.mjs build test/course/lectures/course-files --out-dir dist
+LYSARK_PIECE_BYTES=3072 node bin/lysark.mjs build test/course/lectures/course-files --out-dir dist
 cd test/course && node ../../bin/lysark.mjs editor-build --out-dir ../../dist/test-editor && cd ../..
 node scripts/check-test-course.mjs dist/course-files.html dist/test-editor
 ```

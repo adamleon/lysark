@@ -661,7 +661,8 @@ video; step 7 is next.
 Each item waits until a real lecture needs it. Details are in the archived review notes, except
 where noted. From 2026-11-30, the proposed steps 4 to 19 (section 6) schedule several of them
 (the editor panel aids H and C, the theme file, video and audio, lecture scripts, and stylized
-shading from rendering); adding assets in the panel stays parked.
+shading from rendering); adding assets in the panel stays parked. The panel aids, the theme file
+and video and audio are built (section 6).
 
 - **Live mode:** present from source compiled in the browser, so fixes appear in seconds instead
   of about two minutes. Build it only if the CI delay hurts in practice. The extension's preview
@@ -675,9 +676,9 @@ shading from rendering); adding assets in the panel stays parked.
   label placement, widgets placed in the text flow.
 - **Theme file:** color roles shared by text, math, plots, and 3D, and removing the remaining
   hardcoded colors. The print variant is not postponed; it is part of step 2.
-- **Video and audio** built into the lecture file. Step 2 refuses `<video>` and `<audio>` with a
-  clear build error; embedding them works the same way as images, but video makes the student
-  file large.
+- **MP3 audio**: refused until it has been tried in Firefox ESR. Video and audio themselves are
+  built into the lecture file (2026-12-02, [media.md](media.md)), within a limit of 100 MB per
+  lecture; a higher limit waits until an 8 GB laptop and Safari have been tried.
 - **PDF and browsers:** vector PDF; running the offline check in Firefox and WebKit as well as
   Chromium (cheap to add once the course CI exists).
 - **Rendering:** stylized shading, adaptive quality, a lighter KUKA base against the dark ground,

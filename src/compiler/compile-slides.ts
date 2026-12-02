@@ -6,7 +6,7 @@ import { SCENE_JOINTS } from '../scenes/joints'
 import { SCENE_NAMES } from '../scenes/registry'
 import type { SceneObject } from '../engine/object-types'
 import { closest } from './closest'
-import { extensionOf, MEDIA_EXTENSIONS, mediaKindOf, mediaType, type MediaKind } from './media-types'
+import { extensionOf, MEDIA_ATTR, MEDIA_EXTENSIONS, mediaKindOf, mediaType, type MediaKind } from './media-types'
 import type { ModelRef } from './model-types'
 import { lectureObjects, readSceneFiles, type SceneFile } from './scene-files'
 import { slideRanges, splitLines } from './slide-ranges'
@@ -762,8 +762,8 @@ export interface CompiledLecture {
 }
 
 export const IMAGE_TOKEN = 'lysark-image:'
-/** the attribute a <video> or <audio> has in place of its src: the number of its file in `media` */
-export const MEDIA_ATTR = 'data-lysark-media'
+// the attribute a <video> or <audio> has in place of its src (src/compiler/media-types.ts)
+export { MEDIA_ATTR }
 
 // a whole <img> tag; a '>' inside a quoted attribute value doesn't end it
 const IMG_TAG = /<img\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi
@@ -795,7 +795,8 @@ const attrValue = (value: string): string => decodeEntities(/^["']/.test(value) 
 
 /** the files a lecture's media files are refused for, with what to do instead */
 function mediaProblem(src: string, kind: MediaKind): string | undefined {
-  if (/^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith('//')) {
+  // a web address; a Windows path (C:/…) is refused by the build, as an absolute path
+  if ((/^[a-z][a-z0-9+.-]*:/i.test(src) && !/^[a-z]:(?:[\\/]|%5c)/i.test(src)) || src.startsWith('//')) {
     return kind === 'video'
       ? `the video '${src}' is a web address, which the downloaded lecture file can't play. Save the video into the lecture ` +
           `folder (for example videos/), or link to it with a thumbnail, as for a YouTube video (docs/links.md)`
@@ -852,6 +853,13 @@ function collectFiles(
     // a <video> or <audio> as HTML: its src is the file, and a video's poster an image
     html = html.replace(MEDIA_OPEN, (tag, name: string) => {
       const kind = name.toLowerCase() as MediaKind
+      // HTML has no self-closed <video />: it stays open, and what follows it
+      // in the slide would be inside it, never shown
+      if (/\/\s*>$/.test(tag)) {
+        throw new Error(
+          `${where}: write <${kind} src="…" controls></${kind}>, not <${kind} … />: a <${kind}> needs its end tag, or what follows it on the slide isn't shown`,
+        )
+      }
       let found = false
       const out = tag.replace(IMG_ATTR, (whole, space: string, attrName: string, eq?: string, value?: string) => {
         const attr = attrName.toLowerCase()
@@ -881,8 +889,8 @@ function collectFiles(
     html = html.replace(IMG_TAG, (tag) => {
       const attrs = new Map([...tag.matchAll(IMG_ATTR)].map((m) => [m[2].toLowerCase(), m[4] === undefined ? '' : attrValue(m[4])]))
       const src = attrs.get('src')
-      // an MP3 too, so it gets the message about MP3s rather than the one about image types
-      const kind = src === undefined || /^data:/i.test(src) ? undefined : extensionOf(src) === '.mp3' ? 'audio' : mediaKindOf(src)
+      // an .mp3 or a .mov too, so its message is about video or audio rather than image types
+      const kind = src === undefined || /^data:/i.test(src) ? undefined : mediaKindOf(src)
       if (!kind || src === undefined) return tag
       const label = attrs.get('alt') || attrs.get('title')
       const n = mediaNumber(src, kind)
@@ -909,8 +917,15 @@ function collectFiles(
   }
   slide.fragments = slide.fragments.map(rewrite)
   for (const a of slide.anchored) {
-    if (a.kind === 'label') a.html = rewrite(a.html)
-    else a.symbolHtml = rewrite(a.symbolHtml)
+    // a label in the scene can't be clicked or play anything: video and audio
+    // go in the slide's text (docs/media.md)
+    const before = media.length
+    const html = rewrite(a.kind === 'label' ? a.html : a.symbolHtml)
+    if (media.length > before || html.includes(`${MEDIA_ATTR}=`)) {
+      throw new Error(`${where}: the anchored label at '${a.anchor}' has video or audio, which a label in the scene can't play; put it in the slide's text`)
+    }
+    if (a.kind === 'label') a.html = html
+    else a.symbolHtml = html
   }
 }
 

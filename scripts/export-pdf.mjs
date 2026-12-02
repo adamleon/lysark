@@ -53,9 +53,20 @@ export async function exportPdf(file, outFile, log = () => {}) {
           }),
         MAX_SETTLE_MS,
       )
-      // a video's frame, or audio's note (docs/media.md), before the picture is taken
+      // a video's frame, or audio's note (docs/media.md), before the picture is
+      // taken: once the slide is in place with as many as it has (a scene's
+      // crossfade can hold it back), each loaded
       await page
-        .waitForFunction(() => window.__lysark.media?.settled() !== false, null, { timeout: 30000 })
+        .waitForFunction(
+          () => {
+            const L = window.__lysark
+            const want = (L.engine.current.fragments.join('').match(/data-lysark-media="/g) ?? []).length
+            const placed = document.querySelectorAll('.slide-content.shown video, .slide-content.shown audio').length
+            return document.querySelectorAll('.slide-content').length === 1 && placed === want && L.media?.settled() !== false
+          },
+          null,
+          { timeout: 30000 },
+        )
         .catch(() => log('a video or audio did not load within 30 s; the page shows it as it is'))
       await page.waitForTimeout(REVEAL_MS)
     }

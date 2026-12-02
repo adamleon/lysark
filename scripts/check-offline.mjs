@@ -196,7 +196,7 @@ export async function checkOffline(file) {
       `console errors: ${consoleErrors.length}`,
       `uncaught exceptions: ${pageErrors.length}`,
       `external/network requests: ${requests.length}`,
-      ...(mediaShown > 0 ? [`video and audio: ${mediaShown} shown, played from ${mediaBlobs} blob: address${mediaBlobs === 1 ? '' : 'es'} the page made`] : []),
+      ...(mediaShown > 0 ? [`video and audio: ${mediaShown} shown, played through ${mediaBlobs} blob: request${mediaBlobs === 1 ? '' : 's'} the page made`] : []),
       `KaTeX @font-face rules: ${katexFaces} (expect ≥ ${MIN_KATEX_FACES})`,
       gpu.line,
       ...consoleErrors.map((e) => `  console.error: ${e}`),

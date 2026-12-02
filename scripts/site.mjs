@@ -17,7 +17,7 @@
 // from the engine version the course uses; it takes a few seconds.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve } from 'node:path'
 import { parse as parseYaml } from 'yaml'
 import { LANGUAGES } from '../src/course/language.js'
@@ -66,7 +66,17 @@ function liveUrl(live, file) {
 }
 
 function htmlTitle(file, fallback) {
-  const m = /<title>([^<]*)<\/title>/.exec(readFileSync(file, 'utf8'))
+  // the start of the file only: its <title> is near the top, and a lecture
+  // with video can be larger than one string can be (docs/media.md)
+  const start = Buffer.alloc(64 * 1024)
+  const fd = openSync(file, 'r')
+  let read = 0
+  try {
+    read = readSync(fd, start, 0, start.length, 0)
+  } finally {
+    closeSync(fd)
+  }
+  const m = /<title>([^<]*)<\/title>/.exec(start.subarray(0, read).toString('utf8'))
   // the build escapes & < > " ' as &#NN;; store the plain title, writeIndex escapes it once
   return m ? m[1].trim().replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n))) : fallback
 }

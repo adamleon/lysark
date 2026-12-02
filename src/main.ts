@@ -305,9 +305,10 @@ function applyCameraSpec(
 const overlayHost = document.getElementById('overlay-layer')!
 // the lecture's video and audio (docs/media.md): joined from the lecture file's
 // pieces when a slide first shows one, with the loading indicator meanwhile
-let mediaJoining = false
+// (counted: two files on a slide join at once, and the indicator stays until both are done)
+let mediaJoins = 0
 const media = new MediaStore(deck.media ?? [], (on) => {
-  mediaJoining = on
+  mediaJoins += on ? 1 : -1
   ensureTicking()
 })
 const overlay = new Overlay(overlayHost, media)
@@ -994,7 +995,7 @@ function frame(now: number, dt: number): void {
   // fade-in"); the label just tracks the still-moving node (§4.2, §5).
   const anchorsRevealed = idleSpecs ? !cameraCtl.active : settled
   anchorLayer.update(sceneLayer.camera, sceneLayer.width, sceneLayer.height, anchorsRevealed)
-  busyMark.update(sceneManager.busy || mediaJoining, now)
+  busyMark.update(sceneManager.busy || mediaJoins > 0, now)
   // live plots sample here; t origin is arbitrary (window scrolls relatively)
   overlay.tick(now / 1000)
 }
@@ -1003,7 +1004,7 @@ const loop = new FrameLoop({
   frame,
   // keep ticking while a scene is live (orbiting needs frames); on scene-less
   // slides, stop once everything has settled — zero rAF work at rest (§3)
-  more: () => sceneManager.active !== null || sceneManager.busy || mediaJoining || cameraCtl.active || !motion.settled(0.5),
+  more: () => sceneManager.active !== null || sceneManager.busy || mediaJoins > 0 || cameraCtl.active || !motion.settled(0.5),
 })
 
 function ensureTicking(): void {

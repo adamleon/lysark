@@ -61,6 +61,33 @@ describe('video and audio in slides (docs/media.md)', () => {
     expect(() => html('<iframe src="https://example.org"></iframe>')).toThrow("<iframe> can't be built into the lecture file; images, video and audio can")
   })
 
+  it('refuses video and audio in an anchored label, which the scene shows but nothing can play', () => {
+    const scene = (content: string) =>
+      compileLecture(`---\nid: one\nscene: arm\nanchored:\n  - anchor: end_effector\n    content: '${content}'\n---\ntext\n`)
+    expect(() => scene('![grip](videos/grip.mp4)')).toThrow(
+      "slides: slide 1 ('one'): the anchored label at 'end_effector' has video or audio, which a label in the scene can't play; put it in the slide's text",
+    )
+    expect(() => scene('<audio src="audio/a.m4a"></audio>')).toThrow("the anchored label at 'end_effector' has video or audio")
+  })
+
+  it("refuses a self-closed <video />, whose end tag HTML doesn't have, so what follows it would be hidden", () => {
+    expect(() => html('<video src="v/x.mp4" controls />\n\nMore text')).toThrow(
+      "slides: slide 1 ('one'): write <video src=\"…\" controls></video>, not <video … />: a <video> needs its end tag, or what follows it on the slide isn't shown",
+    )
+  })
+
+  it("leaves a Windows path to the build, which says it's an absolute path, not a web address", () => {
+    expect(lecture('<video src="C:/videos/x.mp4"></video>').media).toEqual([{ src: 'C:/videos/x.mp4', kind: 'video', slide: 'one' }])
+    expect(lecture('<video src="C:\\videos\\x.mp4"></video>').media).toHaveLength(1)
+  })
+
+  it("names an iPhone's .mov or a .wav as video or audio the lecture can't build in", () => {
+    expect(() => html('![cell](videos/IMG_0042.MOV)')).toThrow(
+      "'videos/IMG_0042.MOV' isn't a video file the lecture can build in: a video is one of .mp4, .webm",
+    )
+    expect(() => html('![note](audio/note.wav)')).toThrow("'audio/note.wav' isn't an audio file the lecture can build in")
+  })
+
   it('keeps images as they were', () => {
     const out = lecture('![arm](images/arm.png)')
     expect(out.images).toEqual([{ src: 'images/arm.png', slide: 'one' }])

@@ -154,15 +154,34 @@ try {
   await page.waitForTimeout(300)
   const afterSpace = await page.evaluate(() => ({ slide: window.__lysark.engine.current.id, paused: document.querySelector('.slide-content.shown video')?.paused }))
   expect(afterSpace.slide === 'video' && afterSpace.paused !== space, `Space plays or pauses a focused video and stays on the slide (${JSON.stringify(afterSpace)})`)
-  // playing as the slide is left: paused, not heard on from outside the page
-  const left = await page.evaluateHandle(() => document.querySelector('.slide-content.shown video'))
-  const playingBefore = await left.evaluate(async (v) => {
+  // playing as the slide is left: paused as its fade starts, while it is still on
+  // the page (so only the engine's pause can have stopped it), not heard on
+  const leaving = await page.evaluate(async () => {
+    const v = document.querySelector('.slide-content.shown video')
     await v.play().catch(() => {})
-    return !v.paused
+    const playing = !v.paused
+    const L = window.__lysark
+    L.engine.goTo(L.engine.opts.slides.findIndex((s) => s.id === 'more-media'), 'forward')
+    for (let i = 0; i < 120; i++) {
+      await new Promise((r) => requestAnimationFrame(r))
+      const content = v.closest('.slide-content')
+      if (v.isConnected && content && !content.classList.contains('shown')) return { playing, fading: true, paused: v.paused }
+      if (!v.isConnected) break
+    }
+    return { playing, fading: false, paused: v.paused }
   })
+  expect(
+    leaving.playing && leaving.fading && leaving.paused,
+    `a video playing on a slide is paused as the slide fades out (${JSON.stringify(leaving)})`,
+  )
   await goToSlide('more-media')
-  const pausedWhenLeft = await left.evaluate((v) => v.paused)
-  expect(playingBefore && pausedWhenLeft, `a video playing on a slide is paused when the slide is left (playing before: ${playingBefore})`)
+  // autoplay (muted) plays by itself when the slide is shown
+  await page.waitForTimeout(400)
+  const auto = await page.evaluate(() => {
+    const v = document.querySelector('.slide-content.shown video')
+    return { autoplay: v?.hasAttribute('autoplay'), paused: v?.paused, time: v?.currentTime }
+  })
+  expect(auto.paused === false && auto.time > 0, `an autoplay video plays by itself when its slide is shown (${JSON.stringify(auto)})`)
   const more = await page.evaluate(() =>
     [...document.querySelectorAll('.slide-content.shown video, .slide-content.shown audio')].map((m) => ({
       tag: m.tagName.toLowerCase(),
@@ -174,6 +193,25 @@ try {
   expect(
     more.length === 3 && more.every((m) => m.blob && m.ready >= 1),
     `the WebM video, the M4A audio and the WebM audio load from blobs (${JSON.stringify(more)})`,
+  )
+  // an autoplay video in a reveal step: still until its step is shown, playing
+  // then, and paused when the step is hidden again
+  await goToSlide('stepped')
+  await page.waitForTimeout(400)
+  const stepped = async () => page.evaluate(() => {
+    const v = document.querySelector('.slide-content.shown video')
+    return { shown: !v.closest('.fragment:not(.visible)'), paused: v.paused }
+  })
+  const before = await stepped()
+  await page.evaluate(() => window.__lysark.engine.next())
+  await page.waitForTimeout(500)
+  const revealed = await stepped()
+  await page.evaluate(() => window.__lysark.engine.prev())
+  await page.waitForTimeout(300)
+  const hidden = await stepped()
+  expect(
+    !before.shown && before.paused && revealed.shown && !revealed.paused && !hidden.shown && hidden.paused,
+    `an autoplay video in a reveal step plays when the step is shown, and stops when it is hidden (${JSON.stringify({ before, revealed, hidden })})`,
   )
   expect(errors.length === 0, `the lecture runs without errors${errors.length ? `: ${errors.join('; ')}` : ''}`)
 
@@ -195,19 +233,33 @@ try {
     const L = window.__lysark
     L.engine.goTo(L.engine.opts.slides.findIndex((s) => s.id === 'more-media'), 'forward')
   })
-  await print.waitForFunction(() => window.__lysark.engine.current.id === 'more-media' && window.__lysark.media.settled(), null, { timeout: 30_000 })
+  await print.waitForFunction(
+    () => {
+      const L = window.__lysark
+      const want = (L.engine.current.fragments.join('').match(/data-lysark-media="/g) ?? []).length
+      const shown = document.querySelectorAll('.slide-content.shown video, .slide-content.shown audio').length
+      return L.engine.current.id === 'more-media' && shown === want && document.querySelectorAll('.slide-content').length === 1 && L.media.settled()
+    },
+    null,
+    { timeout: 30_000 },
+  )
   await print.waitForTimeout(400)
   const paper = await print.evaluate(() => ({
     notes: [...document.querySelectorAll('.slide-content.shown .media-note')].map((n) => n.textContent),
     controls: document.querySelector('.slide-content.shown video')?.controls,
     frame: document.querySelector('.slide-content.shown video')?.readyState,
+    // its autoplay doesn't play in the PDF, which shows the frame it chose
+    paused: document.querySelector('.slide-content.shown video')?.paused,
     audioShown: [...document.querySelectorAll('.slide-content.shown audio')].some((a) => getComputedStyle(a).display !== 'none'),
   }))
   expect(
     paper.notes.join(' | ') === 'Video: videos/clip.webm, i forelesningsfilen | Lyd: audio/tone.m4a, i forelesningsfilen | Lyd: audio/tone.webm, i forelesningsfilen',
     `the PDF names each video and audio in a note, in the course's language (${JSON.stringify(paper.notes)})`,
   )
-  expect(paper.controls === false && paper.frame >= 2 && !paper.audioShown, `the PDF shows the video's frame without controls, and no audio player (${JSON.stringify(paper)})`)
+  expect(
+    paper.controls === false && paper.frame >= 2 && paper.paused === true && !paper.audioShown,
+    `the PDF shows the video's frame without controls, not playing, and no audio player (${JSON.stringify(paper)})`,
+  )
 } finally {
   await browser.close()
 }

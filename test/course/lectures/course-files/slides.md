@@ -30,8 +30,19 @@ id: more-media
 ---
 ## A WebM video, and audio
 
-<video src="videos/clip.webm" controls muted loop></video>
+<video src="videos/clip.webm" controls muted loop autoplay></video>
 
 <audio src="audio/tone.m4a" controls></audio>
 
 <audio src="audio/tone.webm" controls></audio>
+
+---
+id: stepped
+---
+## A video in a reveal step
+
+It plays by itself when its step is shown, and stops when the step is hidden again.
+
+<!-- pause -->
+
+<video src="videos/clip.mp4" controls muted loop autoplay></video>

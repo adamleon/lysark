@@ -474,8 +474,8 @@ html.lysark-classroom #stage {
 }
 
 /* Video and audio (docs/media.md): a video as wide as the text at most, as an
-   image is; an audio player the width of the text column. Their controls take
-   clicks, as links do, but not in a reveal step not shown yet. */
+   image is; an audio player up to 420 px wide. Their controls take clicks, as
+   links do, but not in a reveal step not shown yet. */
 .slide-content video {
   max-height: 60vh;
   max-height: 60cqh;

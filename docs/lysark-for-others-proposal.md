@@ -198,13 +198,15 @@ The design (decision 3):
   is reached. The size limit is a setting: 100 MB per lecture by default, raised or switched off
   by the course. Whatever the setting, the build never writes one string near the browsers'
   ceiling, and fails with a message rather than writing a file that crashes.
-- Formats: WebM (VP9 or AV1, Opus) and MP4 (H.264, AAC), for video and for audio alone (`.webm`
+- Formats: WebM (VP9 or VP8, Opus; not AV1, which Safari plays only on Apple hardware with an AV1
+  decoder) and MP4 (H.264, AAC), for video and for audio alone (`.webm`
   with Opus, `.m4a` with AAC). MP3 waits until the media step has checked its duration in
   Firefox ESR.
 - A thumbnail where it is easy: the PDF export grabs a frame in CI's browser; the student file
   shows the video itself. An audio clip has no frame, so the PDF and the panel show the logo in
   its place. The editor panel can't play media without an extension release (its policy has no
-  `media-src`), so it shows the thumbnail or the logo.
+  `media-src`), so it shows the thumbnail or the logo. *Built as a placeholder naming the file
+  (docs/media.md).*
 - The offline check learns to allow the `blob:` addresses the page makes from its own video
   pieces: today it fails on any `blob:` request (scripts/check-offline.mjs:68-73). That is a
   deliberate exception to the "no `blob:`" rule settled for textures in scene-file step 9, so it

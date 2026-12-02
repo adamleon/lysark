@@ -33,8 +33,9 @@ An HTML `<img src="images/arm.png">` works too, when you need a `width` or a `st
   into the lecture folder instead.
 - **In the preview**, saving, adding, or removing an image file reloads the slide.
 - **Commented-out HTML is ignored**, so `<!-- <video src="..."> -->` is fine.
-- **Not supported yet:** video and audio (`<video>`, `<audio>`), and `srcset`. The build stops
-  with a message rather than producing a file that breaks offline.
+- **Not supported:** `srcset` (give an image a single `src`). The build stops with a message
+  rather than producing a file that breaks offline. Video and audio are built in too, from
+  2026-12-02: [media.md](media.md).
 
 ## The print PDF
 

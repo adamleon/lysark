@@ -9,6 +9,13 @@
  */
 export type MediaKind = 'video' | 'audio'
 
+/**
+ * the attribute a <video> or <audio> has in place of its src: the number of its
+ * file in the lecture's media. Here, in a file that imports nothing, so the
+ * page (src/overlay/media.ts) can use it without bringing in the compiler.
+ */
+export const MEDIA_ATTR = 'data-lysark-media'
+
 export const MEDIA_TYPES: Record<string, Partial<Record<MediaKind, string>>> = {
   '.mp4': { video: 'video/mp4', audio: 'audio/mp4' },
   '.webm': { video: 'video/webm', audio: 'audio/webm' },
@@ -33,9 +40,20 @@ export function mediaType(path: string, kind: MediaKind): string | undefined {
   return MEDIA_TYPES[extensionOf(path)]?.[kind]
 }
 
-/** the kind a Markdown image (`![…](x.mp4)`) of this file is: a video, audio, or not media */
+/** files a Markdown image may name that are video or audio, though not of a type the lecture builds in */
+const OTHER_VIDEO = ['.mov', '.m4v', '.avi', '.mkv', '.wmv', '.ogv']
+const OTHER_AUDIO = ['.mp3', '.wav', '.ogg', '.oga', '.opus', '.flac', '.aac', '.wma']
+
+/**
+ * the kind a Markdown image (`![…](x.mp4)`) of this file is: a video, audio, or
+ * not media. A video or audio file of a type the lecture can't build in (an
+ * iPhone's .mov, an .mp3) is that kind too, so its message is about video or audio.
+ */
 export function mediaKindOf(path: string): MediaKind | undefined {
-  const types = MEDIA_TYPES[extensionOf(path)]
-  if (!types) return undefined
-  return types.video ? 'video' : 'audio'
+  const ext = extensionOf(path)
+  const types = MEDIA_TYPES[ext]
+  if (types) return types.video ? 'video' : 'audio'
+  if (OTHER_VIDEO.includes(ext)) return 'video'
+  if (OTHER_AUDIO.includes(ext)) return 'audio'
+  return undefined
 }

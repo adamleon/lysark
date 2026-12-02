@@ -1,4 +1,5 @@
-import { MEDIA_ATTR } from '../compiler/compile-slides'
+// from media-types, which imports nothing: the compiler stays out of the lecture file
+import { MEDIA_ATTR } from '../compiler/media-types'
 import logo from '../assets/brand/lysark-logo.svg?raw'
 import { inLanguage } from '../course/language.js'
 
@@ -61,6 +62,10 @@ export class MediaStore {
   private readonly urls = new Map<number, Promise<string>>()
   /** the media elements of the slide shown, and whether each is ready */
   private readonly shown = new Map<HTMLMediaElement, boolean>()
+  /** media the slide's text asks to play by itself (autoplay), until they first have */
+  private readonly autoplay = new WeakSet<HTMLMediaElement>()
+  /** from a slide's fade until the next is in place: nothing to wait for has been attached yet */
+  private between = false
 
   constructor(
     private readonly entries: MediaEntry[],
@@ -91,8 +96,10 @@ export class MediaStore {
       const parts: Uint8Array[] = []
       for (const piece of pieces) {
         parts.push(decode(piece.textContent ?? ''))
-        // its text isn't needed again: the blob holds the file from now on
+        // its text isn't needed again (the blob holds the file from now on):
+        // dropped now, so it can be freed while the rest are joined
         piece.remove()
+        piece.textContent = ''
         // let the page draw between pieces of a large file
         await new Promise((resolve) => setTimeout(resolve, 0))
       }
@@ -104,6 +111,7 @@ export class MediaStore {
 
   /** give a slide's media their files, as the slide is built */
   attach(content: HTMLElement): void {
+    this.between = false
     const print = document.documentElement.dataset.theme === 'print'
     for (const el of content.querySelectorAll<HTMLMediaElement>(`video[${MEDIA_ATTR}], audio[${MEDIA_ATTR}]`)) {
       const n = Number(el.getAttribute(MEDIA_ATTR))
@@ -111,12 +119,24 @@ export class MediaStore {
       const name = entry?.name ?? `number ${n}`
       const kind = el.tagName === 'VIDEO' ? 'video' : 'audio'
       this.shown.set(el, false)
-      const ready = () => this.shown.set(el, true)
+      // for a slide being taken down, nothing more: detach has forgotten its media
+      const ready = () => {
+        if (this.shown.has(el)) this.shown.set(el, true)
+      }
       el.addEventListener('error', () => {
+        if (!this.shown.has(el)) return
         ready()
         // the offline check fails on this: a file this browser can't play
         console.error(`the ${kind} '${name}' can't be played by this browser (error ${el.error?.code ?? '?'}: ${el.error?.message || 'unknown'})`)
       })
+      // the file is in the page already, so loading it costs nothing; and the
+      // offline check and the PDF wait for every file to load
+      if (el.preload === 'none') el.preload = 'metadata'
+      // autoplay is played from here, once the file is joined and its reveal
+      // step shown (reveal), never in the PDF; the browser's own would start it
+      // as soon as it has its file
+      if (el.autoplay && !print) this.autoplay.add(el)
+      el.autoplay = false
       if (print) {
         // the PDF can't play it: a note names it, under the video's frame or
         // in place of the audio player (src/styles.css)
@@ -151,12 +171,13 @@ export class MediaStore {
       }
       this.url(n).then(
         (url) => {
-          // a slide taken down before its file was joined
-          if (!content.isConnected) return
+          // a slide taken down, or fading out, before its file was joined
+          if (!this.shown.has(el)) return
           el.src = url
-          if (el.autoplay && !print) el.play().catch(() => {})
+          this.playIfRevealed(el)
         },
         (err: Error) => {
+          if (!this.shown.has(el)) return
           ready()
           console.error(String(err.message ?? err))
         },
@@ -164,16 +185,40 @@ export class MediaStore {
     }
   }
 
-  /** pause a slide's media as it is taken down */
+  /** play an autoplay video or audio once its reveal step is shown, the first time only */
+  private playIfRevealed(el: HTMLMediaElement): void {
+    if (!this.autoplay.has(el) || !el.src || el.closest('.fragment:not(.visible)')) return
+    this.autoplay.delete(el)
+    el.play().catch(() => {})
+  }
+
+  /**
+   * a reveal step was shown or hidden on the slide (Overlay.setVisibleChunks):
+   * what is in a hidden step stops, and an autoplay one just shown starts
+   */
+  revealed(content: HTMLElement): void {
+    for (const el of content.querySelectorAll<HTMLMediaElement>('video, audio')) {
+      if (el.closest('.fragment:not(.visible)')) el.pause()
+      else this.playIfRevealed(el)
+    }
+  }
+
+  /** pause a slide's media as it is taken down, from the start of its fade */
   detach(content: HTMLElement): void {
+    this.between = true
     for (const el of content.querySelectorAll<HTMLMediaElement>('video, audio')) {
       el.pause()
       this.shown.delete(el)
     }
   }
 
-  /** true when every video and audio on the slide shown has its frame, or has failed */
+  /**
+   * true when every video and audio on the slide shown has its frame, or has
+   * failed; false while a slide is being swapped for the next, so a wait that
+   * starts during the fade doesn't end on the slide going away
+   */
   settled(): boolean {
+    if (this.between) return false
     for (const [el, ready] of this.shown) if (el.isConnected && !ready) return false
     return true
   }

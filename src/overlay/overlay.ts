@@ -25,6 +25,8 @@ const FADE_MS = 160
 export interface SlideMedia {
   attach(content: HTMLElement): void
   detach(content: HTMLElement): void
+  /** a reveal step was shown or hidden: what is in a hidden one stops */
+  revealed(content: HTMLElement): void
 }
 
 export class Overlay {
@@ -84,6 +86,7 @@ export class Overlay {
       // each fragment element names its reveal step (chunk 0 is never a fragment)
       el.classList.toggle('visible', Number(el.dataset.step) < visibleChunks)
     })
+    this.media?.revealed(this.content)
   }
 
   private disposeLive(): void {
