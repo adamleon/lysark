@@ -2,6 +2,7 @@ import type { ModelLoader, SceneObject } from './object-types'
 import type { MediaEntry } from '../overlay/media'
 import type { CompiledSlide } from './slide-types'
 import type { SceneModule } from './scene-types'
+import type { EngineModule } from './modules'
 
 export interface Deck {
   scenes: Record<string, SceneModule>
@@ -24,6 +25,11 @@ export interface Deck {
    * lysark check compares it with the scene as it runs
    */
   described?: Record<string, { path: string; joints: { name: string; min: number; max: number }[]; anchors: string[] }>
+  /**
+   * the engine modules the page installs, after its own features and widgets
+   * (docs/features.md): robotics' trajectories and their widgets
+   */
+  modules?: EngineModule[]
 }
 
 /** deck manifest (spec §7): static imports only — no dynamic import() (§9b) */
@@ -44,5 +50,8 @@ export function defineDeck(deck: Deck): Deck {
     const model = deck.models ? undefined : objects.find((object) => object.shape === 'model')
     if (model) throw new Error(`deck: object '${model.name}' has a model, but the deck has no model loader`)
   }
+  const names = (deck.modules ?? []).map((module) => module.name)
+  const twice = names.find((name, i) => names.indexOf(name) !== i)
+  if (twice) throw new Error(`deck: the module '${twice}' is there twice`)
   return deck
 }

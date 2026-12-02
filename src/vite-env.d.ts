@@ -25,6 +25,10 @@ declare module 'virtual:lysark-scene-descriptions' {
 declare module 'virtual:lysark-scenes' {
   export const modules: Record<string, import('./engine/scene-types').SceneModule>
 }
+// The engine's modules' page halves (docs/features.md, vite-plugin-scenes.ts), for the editor runtime.
+declare module 'virtual:lysark-modules/runtime' {
+  export const modules: import('./engine/modules').EngineModule[]
+}
 
 // The course's settings from its lysark/course.yaml, and its theme's palette
 // from lysark/theme.yaml, checked by vite-plugin-course.ts

@@ -1,10 +1,10 @@
 import { afterAll, describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { compileLecture } from './src/compiler/compile-slides'
 import { sceneDescription, sceneNames } from './src/scenes/catalogue'
-import { engineScenes } from './vite-plugin-scenes'
+import { ENGINE_MODULES, MODULES_RUNTIME, engineModuleRuntimes, engineScenes, scenesPlugin } from './vite-plugin-scenes'
 
 const ENGINE = import.meta.dirname
 
@@ -30,6 +30,19 @@ describe('engineScenes', () => {
     expect(engineScenes(root).map((d) => d.name)).toEqual(['lamp'])
     writeFileSync(join(root, 'src', 'scenes', 'lamp.yml'), 'anchor: [bulb]\n')
     expect(() => engineScenes(root)).toThrow(/^src\/scenes\/lamp\.yml, line 1: 'anchor' isn't part of a scene's description/)
+  })
+})
+
+describe("the engine's modules", () => {
+  it('each has its page half, which the editor runtime gets from one module', () => {
+    expect(ENGINE_MODULES).toEqual(['src/robotics'])
+    for (const path of engineModuleRuntimes()) expect(existsSync(join(ENGINE, path)), path).toBe(true)
+    const plugin = scenesPlugin({ engineRoot: ENGINE })
+    const resolveId = plugin.resolveId as (id: string) => string | null
+    const load = plugin.load as (id: string) => string | null
+    const code = load(resolveId(MODULES_RUNTIME)!)!
+    const runtime = JSON.stringify(join(ENGINE, 'src', 'robotics', 'runtime.ts').replace(/\\/g, '/'))
+    expect(code).toBe(`import module0 from ${runtime}\nexport const modules = [module0]`)
   })
 })
 

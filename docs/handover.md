@@ -111,6 +111,16 @@ all.ts. `lysark check` compares each scene a lecture runs with its description; 
 and checks `test/course/lectures/every-scene`, which runs all four scenes. The robotics line's
 list is down to 11. How it works: [scene-catalogue.md](scene-catalogue.md). Not tagged.
 
+**Step 13, the feature hook (2026-12-02):** the camera, anchored labels and `idle:` are features
+(`src/engine/features.ts`, `src/features/`) that start when a slide is entered and stop when it
+is left, and work at fixed points in each frame. A slide's widgets are built by type
+(`src/overlay/widgets.ts`). The trajectory, its timing, samples and traces, and its six widgets
+are robotics' own (`src/robotics/trajectory/`), installed as a module (`src/robotics/runtime.ts`)
+that comes with the lecture's deck. The robotics line's list is down to 4. A check lecture,
+`test/course/lectures/trajectories`, with its probe `scripts/check-trajectories.mjs`, runs in
+engine CI. Every lecture compiles to the same slides as before, and the PDFs differ from step 12's
+only as two exports of one build do. How it works: [features.md](features.md). Not tagged.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
@@ -795,6 +805,34 @@ Proposals (not built):
   forgets what it reported when the slide changes, so each slide's error is said once. Editor
   runtime and engine only, no extension change; the author's call, because the banner is the
   panel's one message line and the saves use it.
+- From step 13, the PDF export's wait (found measuring the gate's noise): after a slide whose
+  motion has settled, `waitSlideReady` (scripts/export-pdf.mjs) can return within a few
+  milliseconds, before the next slide's targets are set: `engine.goTo` is async, and
+  `motion.settled()` still answers for the slide before. The picture is then taken 550 ms into
+  the move. Baneplanlegging's `bane` page and the trajectories lecture's comparison page show a
+  robot on its way, and differ between two exports of one build. Fix: wait for the slide to be
+  entered (the engine's current slide is the one asked for, and no navigation is pending) before
+  waiting for the motion. PDF pages after a settled slide then change once, to the settled
+  picture.
+- From step 13: `idle:` leaves its channels where it stopped (lysark-design.md §4.3 wants
+  navigation reversible). In the demo, agilus-intro idles joint_1 and joint_4, and the next slide
+  sets neither, so agilus-joint's pose and its camera depend on how long the idle slide ran; on
+  returning, idle centres on the drifted pose. Fix: idle's `stop()` (src/features/idle.ts) puts
+  back the setpoints it started from. agilus-joint's picture in the demo PDF changes.
+- From step 13: on a trajectory with `control: auto` or `time` and `dwell: 0`, anchored labels
+  never show: playback reports no error, so the motion settles on speed alone, which never
+  drops. Fix: the trajectory feature reports `moving()` while it plays, so labels show once the
+  camera has arrived, as on an idle slide. No lecture has such a slide today.
+- From step 13, smaller trajectory bugs, each its own small change:
+  - a `curve` widget's marker stays at 0 under `control: time`: the marker reads the path
+    parameter, which only `auto` and the path widget move;
+  - the comparison toggle's choice is reset only on a slide with a trajectory, so a `toggle`
+    on a slide without one starts with the choice the last trajectory slide left;
+  - `compare`'s `label` is checked and then dropped: the widget shows no title;
+  - a camera looking at an anchor warns on every frame across a scene-less slide until the next
+    scene; a camera `stop()` that ends the tracking fixes it;
+  - a task-space comparison would copy the first robot into the ghost (one IK solution for both
+    tracks); unreachable today, as agilus-duo has no IK.
 
 The **framework** (M1–M7 + theme + Agilus mesh) is complete. On top of it, the
 **first real lecture** — *Baneplanlegging* (trajectory planning, AIS2105, Norwegian)
@@ -863,7 +901,7 @@ tool stays within 0.7 mm of the line. The pptx's rendered-equation slides 6–8 
   `Object.keys(PROFILES)`).
 - **Kinematic playback**: `PidChannel.playback = {x,v}` replays an exact pose,
   bypassing PID (no lag). Cleared to resume PID control.
-- **`trajectory:` frontmatter** (main.ts drives it): multi-joint `from`/`to` poses;
+- **`trajectory:` frontmatter** (src/robotics/trajectory/feature.ts drives it): multi-joint `from`/`to` poses;
   `control: auto` (ping-pong loop) / `slider` (manual `path` widget) / `time`
   (transport run+scrub); `space: joint` (PTP) / `task` (Lin, IK to a point on the
   straight line each frame); `profile`; `compare` (2nd profile on `ghost_*` channels
@@ -1007,7 +1045,7 @@ See [step-1-split.md](step-1-split.md) for the full `lysark` command.
   render loop looks frozen, `preview_screenshot` times out. NOT a bug. Verify via
   **Playwright against a built `dist/<lecture>.html`** (rAF runs there) — this is how every visual
   check in the lecture work was done. `window.__lysark` exposes engine, motion,
-  sceneManager, cameraCtl, overlay, anchorLayer, presenter, getTrajS, …. The active
+  sceneManager, cameraCtl, overlay, anchorLayer, presenter, …. The active
   scene's `ik` is reachable at `__lysark.sceneManager.active.ik`.
 - **Scene contiguity** (compiler-enforced, relaxed): a scene may now span more than
   one run as long as the runs are separated ONLY by scene-less slides — the runtime
@@ -1045,9 +1083,10 @@ on 2026-11-30 (tagged v2.16.0), the course logo on 2026-11-30, and video and aud
 ([media.md](media.md)) and step 10's renderer settings ([render-settings.md](render-settings.md))
 on 2026-12-02; the logo, media and renderer settings are released as engine v2.17.0 (the
 author's yes, 2026-12-02: "tag it and go for 12-14"), and step 12's scene catalogue
-([scene-catalogue.md](scene-catalogue.md)) on 2026-12-02, not tagged. The author's questions from
+([scene-catalogue.md](scene-catalogue.md)) and step 13's feature hook ([features.md](features.md))
+on 2026-12-02, not tagged. The author's questions from
 2026-11-30 are answered (YAML theme, one course setting file, yes to the media `blob:`). Next:
-steps 13 and 14 (robotics as a module), as the author asked. A media limit above 100 MB waits
+step 14 (registries), the rest of robotics as a module, as the author asked. A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of

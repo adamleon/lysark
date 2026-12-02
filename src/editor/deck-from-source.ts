@@ -4,6 +4,8 @@ import { defineDeck } from '../engine/deck'
 import { modelLoader } from '../scene/models'
 // every engine scene by name, found by their descriptions (vite-plugin-scenes.ts)
 import { modules as ALL_SCENES } from 'virtual:lysark-scenes'
+// and every engine module, as the panel can show any lecture (docs/features.md)
+import { modules as ENGINE_MODULES } from 'virtual:lysark-modules/runtime'
 import { compileForEditor } from './editor-compile'
 
 /**
@@ -49,4 +51,5 @@ export default defineDeck({
   // the object stays an empty node. Any change to a model object but its place loads the panel
   // afresh, which reads the file again
   models: modelLoader(window.__LYSARK_MODELS__ ?? {}, leftOut),
+  modules: ENGINE_MODULES,
 })

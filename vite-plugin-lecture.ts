@@ -4,6 +4,7 @@ import { basename, join } from 'node:path'
 import { compileLecture } from './src/compiler/compile-slides'
 import { sceneDescription, sceneModulePath, sceneNames } from './src/scenes/catalogue'
 import { lectureSceneFiles } from './vite-plugin-slides'
+import { moduleImports } from './vite-plugin-scenes'
 
 /**
  * Turns a lecture folder into the deck the runtime imports (lysark-v2.md §3).
@@ -111,13 +112,17 @@ export function deckModuleCode(engineRoot: string, lectureDir: string): string {
   // the video and audio list too, only for a lecture with some (docs/media.md)
   const hasMedia = media.length > 0
   const named = [...(loader ? ['models'] : []), ...(hasMedia ? ['media'] : [])]
+  // the engine's modules (docs/features.md): robotics' trajectories and their widgets
+  const modules = moduleImports(engineRoot)
   return [
     `import { defineDeck } from ${engine('src/engine/deck.ts')}`,
     ...imports,
+    ...modules.imports,
     named.length > 0 ? `import slides, { ${named.join(', ')} } from ${slidesModule}` : `import slides from ${slidesModule}`,
     ...(loader ? [`import { modelLoader } from ${engine('src/scene/models.ts')}`] : []),
     `export default defineDeck({ scenes: { ${entries.join(', ')} }, slides, objects: ${JSON.stringify(placed)}` +
-      `${loader ? ', models: modelLoader(models)' : ''}${hasMedia ? ', media' : ''}, described: ${JSON.stringify(described)} })`,
+      `${loader ? ', models: modelLoader(models)' : ''}${hasMedia ? ', media' : ''}, modules: [${modules.names.join(', ')}]` +
+      `, described: ${JSON.stringify(described)} })`,
   ].join('\n')
 }
 

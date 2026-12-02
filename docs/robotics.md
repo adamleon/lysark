@@ -19,20 +19,25 @@ As the author decided (2026-11-29, decision 2 in the proposal):
     description beside it (`arm.yaml`, [scene-catalogue.md](scene-catalogue.md));
   - `ik.ts` (the solver) and `ik-test-chain.ts` (a chain for its tests);
   - `time-scaling.ts`: the trajectory profiles (cubic, quintic, trapezoidal, S-curve);
+  - `trajectory/`: a slide's `trajectory:` as a feature ([features.md](features.md)): the
+    playback and its timing, the joint curves the joints graph draws, the traces in the scene,
+    and the builders of the six widgets that read it;
   - `widgets/`: curve, compare-curve, joints-graph, transport, toggle;
+  - `runtime.ts`: robotics as a module, which adds the trajectory feature and its widgets to
+    the page;
   - `editor/tool-handle.ts`: the ring on the robot's tool (J) and the IK step it drags with;
   - `assets/`: the arm's URDF and the KUKA Agilus's URDF and meshes.
 
 ## Where general code still uses robotics
 
 General code may import from `src/robotics/` only where `src/robotics/boundary.test.ts` lists
-it. Today that is 11 places: the trajectory code and widget wiring in `src/main.ts`, the
-compiler's trajectory checks (`time-scaling`), the slide types and the editor's tool drag. The
-scene lists and the two tests that read the robots' files went with step 12, the scene
-catalogue (2026-12-02). A new crossing fails the test, and so does a listed one that has
-gone, so the list only shrinks. The proposal's next steps empty it: 13, a shared feature hook
-(the camera, labels and `idle:` as general features, trajectories as a robotics one); 14,
-registries for widgets and slide keys.
+it. Today that is 4 places: the compiler's trajectory checks and the slide types (both use
+`time-scaling`), and the editor's tool drag (two). A new crossing fails the test, and so does a
+listed one that has gone, so the list only shrinks. Step 12, the scene catalogue, took the
+scene lists and the two tests that read the robots' files (2026-12-02). Step 13, the feature
+hook, took the seven in `src/main.ts`: the trajectory and its widgets are robotics' own now,
+and the page gets them as a module that comes with the deck ([features.md](features.md)).
+Step 14, registries for widgets and slide keys, empties the list.
 
 ## How the build finds a scene
 

@@ -1,0 +1,99 @@
+# Features and modules
+
+Step 13 of [lysark-for-others-proposal.md](lysark-for-others-proposal.md), built 2026-12-02:
+everything that runs while a slide shows shares one hook. The camera, the labels anchored in the
+scene and `idle:` are general features. Trajectories are a robotics feature, which robotics adds
+as a module together with its widgets. Lectures don't change, and their compiled slides are the
+same.
+
+## A feature
+
+A feature (`src/engine/features.ts`) does its work at a few fixed points. Each point is optional:
+
+| Point | When |
+| --- | --- |
+| `start(entry)` | a slide is entered: `entry` has the slide, its scene (or none), whether a scene boundary was crossed, and the time |
+| `stop()` | that slide is left |
+| `frame(now, dt)` | each frame, before the motion is stepped: setpoints and playback set here are what the motion reads this frame |
+| `afterMotion(now, dt)` | after the motion, before the render: the camera follows joints that have moved |
+| `afterRender(now, still)` | after the render, so the scene's positions are fresh: the labels are placed here |
+| `moving()` | the feature moves channels all the time (idle), so the motion never settles |
+| `settling()` | the feature hasn't arrived yet (the camera in flight): the loop keeps going |
+
+The engine's three features:
+
+- **camera** (`src/features/camera.ts`): the orbit controls and the flight to each slide's view.
+  The slide's `camera:` is merged key by key over the scene's defaults, as joints are. The camera
+  flies to that view, or cuts to it across a scene boundary. A view that looks at an anchor
+  follows the anchor while the joints move. It is settling while it flies.
+- **anchored** (`src/features/anchored.ts`): the labels on a slide's anchors. They show once the
+  view is still.
+- **idle** (`src/features/idle.ts`): `idle:` sweeps its channels' setpoints around the pose the
+  slide set. It is moving while it runs.
+
+## The order
+
+The features are added once, before the first slide: the engine's own first, in the order above,
+then each module's. Adding one later, or adding one twice, is an error.
+
+When a slide is entered (`SlideEngine`, `enterSlide`), every feature stops for the slide before
+it, in reverse order, and then every feature starts for this one, in order. This happens once
+the slide's scene is in place and its joints are set, and before its text and widgets are
+shown. Idle therefore sweeps around this slide's pose, and a trajectory's widgets find the
+trajectory already running. It happens on every slide, with a scene or without, so nothing the
+slide before left behind stays. A slide shown again, a reveal step, or a navigation that a
+faster one overtook doesn't enter anything.
+
+A frame (`src/main.ts`) runs in this order: `frame` for each feature, the motion step,
+`afterMotion` for each, the render, then `afterRender` for each.
+
+## Still
+
+The labels wait until the view is still. Normally that is once the motion has settled. While a
+feature moves channels all the time (idle), the motion never settles, so the view counts as
+still once no feature is settling, which means once the camera has arrived.
+
+## Widgets by type
+
+A slide's widgets are built by type (`src/overlay/widgets.ts`). The engine adds `slider` and
+`plot`, and robotics adds its six. A builder gets the widget's spec and a small context: the
+active scene and a way to wake the loop. If a slide names a type that nothing builds, the
+console says so, and `lysark check` fails on that.
+
+## Modules
+
+A module (`src/engine/modules.ts`) has a name and an `install(host)` function. The host gives it
+the features, the widget builders, the 3D world (for things a feature draws in it) and the loop's
+wake. Robotics is the first module (`src/robotics/runtime.ts`). It adds the trajectory feature
+(`src/robotics/trajectory/`) and the widgets that read it: `curve`, `path`, `toggle`,
+`transport`, `compare` and `jointgraph`.
+
+A lecture's file carries its modules: its deck has `modules`, and `main.ts` installs each one
+after the engine's own features and widgets, before the first slide. The places that make a
+deck give it the modules in two ways:
+
+- a lecture's build (`lysark build`, `lysark dev`): the deck generator
+  (`vite-plugin-lecture.ts`) imports each engine module's `runtime.ts`;
+- the editor runtime (the VS Code panel), which can show any lecture: it gets every engine
+  module from `virtual:lysark-modules/runtime` (`vite-plugin-scenes.ts`).
+
+The modules are listed in `ENGINE_MODULES` in `vite-plugin-scenes.ts`, beside the scene
+folders. General code names robotics only there and in the deck generator, not by importing it
+(docs/robotics.md).
+
+## Checks
+
+- Unit tests: the hook's order and the still rule (`features.test.ts`), idle (`idle.test.ts`),
+  the slide engine entering a slide once, before its widgets (`slide-engine.test.ts`), the
+  widget builders (`widgets.test.ts`), and the trajectory's timing, samples and playback
+  (`src/robotics/trajectory/trajectory.test.ts`).
+- The check lecture `test/course/lectures/trajectories`: a slide for each kind of trajectory
+  and each robotics widget. `scripts/check-trajectories.mjs` steps through it in a browser and
+  checks the widgets, the traces, idle, the playback, the path slider and the toggle. Engine CI
+  builds it, checks it and runs the probe.
+
+## What comes later
+
+Step 14 moves the rest of robotics behind the same line: the compiler's checks for its slide
+key and widgets, their types, and the editor's tool drag. After that, a lecture carries only the
+modules it uses.

@@ -662,6 +662,11 @@ video; step 7 is next.
   their limits and its anchors) in place of the compiler's fixed tables; `lysark check`
   compares each running scene with it, and engine CI checks a lecture that runs every engine
   scene: [scene-catalogue.md](scene-catalogue.md).
+- 13 (2026-12-02): the feature hook. The camera, anchored labels and `idle:` are general
+  features that start and stop with each slide; a slide's widgets are built by type; trajectories
+  and their six widgets are robotics' own, a module that comes with the lecture's deck. The
+  robotics boundary list goes from 11 to 4, and a check lecture for trajectories runs in engine
+  CI: [features.md](features.md).
 
 Released as engine v2.17.0 on the author's yes (2026-12-02): the course logo, video and audio,
 and the renderer's settings; the extension stays 0.4.4.

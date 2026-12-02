@@ -17,4 +17,10 @@ describe('defineDeck', () => {
     // a lecture without models has no loader, and needs none
     expect(() => defineDeck({ scenes: { arm: scene }, slides: [], objects: { arm: [object('table', 'box')] } })).not.toThrow()
   })
+
+  it('takes each module once', () => {
+    const robotics = { name: 'robotics', install: () => undefined }
+    expect(defineDeck({ scenes: {}, slides: [], modules: [robotics] }).modules).toEqual([robotics])
+    expect(() => defineDeck({ scenes: {}, slides: [], modules: [robotics, { ...robotics }] })).toThrow("deck: the module 'robotics' is there twice")
+  })
 })

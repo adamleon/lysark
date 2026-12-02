@@ -18,7 +18,6 @@ import { FrameLoop } from './engine/frame-loop'
 import type { SceneInstance } from './engine/scene-types'
 import deck from 'virtual:lysark-deck'
 import { setLanguage } from './course/language.js'
-import robotics from './robotics/runtime'
 import { initTheme } from './theme'
 import { mountStage } from './stage'
 import { createBusyMark } from './overlay/busy-mark'
@@ -96,7 +95,7 @@ const overlay = new Overlay(overlayHost, media)
 const { feature: anchoredFeature, layer: anchorLayer } = createAnchoredLabels(overlayHost, sceneLayer)
 
 // the widgets, built by type (src/overlay/widgets.ts): the engine's slider and plot;
-// robotics adds its six (src/robotics/runtime.ts)
+// robotics adds its six (src/robotics/runtime.ts), as a module the deck brings
 const widgets = new WidgetBuilders({ scene: () => sceneManager.active, wake: () => ensureTicking() })
 widgets.add('slider', buildSlider)
 widgets.add('plot', buildPlot)
@@ -105,8 +104,9 @@ widgets.add('plot', buildPlot)
 // docs/features.md), in the order they start and work in each frame
 const features = new Features({ wake: () => ensureTicking() })
 for (const feature of [cameraFeature, anchoredFeature, createIdle()]) features.add(feature)
-// then the modules', after the engine's own: robotics' trajectories and their widgets
-robotics.install({ features, widgets, world: sceneLayer.scene, wake: () => ensureTicking() })
+// then the modules' that come with the deck, after the engine's own: robotics' trajectories
+// and their widgets (docs/features.md)
+for (const module of deck.modules ?? []) module.install({ features, widgets, world: sceneLayer.scene, wake: () => ensureTicking() })
 
 const engine = new SlideEngine({
   slides: deck.slides,
