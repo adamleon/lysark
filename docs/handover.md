@@ -172,6 +172,10 @@ which left a long rod no line along its length; fixed, with the KUKA's corners u
 fourth made that fix measure a needle against its shape's size, not its distance from the model's
 origin, which a re-centred KUKA showed. How it works: [looks.md](looks.md). Not tagged.
 
+**After step 15 (2026-12-03):** the author's answers: the look names and `toon outline` are
+fine; CLAUDE.md's colour rule now says the scenes' lights and materials read their tokens with
+`sceneColor()`, in the wording proposed.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
@@ -907,11 +911,6 @@ Proposals (not built):
   shows where things overlap and against light ones, but hardly against the background. A
   lighter colour for the dark palette is one token, if the author wants the silhouette there
   too. It isn't one of a theme's names yet; making it one adds it to theme.yaml's list.
-- From step 15, CLAUDE.md's colour rule still says the scene materials' and lights' literals stay
-  until section 7's theme work; step 15 moved them (no colour literal is left in the engine's
-  scene code, the robots' colours are in their model files). Proposed wording: "New code adds a
-  token rather than a colour literal; the scenes' lights and materials read theirs with
-  `sceneColor()` from `src/scene/scene-color.ts`." The author's file, so not edited.
 
 The **framework** (M1–M7 + theme + Agilus mesh) is complete. On top of it, the
 **first real lecture** — *Baneplanlegging* (trajectory planning, AIS2105, Norwegian)
