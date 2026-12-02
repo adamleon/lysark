@@ -105,6 +105,76 @@ try {
     return h2 ? getComputedStyle(h2, '::after').backgroundImage : ''
   })
   expect(stripe.startsWith('url("data:image/svg+xml'), `custom.css's image from assets/ is built into the file (got ${stripe.slice(0, 40)}…)`)
+
+  // video and audio (docs/media.md): stored in pieces (CI builds with small
+  // ones), joined into a blob: when the slide shows them, playing, paused
+  // when the slide is left
+  const goToSlide = async (id) => {
+    await page.evaluate((id) => {
+      const L = window.__lysark
+      L.engine.goTo(L.engine.opts.slides.findIndex((s) => s.id === id), 'forward')
+    }, id)
+    // the slide in place with as many video and audio as it has, each loaded
+    await page.waitForFunction(
+      (id) => {
+        const L = window.__lysark
+        const want = (L.engine.current.fragments.join('').match(/data-lysark-media="/g) ?? []).length
+        const shown = document.querySelectorAll('.slide-content.shown video, .slide-content.shown audio').length
+        return L.engine.current.id === id && shown === want && document.querySelectorAll('.slide-content').length === 1 && L.media.settled()
+      },
+      id,
+      { timeout: 30_000 },
+    )
+  }
+  const piecesBefore = await page.evaluate(() => document.querySelectorAll('script[type="application/octet-stream"]').length)
+  await goToSlide('video')
+  const video = await page.evaluate(async () => {
+    const v = document.querySelector('.slide-content.shown video')
+    const pieces = document.querySelectorAll('script[type="application/octet-stream"][data-lysark-media="0"]').length
+    if (!v) return null
+    v.muted = true
+    await v.play().catch(() => {})
+    await new Promise((r) => setTimeout(r, 600))
+    return { src: v.src, ready: v.readyState, width: v.videoWidth, time: v.currentTime, label: v.getAttribute('aria-label'), pieces }
+  })
+  expect(piecesBefore > 4, `the files are stored in pieces in the lecture file (${piecesBefore} pieces)`)
+  expect(
+    !!video && video.src.startsWith('blob:') && video.ready >= 2 && video.width === 320 && video.time > 0.1,
+    `the MP4 video plays from a blob: the page joined (${JSON.stringify(video)})`,
+  )
+  expect(video?.pieces === 0, `a joined file's pieces are taken out of the page (${video?.pieces} left)`)
+  expect(video?.label === 'A test clip', `a Markdown video's text is its label (got '${video?.label}')`)
+  // Space on the focused video plays and pauses it, and doesn't change the slide
+  const space = await page.evaluate(() => {
+    const v = document.querySelector('.slide-content.shown video')
+    v.focus()
+    return v.paused
+  })
+  await page.keyboard.press(' ')
+  await page.waitForTimeout(300)
+  const afterSpace = await page.evaluate(() => ({ slide: window.__lysark.engine.current.id, paused: document.querySelector('.slide-content.shown video')?.paused }))
+  expect(afterSpace.slide === 'video' && afterSpace.paused !== space, `Space plays or pauses a focused video and stays on the slide (${JSON.stringify(afterSpace)})`)
+  // playing as the slide is left: paused, not heard on from outside the page
+  const left = await page.evaluateHandle(() => document.querySelector('.slide-content.shown video'))
+  const playingBefore = await left.evaluate(async (v) => {
+    await v.play().catch(() => {})
+    return !v.paused
+  })
+  await goToSlide('more-media')
+  const pausedWhenLeft = await left.evaluate((v) => v.paused)
+  expect(playingBefore && pausedWhenLeft, `a video playing on a slide is paused when the slide is left (playing before: ${playingBefore})`)
+  const more = await page.evaluate(() =>
+    [...document.querySelectorAll('.slide-content.shown video, .slide-content.shown audio')].map((m) => ({
+      tag: m.tagName.toLowerCase(),
+      blob: m.src.startsWith('blob:'),
+      ready: m.readyState,
+      duration: m.duration,
+    })),
+  )
+  expect(
+    more.length === 3 && more.every((m) => m.blob && m.ready >= 1),
+    `the WebM video, the M4A audio and the WebM audio load from blobs (${JSON.stringify(more)})`,
+  )
   expect(errors.length === 0, `the lecture runs without errors${errors.length ? `: ${errors.join('; ')}` : ''}`)
 
   // the PDF's look: the print colours from theme.yaml, on the engine's light palette
@@ -119,6 +189,25 @@ try {
     printed.accent === '#0a4f96' && printed.background === '#ffffff',
     `the PDF has the theme's print accent on the light palette (got ${printed.accent} on ${printed.background})`,
   )
+  // and its video and audio: a frame of the video without controls, a note
+  // naming each, in the course's language; no audio player
+  await print.evaluate(() => {
+    const L = window.__lysark
+    L.engine.goTo(L.engine.opts.slides.findIndex((s) => s.id === 'more-media'), 'forward')
+  })
+  await print.waitForFunction(() => window.__lysark.engine.current.id === 'more-media' && window.__lysark.media.settled(), null, { timeout: 30_000 })
+  await print.waitForTimeout(400)
+  const paper = await print.evaluate(() => ({
+    notes: [...document.querySelectorAll('.slide-content.shown .media-note')].map((n) => n.textContent),
+    controls: document.querySelector('.slide-content.shown video')?.controls,
+    frame: document.querySelector('.slide-content.shown video')?.readyState,
+    audioShown: [...document.querySelectorAll('.slide-content.shown audio')].some((a) => getComputedStyle(a).display !== 'none'),
+  }))
+  expect(
+    paper.notes.join(' | ') === 'Video: videos/clip.webm, i forelesningsfilen | Lyd: audio/tone.m4a, i forelesningsfilen | Lyd: audio/tone.webm, i forelesningsfilen',
+    `the PDF names each video and audio in a note, in the course's language (${JSON.stringify(paper.notes)})`,
+  )
+  expect(paper.controls === false && paper.frame >= 2 && !paper.audioShown, `the PDF shows the video's frame without controls, and no audio player (${JSON.stringify(paper)})`)
 } finally {
   await browser.close()
 }

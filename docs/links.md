@@ -1,8 +1,8 @@
 # Links, and YouTube videos as a link with a thumbnail
 
 The first part of step 9 of [lysark-for-others-proposal.md](lysark-for-others-proposal.md)
-(built 2026-11-30). Video and audio built into the lecture file, the rest of step 9, wait for the
-author's yes to the offline check's `blob:` exception (see the proposal).
+(built 2026-11-30). Video and audio built into the lecture file, the rest of step 9, are in
+[media.md](media.md).
 
 ## Links
 

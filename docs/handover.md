@@ -85,7 +85,17 @@ passed (run 46395089208, with the new `lysark dev` check).
 the lower right corner of every slide, 28 px high, the slide counter moved to its left; hidden on
 a small stage (under 600 × 500), where the content needs the corner. How it works:
 [course-files.md](course-files.md), "The course logo". Not tagged: it goes out with the next
-release.
+release (the author, 2026-12-02: "wait with the tag, go for step 9").
+
+**Step 9's second part, video and audio (2026-12-02):** `<video>`, `<audio>` and `![…](x.mp4)`
+in slides.md; MP4 and WebM video, M4A, MP4 and WebM audio (MP3 waits for Firefox ESR). Each file
+is stored in the lecture file in pieces of 8 MiB of base64 after the page's script, so no string
+comes near a browser's ceiling; the page joins a file into a `blob:` when a slide first shows it,
+pauses it when the slide is left. `media-limit` in course.yaml, 100 MB by default. The offline
+check allows the media `blob:`s (the author's yes) and fails on a file its browser can't decode;
+the PDF shows a frame and a note; the panel a placeholder. How it works: [media.md](media.md).
+The test course has four small clips recorded in the browser (no ffmpeg here: Chromium's recorder
+records no canvas frames headless, Firefox's does). Not tagged.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**

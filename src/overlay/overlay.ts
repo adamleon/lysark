@@ -21,8 +21,15 @@ const FADE_MS = 160
  * reveals fragments in place, and drives live widgets (plots) per frame.
  * Anchored-mode elements live in a separate AnchorLayer (projected per frame).
  */
+/** what gives a slide's video and audio their files, and pauses them (src/overlay/media.ts) */
+export interface SlideMedia {
+  attach(content: HTMLElement): void
+  detach(content: HTMLElement): void
+}
+
 export class Overlay {
   private readonly host: HTMLElement
+  private readonly media: SlideMedia | undefined
   private content: HTMLElement | null = null
   private live: WidgetHandle[] = []
   private pendingSwap: number | null = null
@@ -30,8 +37,9 @@ export class Overlay {
       reveals issued during the fade window aren't lost (rapid keypresses) */
   private desiredChunks = 1
 
-  constructor(host: HTMLElement) {
+  constructor(host: HTMLElement, media?: SlideMedia) {
     this.host = host
+    this.media = media
   }
 
   /** full slide swap with a fade; visibleChunks counts fragments shown (≥1) */
@@ -41,6 +49,7 @@ export class Overlay {
     const swap = () => {
       this.pendingSwap = null
       this.disposeLive()
+      if (this.content) this.media?.detach(this.content)
       this.content?.remove()
       const built = this.build(slide, this.desiredChunks, ctx)
       this.content = built.el
@@ -53,6 +62,8 @@ export class Overlay {
     }
     if (this.content) {
       this.content.classList.remove('shown')
+      // what plays stops as the slide fades, not after
+      this.media?.detach(this.content)
       this.pendingSwap = window.setTimeout(swap, FADE_MS)
     } else {
       swap()
@@ -144,6 +155,7 @@ export class Overlay {
       }
       content.appendChild(widgetBox)
     }
+    this.media?.attach(content)
     return { el: content, live }
   }
 }

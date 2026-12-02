@@ -90,7 +90,8 @@ jobs:
           cd "$course"
           echo '{"name":"test-course","private":true,"type":"module"}' > package.json
           npm install --omit=dev --no-audit --no-fund "$RUNNER_TEMP"/lysark-*.tgz
-          npx --no lysark build course-files
+          # pieces of 3 KB, so each of its small video and audio files is in several (docs/media.md)
+          LYSARK_PIECE_BYTES=3072 npx --no lysark build course-files
           npx --no lysark check dist/course-files.html
           npx --no lysark editor-build --out-dir editor
           node "$GITHUB_WORKSPACE/scripts/check-test-course.mjs" dist/course-files.html editor

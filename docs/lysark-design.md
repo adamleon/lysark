@@ -352,6 +352,12 @@ opened directly. Full resolution, all interactivity.
 > that reason: textures "embedded inside the GLB" are fetched too, as `GLTFLoader` turns each
 > image into a `blob:` URL, which `ImageBitmapLoader` (its choice in Chrome and Firefox)
 > fetches; and a Draco-compressed GLB can't be "decoded in-memory".
+>
+> **From 2026-12-02** video and audio are built in ([media.md](media.md)): each file in pieces of
+> base64 text after the page's script, which the page joins into a `blob:` address when a slide
+> shows it. That is the one `blob:` the offline check allows (the author's yes, 2026-11-30); the
+> "short low-bitrate video" below is a size limit per lecture, 100 MB unless the course sets
+> another.
 
 - **No `fetch` anywhere at runtime.** All GLB/URDF/textures pre-encoded to base64 constants
   (`scripts/encode-assets.mjs`); robot loaded via `URDFLoader.parse(urdfString)` plus a

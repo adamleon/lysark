@@ -22,7 +22,7 @@ declare module 'virtual:lysark-deck' {
 // (docs/course-files.md), and its logo; the defaults without them. The module also imports
 // the course's custom.css.
 declare module 'virtual:lysark-course' {
-  const settings: import('./course/course-settings').CourseSettings & {
+  const settings: Pick<import('./course/course-settings').CourseSettings, 'language'> & {
     palette: import('./course/theme-file').ThemeBase
     /** the course logo's image address (lysark/logo.svg), or null without one */
     logo: string | null

@@ -17,6 +17,16 @@ describe('compileForEditor', () => {
     expect(html).not.toContain('lysark-image:')
   })
 
+  it("shows a placeholder naming each video and audio, which the panel can't play (docs/media.md)", () => {
+    const [slide] = compileForEditor('---\n---\n![The cell](videos/cell.mp4)\n\n<audio src="audio/intro.m4a" controls></audio>\n')
+    const html = slide.fragments.join('')
+    expect(html).not.toMatch(/<(video|audio)\b/)
+    const shown = [...html.matchAll(/<img src="data:image\/svg\+xml,([^"]+)" alt="([^"]+)">/g)]
+    expect(shown.map((m) => m[2])).toEqual(['video: videos/cell.mp4', 'audio: audio/intro.m4a'])
+    expect(decodeURIComponent(shown[0][1])).toContain('video not played in the preview')
+    expect(decodeURIComponent(shown[0][1])).toContain('it plays in the lecture file')
+  })
+
   it('shows placeholders without a map', () => {
     expect(JSON.stringify(compileForEditor(lecture))).not.toContain('base64')
   })

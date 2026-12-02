@@ -77,7 +77,7 @@ function escapeHtml(s: string): string {
 export function deckModuleCode(engineRoot: string, lectureDir: string): string {
   const slidesPath = join(lectureDir, 'slides.md')
   // a scene file names the engine scene it builds on: the slides then name that one
-  const { slides, objects, models } = compileLecture(readFileSync(slidesPath, 'utf8'), lectureSceneFiles(lectureDir))
+  const { slides, objects, models, media } = compileLecture(readFileSync(slidesPath, 'utf8'), lectureSceneFiles(lectureDir))
   const known = new Set<string>(SCENE_NAMES)
   const used: string[] = []
   for (const slide of slides) {
@@ -100,13 +100,16 @@ export function deckModuleCode(engineRoot: string, lectureDir: string): string {
   // bytes come with the slides (vite-plugin-slides.ts), which always export them.
   const slidesModule = JSON.stringify(normalizePath(slidesPath))
   const loader = models.length > 0
+  // the video and audio list too, only for a lecture with some (docs/media.md)
+  const hasMedia = media.length > 0
+  const named = [...(loader ? ['models'] : []), ...(hasMedia ? ['media'] : [])]
   return [
     `import { defineDeck } from ${engine('src/engine/deck.ts')}`,
     ...imports,
-    loader ? `import slides, { models } from ${slidesModule}` : `import slides from ${slidesModule}`,
+    named.length > 0 ? `import slides, { ${named.join(', ')} } from ${slidesModule}` : `import slides from ${slidesModule}`,
     ...(loader ? [`import { modelLoader } from ${engine('src/scene/models.ts')}`] : []),
     `export default defineDeck({ scenes: { ${entries.join(', ')} }, slides, objects: ${JSON.stringify(placed)}` +
-      `${loader ? ', models: modelLoader(models)' : ''} })`,
+      `${loader ? ', models: modelLoader(models)' : ''}${hasMedia ? ', media' : ''} })`,
   ].join('\n')
 }
 

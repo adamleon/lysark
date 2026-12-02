@@ -473,6 +473,64 @@ html.lysark-classroom #stage {
   margin: 14px 0;
 }
 
+/* Video and audio (docs/media.md): a video as wide as the text at most, as an
+   image is; an audio player the width of the text column. Their controls take
+   clicks, as links do, but not in a reveal step not shown yet. */
+.slide-content video {
+  max-height: 60vh;
+  max-height: 60cqh;
+  border-radius: 6px;
+}
+
+.slide-content audio {
+  display: block;
+  width: min(100%, 420px);
+  margin: 14px 0;
+}
+
+.slide-content video,
+.slide-content audio {
+  pointer-events: auto;
+}
+
+.slide-content .fragment:not(.visible) video,
+.slide-content .fragment:not(.visible) audio,
+.slide-content:not(.shown) video,
+.slide-content:not(.shown) audio {
+  pointer-events: none;
+}
+
+.slide-content.layout-center video,
+.slide-content.layout-center audio {
+  margin-inline: auto;
+}
+
+/* In the PDF (src/overlay/media.ts): a video's frame with a note under it, and
+   audio as a note alone, the logo and the file's name */
+.media-note {
+  display: none;
+}
+
+:root[data-theme='print'] .slide-content audio {
+  display: none;
+}
+
+:root[data-theme='print'] .media-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 14px;
+  font-size: 14px;
+  color: var(--text-dim);
+}
+
+:root[data-theme='print'] .media-note img {
+  display: inline;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+
 /* images are block boxes, so centre the box itself on centred slides */
 .slide-content.layout-center img {
   margin-inline: auto;

@@ -6,6 +6,7 @@ import { SCENE_JOINTS } from '../scenes/joints'
 import { SCENE_NAMES } from '../scenes/registry'
 import type { SceneObject } from '../engine/object-types'
 import { closest } from './closest'
+import { extensionOf, MEDIA_EXTENSIONS, mediaKindOf, mediaType, type MediaKind } from './media-types'
 import type { ModelRef } from './model-types'
 import { lectureObjects, readSceneFiles, type SceneFile } from './scene-files'
 import { slideRanges, splitLines } from './slide-ranges'
@@ -731,10 +732,25 @@ export interface ImageRef {
   slide: string
 }
 
+/** a video or audio file a lecture uses (docs/media.md), as written in its slides.md */
+export interface MediaRef {
+  /** the src as written (HTML entities decoded); relative to slides.md */
+  src: string
+  kind: MediaKind
+  /** id of the first slide that uses it, for error messages */
+  slide: string
+}
+
 export interface CompiledLecture {
   slides: CompiledSlide[]
   /** images[n] fills every `${IMAGE_TOKEN}n` in the slides' HTML */
   images: ImageRef[]
+  /**
+   * media[n] is the file of every `<video>` or `<audio>` with
+   * `${MEDIA_ATTR}="n"` in the slides' HTML, in place of its src; the build
+   * stores the file in the lecture file, and the page gives it back (docs/media.md)
+   */
+  media: MediaRef[]
   /** the scene files' objects, by the base scene they are in (docs/scene-files.md) */
   objects: Record<string, SceneObject[]>
   /**
@@ -746,12 +762,18 @@ export interface CompiledLecture {
 }
 
 export const IMAGE_TOKEN = 'lysark-image:'
+/** the attribute a <video> or <audio> has in place of its src: the number of its file in `media` */
+export const MEDIA_ATTR = 'data-lysark-media'
 
 // a whole <img> tag; a '>' inside a quoted attribute value doesn't end it
 const IMG_TAG = /<img\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi
+// a whole <video> or <audio> opening tag, the same way
+const MEDIA_OPEN = /<(video|audio)\b(?:"[^"]*"|'[^']*'|[^'">])*>/gi
 // one attribute in a tag: its name, and a value quoted either way or unquoted
 const IMG_ATTR = /(\s)([^\s"'>/=]+)(?:(\s*=\s*)("[^"]*"|'[^']*'|[^\s"'=<>`]+))?/g
-const MEDIA_TAG = /<(video|audio|source|iframe|embed|object)\b/i
+// what a slide can't have: a <source> or <track> (a video's file goes in its src),
+// and players of other pages or plug-ins
+const MEDIA_TAG = /<(source|track|iframe|embed|object)\b/i
 // other ways to reference a file, which the build can't inline: an SVG <image>, or a
 // CSS url() that isn't inline data or an in-document #id (SVG markers and gradients)
 const OTHER_IMAGE = /<image\b|<[^>]*\burl\((?!\s*['"]?\s*(?:data:|#))/i
@@ -765,22 +787,107 @@ function decodeEntities(s: string): string {
   })
 }
 
-/** swap image sources for placeholders in one slide's HTML, collecting them */
-function collectImages(slide: CompiledSlide, slideNo: number, images: ImageRef[], index: Map<string, number>): void {
+/** text for a quoted attribute value */
+const escapeAttr = (s: string): string => s.replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`)
+
+/** an attribute's value as written, without its quotes and with HTML entities decoded */
+const attrValue = (value: string): string => decodeEntities(/^["']/.test(value) ? value.slice(1, -1) : value)
+
+/** the files a lecture's media files are refused for, with what to do instead */
+function mediaProblem(src: string, kind: MediaKind): string | undefined {
+  if (/^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith('//')) {
+    return kind === 'video'
+      ? `the video '${src}' is a web address, which the downloaded lecture file can't play. Save the video into the lecture ` +
+          `folder (for example videos/), or link to it with a thumbnail, as for a YouTube video (docs/links.md)`
+      : `the audio '${src}' is a web address, which the downloaded lecture file can't play. Save it into the lecture folder (for example audio/)`
+  }
+  if (mediaType(src, kind)) return undefined
+  if (extensionOf(src) === '.mp3') {
+    return `'${src}' is an MP3, which isn't supported yet (it is to be tried in Firefox ESR first). Save it as .m4a or .webm`
+  }
+  const what = kind === 'video' ? ['a video file', 'a video is'] : ['an audio file', 'audio is']
+  return `'${src}' isn't ${what[0]} the lecture can build in: ${what[1]} one of ${MEDIA_EXTENSIONS[kind].join(', ')}`
+}
+
+/** swap image and media sources for placeholders in one slide's HTML, collecting them */
+function collectFiles(
+  slide: CompiledSlide,
+  slideNo: number,
+  images: ImageRef[],
+  index: Map<string, number>,
+  media: MediaRef[],
+  mediaIndex: Map<string, number>,
+): void {
   const where = `slides: slide ${slideNo} ('${slide.id}')`
+  /** the number of a media file, collected once by its src */
+  const mediaNumber = (src: string, kind: MediaKind): number => {
+    const problem = mediaProblem(src, kind)
+    if (problem) throw new Error(`${where}: ${problem}`)
+    let n = mediaIndex.get(src)
+    if (n === undefined) {
+      n = media.length
+      media.push({ src, kind, slide: slide.id })
+      mediaIndex.set(src, n)
+    }
+    return n
+  }
   const rewrite = (html: string): string => {
     // comments never render: don't refuse or inline what's commented out. Code
     // blocks are safe here, since markdown-it has already escaped their `<!--`.
     html = html.replace(/<!--[\s\S]*?-->/g, '')
-    const media = MEDIA_TAG.exec(html)
-    if (media) {
-      throw new Error(`${where}: <${media[1].toLowerCase()}> can't be built into the lecture file; only images can (lysark-v2.md §7)`)
+    const refused = MEDIA_TAG.exec(html)
+    if (refused) {
+      const tag = refused[1].toLowerCase()
+      throw new Error(
+        tag === 'source' || tag === 'track'
+          ? `${where}: <${tag}> isn't supported: give the <video> or <audio> its one file in src, such as <video src="videos/x.mp4" controls></video>`
+          : `${where}: <${tag}> can't be built into the lecture file; images, video and audio can (docs/media.md)`,
+      )
     }
     if (OTHER_IMAGE.test(html)) {
       throw new Error(
         `${where}: only <img> and Markdown images are built into the lecture file; an SVG <image> or a CSS url() image would be missing offline`,
       )
     }
+    // a <video> or <audio> as HTML: its src is the file, and a video's poster an image
+    html = html.replace(MEDIA_OPEN, (tag, name: string) => {
+      const kind = name.toLowerCase() as MediaKind
+      let found = false
+      const out = tag.replace(IMG_ATTR, (whole, space: string, attrName: string, eq?: string, value?: string) => {
+        const attr = attrName.toLowerCase()
+        if (attr === 'src' && value !== undefined) {
+          found = true
+          return `${space}${MEDIA_ATTR}="${mediaNumber(attrValue(value), kind)}"`
+        }
+        if (attr === 'poster' && value !== undefined && kind === 'video') {
+          const src = attrValue(value)
+          if (/^data:/i.test(src)) return whole
+          let n = index.get(src)
+          if (n === undefined) {
+            n = images.length
+            images.push({ src, slide: slide.id })
+            index.set(src, n)
+          }
+          return `${space}${attrName}${eq}"${IMAGE_TOKEN}${n}"`
+        }
+        return whole
+      })
+      if (!found) {
+        throw new Error(`${where}: a <${kind}> needs its file in src, such as <${kind} src="${kind === 'video' ? 'videos/x.mp4' : 'audio/x.m4a'}" controls></${kind}>`)
+      }
+      return out
+    })
+    // then a Markdown image of a video or audio file is that video or audio, with controls
+    html = html.replace(IMG_TAG, (tag) => {
+      const attrs = new Map([...tag.matchAll(IMG_ATTR)].map((m) => [m[2].toLowerCase(), m[4] === undefined ? '' : attrValue(m[4])]))
+      const src = attrs.get('src')
+      // an MP3 too, so it gets the message about MP3s rather than the one about image types
+      const kind = src === undefined || /^data:/i.test(src) ? undefined : extensionOf(src) === '.mp3' ? 'audio' : mediaKindOf(src)
+      if (!kind || src === undefined) return tag
+      const label = attrs.get('alt') || attrs.get('title')
+      const n = mediaNumber(src, kind)
+      return `<${kind} ${MEDIA_ATTR}="${n}" controls${label ? ` aria-label="${escapeAttr(label)}"` : ''}></${kind}>`
+    })
     return html.replace(IMG_TAG, (tag) =>
       tag.replace(IMG_ATTR, (whole, space: string, name: string, eq?: string, value?: string) => {
         const attr = name.toLowerCase()
@@ -823,6 +930,8 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
   const out: CompiledSlide[] = []
   const images: ImageRef[] = []
   const imageIndex = new Map<string, number>()
+  const media: MediaRef[] = []
+  const mediaIndex = new Map<string, number>()
   // A scene may span more than one run as long as only scene-less slides sit
   // between the runs — the runtime suspends the scene on the way out and restores
   // its serialized state on re-entry (§4.1). What stays forbidden is interleaving
@@ -1017,7 +1126,7 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
       ...(trajectory ? { trajectory } : {}),
       fragments: fragments.length > 0 ? fragments : [''],
     }
-    collectImages(slide, slideNo, images, imageIndex)
+    collectFiles(slide, slideNo, images, imageIndex, media, mediaIndex)
     out.push(slide)
   })
 
@@ -1025,5 +1134,5 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
   // from the one file of that base that has any (readSceneFiles)
   const running = new Set(out.map((slide) => slide.scene))
   const models = [...scenes.values()].filter((file) => running.has(file.base)).flatMap((file) => file.models)
-  return { slides: out, images, objects: lectureObjects(scenes), models }
+  return { slides: out, images, media, objects: lectureObjects(scenes), models }
 }

@@ -57,8 +57,8 @@ describe('compileLecture images (lysark-v2.md step 2)', () => {
     expect(images).toEqual([{ src: 'https://example.com/x.png', slide: 'a' }])
   })
 
-  it('refuses video and srcset with a message naming the slide', () => {
-    expect(() => compileLecture(one('<video src="v.mp4"></video>'))).toThrow(/slide 1 \('a'\).*<video>/)
+  it('refuses another page in a frame, and srcset, with a message naming the slide (video and audio: media.test.ts)', () => {
+    expect(() => compileLecture(one('<iframe src="https://example.org"></iframe>'))).toThrow(/slide 1 \('a'\).*<iframe>/)
     expect(() => compileLecture(one('<img src="a.png" srcset="a2.png 2x">'))).toThrow(/srcset/)
     expect(() => compileLecture(one('<img alt="a > b" srcset="x 2x" src="y.png">'))).toThrow(/srcset/)
   })

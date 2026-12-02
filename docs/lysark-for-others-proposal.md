@@ -281,7 +281,9 @@ same, `lysark check`, and the editor checks in Chromium and Firefox.
    panel's own loading page waits for the next extension release. *Built 2026-11-30; the
    course's logo is a file, `lysark/logo.svg`, in the lower right corner of every slide (the
    author's choice), with no setting needed.*
-9. **Links, YouTube, video and audio** (hours, then several days). Clickable links; the YouTube
+9. **Links, YouTube, video and audio** (hours, then several days). *Built 2026-11-30 (links,
+   YouTube) and 2026-12-02 (video and audio, docs/media.md); a limit above 100 MB still waits for
+   the 8 GB laptop and Safari.* Clickable links; the YouTube
    element; embedded media as above, with the offline check's `blob:` exception (the author's yes
    first) and a CI probe that the videos decode. Tried on an 8 GB laptop and in Safari before a
    limit above 100 MB is promised.

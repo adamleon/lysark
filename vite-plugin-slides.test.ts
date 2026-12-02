@@ -38,9 +38,12 @@ async function transform(md: string, path: string, watched: string[] = []): Prom
   const { code } = await (plugin.transform as Transform).call({ addWatchFile: (f: string) => watched.push(f) }, md, path)
   return code
 }
-/** the slides module's two exports, by running its code */
-function run(code: string): { slides: unknown[]; models: Record<string, string> } {
-  const body = code.replace('export const models =', 'const models =').replace('export default', 'return { models, slides: ')
+/** the slides module's three exports, by running its code */
+function run(code: string): { slides: unknown[]; models: Record<string, string>; media: unknown[] } {
+  const body = code
+    .replace('export const models =', 'const models =')
+    .replace('export const media =', 'const media =')
+    .replace('export default', 'return { models, media, slides: ')
   return new Function(`${body} }`)()
 }
 
@@ -510,5 +513,70 @@ describe('models in the build (docs/scene-files.md, "Models")', () => {
         rmSync(agilus)
       }
     })
+  })
+})
+
+describe('video and audio in the build (docs/media.md)', () => {
+  /** a course with one lecture, its slides.md and these files, and the slides plugin's work on it */
+  async function build(md: string, files: Record<string, Buffer | string>, command: 'build' | 'serve' = 'build') {
+    const root = mkdtempSync(join(tmpdir(), 'lysark-media-'))
+    const dir = join(root, 'lectures', 'm1')
+    for (const [path, bytes] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, path)), { recursive: true })
+      writeFileSync(join(root, path), bytes)
+    }
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'slides.md'), md)
+    const plugin = slidesPlugin({ courseRoot: root })
+    ;(plugin.configResolved as (c: { command: string }) => void)({ command })
+    const emitted: Array<{ fileName: string; source: string }> = []
+    const context = { addWatchFile: () => {}, emitFile: (f: { fileName: string; source: string }) => emitted.push(f) }
+    try {
+      const { code } = await (plugin.transform as Transform).call(context, md, join(dir, 'slides.md'))
+      return { root, dir, ...run(code), emitted }
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  }
+
+  it('lists each file once, by its number in the slides, and the files to store in pieces', async () => {
+    const md = '---\nid: a\n---\n![clip](videos/a.mp4)\n\n<audio src="audio/b.m4a" controls></audio>\n\n<video src="./videos/a.mp4"></video>\n'
+    const out = await build(md, { 'lectures/m1/videos/a.mp4': Buffer.alloc(10), 'lectures/m1/audio/b.m4a': Buffer.alloc(20) })
+    // numbered as the compiler meets them (HTML tags, then Markdown), each file stored once
+    expect(out.media).toEqual([
+      { name: 'audio/b.m4a', type: 'audio/mp4', store: 0, pieces: 1 },
+      { name: './videos/a.mp4', type: 'video/mp4', store: 1, pieces: 1 },
+      { name: 'videos/a.mp4', type: 'video/mp4', store: 1, pieces: 1 },
+    ])
+    expect(out.emitted.map((f) => f.fileName)).toEqual(['lysark-media.json'])
+    expect(JSON.parse(out.emitted[0].source).map((f: string) => f.replace(/\\/g, '/').split('/lectures/')[1])).toEqual([
+      'm1/audio/b.m4a',
+      'm1/videos/a.mp4',
+    ])
+  })
+
+  it('gives lysark dev the files on the dev server, and stores nothing', async () => {
+    const out = await build('---\n---\n![](videos/a.webm)\n', { 'lectures/m1/videos/a.webm': Buffer.alloc(5) }, 'serve')
+    expect(out.media).toHaveLength(1)
+    expect((out.media[0] as { url: string }).url).toMatch(/^\/@fs\/.*\/lectures\/m1\/videos\/a\.webm$/)
+    expect(out.emitted).toEqual([])
+  })
+
+  it("finds a file as an image is found, and stops at the course's media-limit", async () => {
+    await expect(build('---\nid: a\n---\n![](videos/gone.mp4)\n', {})).rejects.toThrow("m1/slides.md, slide 'a': the video 'videos/gone.mp4' was not found")
+    const big = { 'lectures/m1/videos/a.mp4': Buffer.alloc(600_000), 'lectures/m1/videos/b.mp4': Buffer.alloc(600_000) }
+    const md = '---\nid: a\n---\n![](videos/a.mp4)\n\n---\nid: b\n---\n![](videos/b.mp4)\n'
+    await expect(build(md, { ...big, 'lysark/course.yaml': 'media-limit: 1\n' })).rejects.toThrow(
+      "m1/slides.md, slide 'b': with this video, the lecture's video and audio come to 1.2 MB, more than the course's limit of 1 MB " +
+        '(media-limit in lysark/course.yaml). Make the files smaller, or raise the limit there, such as media-limit: 100',
+    )
+    expect((await build(md, { ...big, 'lysark/course.yaml': 'media-limit: off\n' })).media).toHaveLength(2)
+    expect((await build(md, big)).media).toHaveLength(2) // 100 MB by default
+  })
+
+  it('leaves a lecture without video or audio as it was', async () => {
+    const out = await build('---\n---\n# Text\n', {})
+    expect(out.media).toEqual([])
+    expect(out.emitted).toEqual([])
   })
 })

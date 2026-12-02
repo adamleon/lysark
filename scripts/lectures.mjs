@@ -2,10 +2,11 @@
 // JavaScript: Node won't run TypeScript from inside node_modules, so the
 // TypeScript parts (compiler, Vite plugins) are reached through Vite, which
 // compiles vite.config.ts and what it imports (lysark-v2.md §3).
-import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { MEDIA_MANIFEST, readManifest, writePageWithMedia } from './media-pieces.mjs'
 
 export const ENGINE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const CONFIG_FILE = join(ENGINE_ROOT, 'vite.config.ts')
@@ -66,7 +67,11 @@ export async function buildLecture(lecture, outFile, { quiet = false } = {}) {
       build: { outDir: tmp, emptyOutDir: true },
     })
     mkdirSync(dirname(resolve(outFile)), { recursive: true })
-    copyFileSync(join(tmp, 'index.html'), outFile)
+    // the lecture's video and audio, stored in pieces after the page's script
+    // (media-pieces.mjs, docs/media.md); a lecture without them is the page alone
+    const media = existsSync(join(tmp, MEDIA_MANIFEST)) ? readManifest(join(tmp, MEDIA_MANIFEST)) : []
+    if (media.length > 0) writePageWithMedia(readFileSync(join(tmp, 'index.html'), 'utf8'), media, outFile)
+    else copyFileSync(join(tmp, 'index.html'), outFile)
   } finally {
     rmSync(tmp, { recursive: true, force: true })
   }

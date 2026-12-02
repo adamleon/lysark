@@ -1,4 +1,4 @@
-import { compileLecture, IMAGE_TOKEN } from '../compiler/compile-slides'
+import { compileLecture, IMAGE_TOKEN, MEDIA_ATTR, type MediaRef } from '../compiler/compile-slides'
 import type { CompiledSlide } from '../engine/slide-types'
 
 /**
@@ -14,13 +14,38 @@ export function compileForEditor(
   images: Record<string, string> = {},
   sceneFiles: Record<string, string> = {},
 ): CompiledSlide[] {
-  const { slides, images: refs } = compileLecture(text, sceneFiles)
+  const { slides, images: refs, media } = compileLecture(text, sceneFiles)
+  // the panel can't play video or audio (its page has no media-src): each is a
+  // placeholder naming its file, which plays in the lecture file (docs/media.md)
+  const placeholders = (html: string) => html.replace(MEDIA_ELEMENT, (_, kind: string, n: string) => mediaPlaceholder(media[Number(n)], kind))
+  for (const slide of slides) {
+    slide.fragments = slide.fragments.map(placeholders)
+    for (const a of slide.anchored) {
+      if (a.kind === 'label') a.html = placeholders(a.html)
+      else a.symbolHtml = placeholders(a.symbolHtml)
+    }
+  }
   return JSON.parse(
     JSON.stringify(slides).replace(new RegExp(`${IMAGE_TOKEN}(\\d+)`, 'g'), (_, n: string) => {
       const src = refs[Number(n)].src
       return images[src] ?? imagePlaceholder(src)
     }),
   )
+}
+
+/** a <video> or <audio> as the compiler writes it, up to its end tag */
+const MEDIA_ELEMENT = new RegExp(String.raw`<(video|audio)\b[^>]*\b${MEDIA_ATTR}="(\d+)"[^>]*>[\s\S]*?<\/\1>`, 'gi')
+
+function mediaPlaceholder(ref: MediaRef | undefined, kind: string): string {
+  const name = (ref?.src ?? '').replace(/[<>&"']/g, '')
+  const what = kind.toLowerCase() === 'video' ? 'video' : 'audio'
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="120" viewBox="0 0 320 120">` +
+    `<rect width="320" height="120" rx="8" fill="#8a8f98" fill-opacity="0.25" stroke="#8a8f98"/>` +
+    `<text x="160" y="48" text-anchor="middle" font-family="system-ui" font-size="14" fill="#8a8f98">${what} not played in the preview</text>` +
+    `<text x="160" y="70" text-anchor="middle" font-family="system-ui" font-size="12" fill="#8a8f98">${name}</text>` +
+    `<text x="160" y="92" text-anchor="middle" font-family="system-ui" font-size="12" fill="#8a8f98">it plays in the lecture file</text></svg>`
+  return `<img src="data:image/svg+xml,${encodeURIComponent(svg)}" alt="${what}: ${name}">`
 }
 
 function imagePlaceholder(src: string): string {

@@ -4,7 +4,10 @@ A course with its own files in `lysark/` set away from the defaults, so engine C
 what a course builds (docs/course-files.md): `course.yaml` (the language nb), `theme.yaml` (an
 accent, a plot colour, a headings font and the PDF's accent) and `custom.css` (the plot colour
 again, which must win, a rule, and two images over Vite's 4 kB inline limit, `lysark/mark.svg`
-and `assets/stripe.svg`), and a logo, `logo.svg`. CI copies this folder, installs the packed engine
+and `assets/stripe.svg`), and a logo, `logo.svg`. Its lecture has video and audio
+(docs/media.md): `videos/clip.mp4` (H.264), `videos/clip.webm` (VP8), `audio/tone.m4a` (AAC) and
+`audio/tone.webm` (Opus), each two seconds and a few kilobytes, recorded in the browser. CI builds
+it with `LYSARK_PIECE_BYTES=3072`, so each file is stored in several pieces. CI copies this folder, installs the packed engine
 into it as a course installs it, builds the `course-files` lecture and the editor runtime, and
 runs `scripts/check-test-course.mjs` on them.
 

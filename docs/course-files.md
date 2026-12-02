@@ -23,6 +23,7 @@ of the browser's own.
 ```yaml
 # lysark/course.yaml
 language: nb
+media-limit: 200
 ```
 
 - **`language`**: the language of the engine's own words, `en` (English, the default) or `nb`
@@ -36,6 +37,9 @@ language: nb
 
   Words written in the slides stay as written. The presenter's keyboard help, the debug panel
   (d) and the editor panel stay in English: they are the lecturer's tools, not the lecture.
+- **`media-limit`**: the most megabytes of video and audio one lecture may build in, 100 by
+  default, or `off` for no limit ([media.md](media.md), "The size limit"). The PDF's note about
+  a video or audio is in the course's language too.
 
 AIS2105's course.yaml says `nb`, so its lectures keep the words they have always had. Before
 this setting the engine's words were a mix: the robotics widgets' in Norwegian, everything else
@@ -44,11 +48,10 @@ in English. The engine's demo lecture has none of those widgets, so it looks as 
 A mistake stops the build, with the file and the line, as a mistake in `slides.md` does:
 
 ```
-lysark/course.yaml, line 2: 'langauge' isn't a course setting. Did you mean 'language'? The only one is: language
+lysark/course.yaml, line 2: 'langauge' isn't a course setting. Did you mean 'language'? They are: language, media-limit
 lysark/course.yaml, line 2: language 'no' isn't one the engine's words come in. Did you mean 'nb'? The languages are: en (English), nb (Norwegian Bokmål)
+lysark/course.yaml, line 3: media-limit is '200MB': give the most megabytes of video and audio one lecture may build in, such as media-limit: 200, or media-limit: off for no limit
 ```
-
-The setting to come from a later step lives here too: the size limit for video (step 9).
 
 ## The course logo: lysark/logo.svg
 

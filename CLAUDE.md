@@ -45,7 +45,8 @@ Section numbers refer to docs/lysark-design.md.
 
 - The student-offline build must run double-clicked from `file://`: no runtime `fetch`, no dynamic
   `import()`, no workers-from-URL, no CDN references — anywhere. Assets load from strings with
-  `parse()`-style loader APIs only. See §9.
+  `parse()`-style loader APIs only. See §9. The one `blob:` allowed is video and audio the page
+  joins from its own pieces (docs/media.md).
 - At most one scene's GPU resources alive at a time; render loop fully stopped on scene-less
   slides. See §4.1.
 - Text is never rendered inside the WebGL scene. See §4.2.

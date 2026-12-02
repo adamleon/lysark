@@ -1,4 +1,5 @@
 import type { ModelLoader, SceneObject } from './object-types'
+import type { MediaEntry } from '../overlay/media'
 import type { CompiledSlide } from './slide-types'
 import type { SceneModule } from './scene-types'
 
@@ -13,6 +14,11 @@ export interface Deck {
    * lecture file (vite-plugin-lecture.ts)
    */
   models?: ModelLoader
+  /**
+   * the lecture's video and audio files, by their number in the slides' HTML
+   * (docs/media.md); only a deck with some has them
+   */
+  media?: MediaEntry[]
 }
 
 /** deck manifest (spec §7): static imports only — no dynamic import() (§9b) */

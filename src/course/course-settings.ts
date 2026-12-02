@@ -13,11 +13,16 @@ export const COURSE_FILE = 'lysark/course.yaml'
 export interface CourseSettings {
   /** the language of the engine's own words (src/course/language.js) */
   language: Language
+  /**
+   * the most megabytes of video and audio one lecture may build in, or 'off'
+   * for no limit (docs/media.md); 100 when the file doesn't say
+   */
+  mediaLimit: number | 'off'
 }
 
-export const DEFAULT_SETTINGS: CourseSettings = { language: 'en' }
+export const DEFAULT_SETTINGS: CourseSettings = { language: 'en', mediaLimit: 100 }
 
-const KEYS = ['language'] as const
+const KEYS = ['language', 'media-limit'] as const
 
 const languageList = (): string => LANGUAGES.map((l) => `${l} (${LANGUAGE_NAMES[l]})`).join(', ')
 
@@ -43,6 +48,20 @@ export function readCourseSettings(text: string, path = COURSE_FILE): CourseSett
       )
     }
     settings.language = value as Language
+  }
+
+  const limit = pairs.get('media-limit')
+  if (limit && !isEmpty(limit.value)) {
+    const value = isScalar(limit.value) ? limit.value.value : undefined
+    if (value === 'off') settings.mediaLimit = 'off'
+    else if (typeof value === 'number' && Number.isFinite(value) && value > 0) settings.mediaLimit = value
+    else {
+      file.fail(
+        limit.value,
+        `media-limit is '${String(value)}': give the most megabytes of video and audio one lecture may build in, ` +
+          `such as media-limit: 200, or media-limit: off for no limit`,
+      )
+    }
   }
   return settings
 }

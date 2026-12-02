@@ -101,7 +101,8 @@ export function coursePlugin({ courseRoot, engineRoot }: { courseRoot: string; e
       // a watched file as an import of the module, and one that doesn't exist
       // (a course without course.yaml) stopped the deck from loading at all.
       // configureServer below watches the files instead.
-      const settings = { ...courseSettings(courseRoot), palette: courseTheme(courseRoot).base }
+      // what the page needs; the media limit is the build's (vite-plugin-slides.ts)
+      const settings = { language: courseSettings(courseRoot).language, palette: courseTheme(courseRoot).base }
       const lines: string[] = []
       if (existsSync(custom)) lines.push(`import ${JSON.stringify(normalizePath(custom))}`)
       // the logo as an image address: built into the lecture file (and the

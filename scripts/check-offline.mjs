@@ -66,11 +66,19 @@ export async function checkOffline(file) {
       if (msg.type() === 'error') consoleErrors.push(msg.text())
     })
     page.on('pageerror', (err) => pageErrors.push(err.message))
+    let mediaBlobs = 0
     page.on('request', (req) => {
       // the document itself and inlined data: URIs are expected; anything else
-      // (http(s), a sibling file, blob:) means an external dependency leaked in
+      // (http(s), a sibling file, blob:) means an external dependency leaked in.
+      // The one blob: allowed is a video or audio the page joined from its own
+      // pieces (docs/media.md, the author's yes of 2026-11-30); a texture or a
+      // script from a blob: still fails, as since scene-file step 9.
       const url = req.url()
       if (url === fileUrl || url.startsWith('data:')) return
+      if (url.startsWith('blob:') && req.resourceType() === 'media') {
+        mediaBlobs++
+        return
+      }
       requests.push(`${req.method()} ${url}`)
     })
 
@@ -102,11 +110,37 @@ export async function checkOffline(file) {
     }
     const slideCount = await page.evaluate(() => window.__lysark.engine.slideCount)
     const sceneless = []
+    // every video and audio: on its slide, each must load or fail (a file this
+    // browser can't decode logs an error, which fails the check): the probe
+    // that CI's browser plays what the lecture has (docs/media.md)
+    let mediaShown = 0
+    const waitForMedia = async (n) => {
+      // as many as the slide has, once the overlay has it in place (a scene's
+      // crossfade can hold the slide back)
+      const count = await page.evaluate(() => (window.__lysark.engine.current.fragments.join('').match(/data-lysark-media="/g) ?? []).length)
+      if (count === 0) return
+      mediaShown += count
+      const placed = await page
+        .waitForFunction((count) => document.querySelectorAll('.slide-content.shown video, .slide-content.shown audio').length >= count, count, {
+          timeout: 15000,
+        })
+        .then(() => true)
+        .catch(() => false)
+      if (!placed) pageErrors.push(`slide ${n + 1}: its ${count} video and audio weren't on the page within 15 s`)
+      const settled = await page
+        .waitForFunction(() => window.__lysark.media?.settled() !== false, null, { timeout: 30000 })
+        .then(() => true)
+        .catch(() => false)
+      if (!settled) pageErrors.push(`slide ${n + 1}: its video or audio didn't load within 30 s`)
+    }
     for (let i = 0; i < slideCount; i++) {
+      // a slide's video and audio are given their files as it is built, in
+      // every reveal step, so stepping the slides is enough
       await page.evaluate((n) => window.__lysark.engine.goTo(n, 'forward'), i)
       await page.waitForTimeout(450) // transition + a few frames
       if (await page.evaluate(() => window.__lysark.engine.current.scene === undefined)) sceneless.push(i)
       else await lookForThreeLut()
+      await waitForMedia(i)
     }
     // and back across every boundary (suspend/restore paths)
     for (let i = slideCount - 2; i >= 0; i--) {
@@ -162,6 +196,7 @@ export async function checkOffline(file) {
       `console errors: ${consoleErrors.length}`,
       `uncaught exceptions: ${pageErrors.length}`,
       `external/network requests: ${requests.length}`,
+      ...(mediaShown > 0 ? [`video and audio: ${mediaShown} shown, played from ${mediaBlobs} blob: address${mediaBlobs === 1 ? '' : 'es'} the page made`] : []),
       `KaTeX @font-face rules: ${katexFaces} (expect ≥ ${MIN_KATEX_FACES})`,
       gpu.line,
       ...consoleErrors.map((e) => `  console.error: ${e}`),

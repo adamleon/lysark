@@ -40,14 +40,14 @@ const transform = (root: string, id: string) =>
 describe("a course's lysark/ folder in the build", () => {
   it('gives the defaults without a course.yaml', () => {
     const root = course({})
-    expect(courseSettings(root)).toEqual({ language: 'en' })
+    expect(courseSettings(root)).toEqual({ language: 'en', mediaLimit: 100 })
     expect(transformHtml(root)).toContain('<html lang="en">')
     expect(courseModule(root)).toBe('export default Object.assign({"language":"en","palette":"dark"}, { logo: null })')
   })
 
   it("puts the course's language on the page", () => {
     const root = course({ 'lysark/course.yaml': 'language: nb\n' })
-    expect(courseSettings(root)).toEqual({ language: 'nb' })
+    expect(courseSettings(root)).toEqual({ language: 'nb', mediaLimit: 100 })
     expect(transformHtml(root)).toContain('<html lang="nb">')
   })
 

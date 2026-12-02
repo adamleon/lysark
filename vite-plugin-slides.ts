@@ -2,9 +2,12 @@ import { normalizePath, type Plugin, type ViteDevServer } from 'vite'
 import { constants } from 'node:buffer'
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { compileLecture, IMAGE_TOKEN, type ImageRef, type ModelRef } from './src/compiler/compile-slides'
+import { compileLecture, IMAGE_TOKEN, type ImageRef, type MediaRef, type ModelRef } from './src/compiler/compile-slides'
 import { IMAGE_TYPES } from './src/compiler/image-types'
 import { modelReadWay, modelSizeProblem, modelWhere } from './src/compiler/model-types'
+import { mediaType, type MediaKind } from './src/compiler/media-types'
+import { MEDIA_MANIFEST, pieceCount } from './scripts/media-pieces.mjs'
+import { courseSettings } from './vite-plugin-course'
 import { checkModel } from './src/scene/model-check'
 
 /**
@@ -55,7 +58,35 @@ function segmentsOf(path: string): string[] {
 }
 
 /** the files a lecture builds in, each named by a path from the lecture folder */
-export type FileKind = 'image' | 'model'
+export type FileKind = 'image' | 'model' | 'video' | 'audio'
+
+/** what resolveFile says about a file a slide names (an image, a video, audio), and how it reads its path */
+function slideFileWords(noun: string, folder: string) {
+  return {
+    spellings(src: string) {
+      // markdown-it percent-encodes the path (a space becomes %20): try both spellings
+      const spellings = [src]
+      try {
+        const decoded = decodeURI(src)
+        if (decoded !== src) spellings.push(decoded)
+      } catch {
+        // not valid percent-encoding: the path is literal
+      }
+      return spellings.map((s) => s.split(/[?#]/)[0])
+    },
+    outside: (src: string) =>
+      `the ${noun} '${src}' is outside the lecture folder. Copy it into the lecture folder ` +
+      `(for example ${folder}), or into the course's assets/ folder if several lectures use it.`,
+    wrongCase: (src: string, onDisk: string) =>
+      `the ${noun} '${src}' has the wrong capital letters: on disk the name is '${onDisk}'. ` +
+      `Letter case must match, because the course is built on Linux. Fix the path in slides.md, ` +
+      `or rename '${onDisk}' with git mv (renaming only the case in Explorer is invisible to git).`,
+    wrongFolder: (src: string, onDisk: string) =>
+      `the ${noun} '${src}' is in the course's assets folder, which on disk is named '${onDisk}'. It must be named 'assets', ` +
+      `because the course is built on Linux. Rename the folder with git mv (renaming only the case in Explorer is invisible to git).`,
+    notFound: (src: string, looked: string) => `the ${noun} '${src}' was not found (looked for ${looked}).`,
+  }
+}
 
 /**
  * How resolveFile reads each kind's path, and what it says when the file
@@ -74,30 +105,9 @@ const FILE_KINDS: Record<
     notFound(src: string, looked: string, fix?: string): string
   }
 > = {
-  image: {
-    spellings(src) {
-      // markdown-it percent-encodes the path (a space becomes %20): try both spellings
-      const spellings = [src]
-      try {
-        const decoded = decodeURI(src)
-        if (decoded !== src) spellings.push(decoded)
-      } catch {
-        // not valid percent-encoding: the path is literal
-      }
-      return spellings.map((s) => s.split(/[?#]/)[0])
-    },
-    outside: (src) =>
-      `the image '${src}' is outside the lecture folder. Copy it into the lecture folder ` +
-      `(for example images/), or into the course's assets/ folder if several lectures use it.`,
-    wrongCase: (src, onDisk) =>
-      `the image '${src}' has the wrong capital letters: on disk the name is '${onDisk}'. ` +
-      `Letter case must match, because the course is built on Linux. Fix the path in slides.md, ` +
-      `or rename '${onDisk}' with git mv (renaming only the case in Explorer is invisible to git).`,
-    wrongFolder: (src, onDisk) =>
-      `the image '${src}' is in the course's assets folder, which on disk is named '${onDisk}'. It must be named 'assets', ` +
-      `because the course is built on Linux. Rename the folder with git mv (renaming only the case in Explorer is invisible to git).`,
-    notFound: (src, looked) => `the image '${src}' was not found (looked for ${looked}).`,
-  },
+  image: slideFileWords('image', 'images/'),
+  video: slideFileWords('video', 'videos/'),
+  audio: slideFileWords('audio', 'audio/'),
   model: {
     // a scene file's path is plain text, taken as written (docs/scene-files.md, "Models")
     spellings: (src) => [src],
@@ -268,6 +278,44 @@ export function resolveImage(
 }
 
 /**
+ * The video or audio file a <video> or <audio> names (resolveFile), with the
+ * same checks of its path as an image's; the compiler has already checked its
+ * type and refused web addresses (docs/media.md).
+ */
+export function resolveMedia(
+  media: MediaRef,
+  slidesPath: string,
+  courseRoot: string,
+  onMissing?: (paths: string[]) => void,
+): string {
+  const where = `${basename(dirname(slidesPath))}/slides.md, slide '${media.slide}'`
+  const { src, kind } = media
+  const example = kind === 'video' ? 'videos/x.mp4' : 'audio/x.m4a'
+  if (/^[a-z]:(?:[\\/]|%5c)/i.test(src)) {
+    throw new Error(`${where}: the ${kind} '${src}' is an absolute path on this computer. Give the path relative to slides.md, such as ${example}.`)
+  }
+  if (/\\|%5c/i.test(src)) {
+    throw new Error(`${where}: the ${kind} '${src}' contains a backslash. Use / in paths, such as ${example}.`)
+  }
+  if (src.startsWith('/')) {
+    throw new Error(`${where}: the ${kind} '${src}' starts with '/'. Give the path relative to slides.md, such as ${example}.`)
+  }
+  return resolveFile(kind, src, where, dirname(slidesPath), courseRoot, onMissing)
+}
+
+/** megabytes, as the size limits say them */
+const megabytes = (bytes: number): string => `${(bytes / 1e6).toFixed(1)} MB`
+
+/** what is wrong with the lecture's video and audio coming to `total` bytes, or null (media-limit, docs/media.md) */
+export function mediaTotalProblem(total: number, limit: number | 'off', kind: MediaKind): string | null {
+  if (limit === 'off' || total <= limit * 1e6) return null
+  return (
+    `with this ${kind}, the lecture's video and audio come to ${megabytes(total)}, more than the course's limit of ${limit} MB ` +
+    `(media-limit in lysark/course.yaml). Make the files smaller, or raise the limit there, such as media-limit: ${Math.ceil(total / 1e8) * 100}`
+  )
+}
+
+/**
  * The text of a lecture's scene files (`scenes/*.yaml` and `.yml`), by path
  * relative to the lecture folder, for the compiler, which never reads files
  * (docs/scene-files.md).
@@ -402,9 +450,15 @@ export function slidesPlugin({ courseRoot }: { courseRoot: string }): Plugin {
     return true
   }
 
+  let command: 'build' | 'serve' = 'build'
+
   return {
     name: 'lysark-slides',
     enforce: 'pre',
+
+    configResolved(config) {
+      command = config.command
+    },
 
     configureServer(devServer) {
       server = devServer
@@ -428,7 +482,7 @@ export function slidesPlugin({ courseRoot }: { courseRoot: string }): Plugin {
       }
       track(join(lectureDir, 'scenes'), id)
       if (server) server.watcher.add(existsSync(join(lectureDir, 'scenes')) ? join(lectureDir, 'scenes') : lectureDir)
-      const { slides, images, models } = compileLecture(code, sceneFiles)
+      const { slides, images, models, media } = compileLecture(code, sceneFiles)
       // an image or model file the lecture uses: changing it rebuilds the slides
       const watch = (file: string) => {
         this.addWatchFile(file)
@@ -467,8 +521,37 @@ export function slidesPlugin({ courseRoot }: { courseRoot: string }): Plugin {
       const modelFiles = await readModels(models, lectureDir, courseRoot, watch, watchMissing)
       const modelConsts = modelFiles.map(({ base64 }, k) => `const M${k} = ${JSON.stringify(base64)}\n`).join('')
       const modelEntries = modelFiles.flatMap(({ srcs }, k) => srcs.map((src) => `${JSON.stringify(src)}: M${k}`))
+      // the video and audio files (docs/media.md): each found and stored once,
+      // their total within the course's media-limit. The page gets them in the
+      // slides' `media`, by their number in the slides' HTML: in the lecture
+      // file, the number of the file's pieces after the page's script
+      // (scripts/media-pieces.mjs, which buildLecture writes from the list
+      // emitted here); in lysark dev, the file's address on the dev server.
+      const stored: string[] = []
+      let total = 0
+      const limit = media.length > 0 ? courseSettings(courseRoot).mediaLimit : 'off'
+      const mediaEntries = media.map((ref) => {
+        const file = resolveMedia(ref, id, courseRoot, watchMissing)
+        watch(file)
+        let store = stored.indexOf(file)
+        if (store < 0) {
+          store = stored.push(file) - 1
+          total += statSync(file).size
+          const tooMuch = mediaTotalProblem(total, limit, ref.kind)
+          if (tooMuch) throw new Error(`${basename(lectureDir)}/slides.md, slide '${ref.slide}': ${tooMuch}`)
+        }
+        const type = mediaType(ref.src, ref.kind)!
+        return command === 'serve'
+          ? { name: ref.src, type, url: `/@fs/${normalizePath(file).replace(/^\//, '')}` }
+          : { name: ref.src, type, store, pieces: pieceCount(statSync(file).size) }
+      })
+      if (command === 'build' && stored.length > 0) {
+        this.emitFile({ type: 'asset', fileName: MEDIA_MANIFEST, source: JSON.stringify(stored) })
+      }
       return {
-        code: `${consts}${modelConsts}export const models = {${modelEntries.join(', ')}}\nexport default ${json}`,
+        code:
+          `${consts}${modelConsts}export const models = {${modelEntries.join(', ')}}\n` +
+          `export const media = ${JSON.stringify(mediaEntries)}\nexport default ${json}`,
         map: null,
       }
     },

@@ -30,6 +30,7 @@ import { initTheme, themeColor } from './theme'
 import { mountStage } from './stage'
 import { createBusyMark } from './overlay/busy-mark'
 import { createCourseLogo } from './overlay/course-logo'
+import { MediaStore } from './overlay/media'
 // last: the course's settings, and its custom.css, whose rules must come after
 // every other stylesheet (vite-plugin-course.ts, docs/course-files.md)
 import course from 'virtual:lysark-course'
@@ -302,7 +303,14 @@ function applyCameraSpec(
 // ---------------------------------------------------------------------------
 
 const overlayHost = document.getElementById('overlay-layer')!
-const overlay = new Overlay(overlayHost)
+// the lecture's video and audio (docs/media.md): joined from the lecture file's
+// pieces when a slide first shows one, with the loading indicator meanwhile
+let mediaJoining = false
+const media = new MediaStore(deck.media ?? [], (on) => {
+  mediaJoining = on
+  ensureTicking()
+})
+const overlay = new Overlay(overlayHost, media)
 
 // anchored labels get their own inset layer so per-frame projection never
 // disturbs the screen-mode slide content (§4.2)
@@ -737,6 +745,9 @@ window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable]')) {
     return
   }
+  // a video or audio with focus (its controls were used) plays and pauses on
+  // Space; the arrows and Page keys still change the slide (docs/media.md)
+  if (e.key === ' ' && e.target instanceof HTMLMediaElement) return
   if (e.ctrlKey || e.metaKey || e.altKey) return
   // presenter modals + Home/End/o/f/? claim their keys first
   if (presenter.handleKey(e)) {
@@ -761,7 +772,7 @@ window.addEventListener('keydown', (e) => {
 // the keyboard-only flow, and a MOVED touch is left to OrbitControls — so
 // touch-drag still orbits the camera while a clean tap navigates. Interactive UI
 // (widgets, debug panel, presenter modals) is excluded so its controls stay tappable.
-const NAV_IGNORE = 'a, input, textarea, select, button, [contenteditable], .slide-widgets, .panel, .overview, .help-card'
+const NAV_IGNORE = 'a, video, audio, input, textarea, select, button, [contenteditable], .slide-widgets, .panel, .overview, .help-card'
 let tapX = 0
 let tapY = 0
 let tapNav = false
@@ -922,6 +933,7 @@ document.getElementById('overlay-layer')!.appendChild(panel)
   sceneManager,
   anchorLayer,
   overlay,
+  media,
   presenter,
   stepIdle: (now: number) => stepIdle(now),
   getTrajS: () => trajS,
@@ -982,7 +994,7 @@ function frame(now: number, dt: number): void {
   // fade-in"); the label just tracks the still-moving node (§4.2, §5).
   const anchorsRevealed = idleSpecs ? !cameraCtl.active : settled
   anchorLayer.update(sceneLayer.camera, sceneLayer.width, sceneLayer.height, anchorsRevealed)
-  busyMark.update(sceneManager.busy, now)
+  busyMark.update(sceneManager.busy || mediaJoining, now)
   // live plots sample here; t origin is arbitrary (window scrolls relatively)
   overlay.tick(now / 1000)
 }
@@ -991,7 +1003,7 @@ const loop = new FrameLoop({
   frame,
   // keep ticking while a scene is live (orbiting needs frames); on scene-less
   // slides, stop once everything has settled — zero rAF work at rest (§3)
-  more: () => sceneManager.active !== null || sceneManager.busy || cameraCtl.active || !motion.settled(0.5),
+  more: () => sceneManager.active !== null || sceneManager.busy || mediaJoining || cameraCtl.active || !motion.settled(0.5),
 })
 
 function ensureTicking(): void {

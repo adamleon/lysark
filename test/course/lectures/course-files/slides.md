@@ -17,3 +17,21 @@ widgets:
 ## A curve without a title
 
 Its title is in the course's language.
+
+---
+id: video
+---
+## A video
+
+![A test clip](videos/clip.mp4)
+
+---
+id: more-media
+---
+## A WebM video, and audio
+
+<video src="videos/clip.webm" controls muted loop></video>
+
+<audio src="audio/tone.m4a" controls></audio>
+
+<audio src="audio/tone.webm" controls></audio>

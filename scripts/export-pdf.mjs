@@ -53,6 +53,10 @@ export async function exportPdf(file, outFile, log = () => {}) {
           }),
         MAX_SETTLE_MS,
       )
+      // a video's frame, or audio's note (docs/media.md), before the picture is taken
+      await page
+        .waitForFunction(() => window.__lysark.media?.settled() !== false, null, { timeout: 30000 })
+        .catch(() => log('a video or audio did not load within 30 s; the page shows it as it is'))
       await page.waitForTimeout(REVEAL_MS)
     }
 
