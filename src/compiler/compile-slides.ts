@@ -11,6 +11,7 @@ import type { ModelRef } from './model-types'
 import { lectureObjects, readSceneFiles, type SceneFile } from './scene-files'
 import { slideRanges, splitLines } from './slide-ranges'
 import { allSlideKeys, BUILT_IN_KEYS, SCENE_ONLY_BUILT_INS, type SlideKey, type SlideKeyContext } from './slide-keys'
+import { allWidgetCheckers, type WidgetChecker } from './widget-checkers'
 import { PROFILES, type ProfileName } from '../robotics/time-scaling'
 import type {
   AnchoredSpec,
@@ -320,28 +321,46 @@ function named<T>(
 
 const PLOT_FIELDS = ['measured', 'setpoint', 'error']
 
-function validateWidgets(raw: unknown, slideNo: number): WidgetSpec[] {
+/** each widget by its type's checker (widget-checkers.ts) */
+function validateWidgets(raw: unknown, slideNo: number, checkers: WidgetChecker[]): WidgetSpec[] {
   if (raw === undefined) return []
   if (!Array.isArray(raw)) throw new Error(`slides: slide ${slideNo} 'widgets' must be a list`)
   return (raw as unknown[]).map((entry) => {
     if (!isMapping(entry)) {
       throw new Error(`slides: slide ${slideNo} each widget must be a mapping`)
     }
-    // these bind to no channel
-    if (entry.type === 'curve') return validateCurve(entry, slideNo)
-    if (entry.type === 'path') return validatePath(entry, slideNo)
-    if (entry.type === 'toggle') return validateToggle(entry, slideNo)
-    if (entry.type === 'transport') return validateTransport(entry, slideNo)
-    if (entry.type === 'compare') return validateCompare(entry, slideNo)
-    if (entry.type === 'jointgraph') return validateJointGraph(entry, slideNo)
-    if (typeof entry.bind !== 'string' || entry.bind.length === 0) {
-      throw new Error(`slides: widget on slide ${slideNo} is missing 'bind'`)
+    const checker = checkers.find((c) => c.type === entry.type)
+    if (!checker) {
+      throw new Error(
+        `slides: unknown widget type '${String(entry.type)}' on slide ${slideNo} (supports: ${checkers.map((c) => c.type).join(', ')})`,
+      )
     }
-    if (entry.type === 'slider') return validateSlider(entry, slideNo)
-    if (entry.type === 'plot') return validatePlot(entry, slideNo)
-    throw new Error(`slides: unknown widget type '${String(entry.type)}' on slide ${slideNo} (supports: slider, plot, curve, path, toggle, transport, compare)`)
+    return checker.check(entry, slideNo)
   })
 }
+
+/** slider and plot show a channel: either without one is an error */
+function needsBind(w: Record<string, unknown>, slideNo: number): void {
+  if (typeof w.bind !== 'string' || w.bind.length === 0) {
+    throw new Error(`slides: widget on slide ${slideNo} is missing 'bind'`)
+  }
+}
+
+/**
+ * The engine's widget checkers (widget-checkers.ts), in the order the unknown
+ * type's error lists them; the trajectory's six until robotics' compile half
+ * takes them
+ */
+const ENGINE_WIDGETS: WidgetChecker[] = [
+  { type: 'slider', check: (w, slideNo) => (needsBind(w, slideNo), validateSlider(w, slideNo)) },
+  { type: 'plot', check: (w, slideNo) => (needsBind(w, slideNo), validatePlot(w, slideNo)) },
+  { type: 'curve', check: validateCurve },
+  { type: 'path', check: validatePath },
+  { type: 'toggle', check: validateToggle },
+  { type: 'transport', check: validateTransport },
+  { type: 'compare', check: validateCompare },
+  { type: 'jointgraph', check: validateJointGraph },
+]
 
 function validatePath(w: Record<string, unknown>, slideNo: number): WidgetSpec {
   for (const key of Object.keys(w)) {
@@ -979,6 +998,7 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
   const scenes = readSceneFiles(sceneFiles)
   // the keys after the built-in ones, and every key a slide may have; any other is a typo the build reports (decision 8)
   const keys = allSlideKeys(ENGINE_KEYS)
+  const widgetCheckers = allWidgetCheckers(ENGINE_WIDGETS)
   const keyNames = [...BUILT_IN_KEYS, ...keys.map((key) => key.name)]
   const sceneOnly = [...SCENE_ONLY_BUILT_INS, ...keys.filter((key) => key.sceneOnly).map((key) => key.name)]
   const raw = splitSlides(
@@ -1059,7 +1079,7 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
     }
     if (scene !== undefined) lastSlideOf.set(scene, slideNo)
 
-    const widgets = validateWidgets(frontmatter.widgets, slideNo)
+    const widgets = validateWidgets(frontmatter.widgets, slideNo, widgetCheckers)
 
     let effective: SlideTargets = {}
     let anchored: AnchoredSpec[] = []

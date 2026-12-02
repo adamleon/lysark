@@ -1,0 +1,31 @@
+import type { WidgetSpec } from '../engine/slide-types'
+
+/**
+ * How the compiler reads a slide's widgets, one checker per type
+ * (docs/registries.md). The engine's are slider and plot; a module adds its
+ * own with useWidgetCheckers (robotics' six). A widget whose type has no
+ * checker is an error that lists the types there are, in order.
+ */
+export interface WidgetChecker {
+  type: string
+  /** reads one widget, whose `type` is this one's: the spec the slide carries, or an error */
+  check(raw: Record<string, unknown>, slideNo: number): WidgetSpec
+}
+
+let moduleCheckers: WidgetChecker[] = []
+
+/** the modules' widget checkers, after the engine's own (src/compiler/modules.ts); replaces the ones before */
+export function useWidgetCheckers(checkers: WidgetChecker[]): void {
+  moduleCheckers = [...checkers]
+}
+
+/** every checker: the engine's, then the modules'. A type given twice is an error */
+export function allWidgetCheckers(engine: WidgetChecker[]): WidgetChecker[] {
+  const checkers = [...engine, ...moduleCheckers]
+  const types: string[] = []
+  for (const checker of checkers) {
+    if (types.includes(checker.type)) throw new Error(`the widget type '${checker.type}' is there twice`)
+    types.push(checker.type)
+  }
+  return checkers
+}
