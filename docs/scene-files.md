@@ -776,7 +776,8 @@ sends, reads and edits scene files.
 
 P and Shift+P are built the same way, Shift+P in the same dialog as Shift+V. The joint sliders
 (`src/editor/joint-panel.ts`) set the robot's joints in the running deck, and so does the ring at
-the tool (`src/editor/tool-handle.ts`), with the scene's inverse kinematics (`src/scene/ik.ts`;
+the tool (`src/editor/tool-handle.ts`), with the scene's inverse kinematics (`src/robotics/ik.ts`,
+stepped by `src/robotics/editor.ts`;
 the arm's scene has it from v2.10.0, the KUKA's had it for MoveL). P works out which joints moved, and where the slide's joints come from (its own
 block, or a pose it names), and computes the edit (`src/editor/pose-edit.ts`, only those numbers
 changed). New text that changes only cameras and joints goes into the running deck without

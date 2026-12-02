@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { createIkSolver } from '../ik'
-import { armChain } from '../ik-test-chain'
-import { stepToward } from './tool-handle'
+import { createIkSolver } from './ik'
+import { armChain } from './ik-test-chain'
+import robotics, { stepToward } from './editor'
 
 const ELBOW = { joint: 'joint3', shoulder: 'joint2', wrist: 'tool' }
 const arm = (joints: Record<string, number>) => {
@@ -160,5 +160,19 @@ describe('stepping the tool toward the pointer (stepToward)', () => {
     const before = ik.getJoints()
     expect(stepToward(ik, ik.eePosition().add(new THREE.Vector3(0, 0, 1)))).toBeNull() // straight above, past reach
     expect(ik.getJoints()).toEqual(before)
+  })
+})
+
+describe("robotics' editor half", () => {
+  it('drags the tool of a scene with inverse kinematics, and of no other', () => {
+    expect(robotics.toolDrag!({ channels: {} })).toBeNull()
+    const ik = arm({ joint1: -0.4, joint2: 0.5, joint3: -1.5 })
+    const drag = robotics.toolDrag!({ ik })!
+    expect(drag.tool().toArray()).toEqual(ik.eePosition().toArray())
+    expect(drag.joints()).toEqual(ik.getJoints())
+    const target = drag.tool().add(new THREE.Vector3(0.01, 0, 0))
+    const step = drag.step(target)!
+    expect(step.left).toBeLessThan(0.01)
+    expect(drag.joints()).toEqual(step.joints) // the step leaves the robot where it took it
   })
 })

@@ -907,10 +907,10 @@ tool stays within 0.7 mm of the line. The pptx's rendered-equation slides 6–8 
   straight line each frame); `profile`; `compare` (2nd profile on `ghost_*` channels
   for agilus-duo); `trace: [joint,task]` (draws reference tool paths as THREE.Line in
   a `trace-layer`). Eases to q₀ under PID first (`trajArmed`), then engages playback.
-- **IK** ([src/scene/ik.ts](../src/scene/ik.ts)): numeric position-only damped-least-
+- **IK** ([src/robotics/ik.ts](../src/robotics/ik.ts)): numeric position-only damped-least-
   squares over a geometric Jacobian, warm-started. Exposed as `ik` (fk/solve/get/set)
   on the agilus and (from v2.10.0) arm SceneInstances: MoveL, task-space trajectories and
-  traces, and the editor's tool drag, which steps it with src/editor/tool-handle.ts
+  traces, and the editor's tool drag, which steps it with src/robotics/editor.ts
   `stepToward`: aims of at most 3 cm, the elbow held bent the way it is as a bound of the
   solve (each scene names its elbow, shoulder and wrist; ik.ts finds the straight angle), joints
   at a stop set aside (`stopsAside`), and the spare joints leaning back in the null space to
@@ -954,8 +954,9 @@ keep it green.
 - `src/robotics/` (docs/robotics.md, from 2026-11-30) — `scenes/` (`arm`, exposes `ik`;
   `agilus` + `parseAgilusRobot`, exposes `ik`; `agilus-duo`, two robots), `ik` (DLS solver,
   + `ik-test-chain` for tests), `time-scaling`, `widgets/` (curve, compare-curve, joints-graph,
-  transport, toggle), `editor/tool-handle` (J's tool ring and its IK step), `assets/` (the URDFs
-  and meshes). `boundary.test.ts` lists where general code may still import it.
+  transport, toggle), `compile.ts`, `runtime.ts` and `editor.ts` (its halves as a module; the
+  editor half is the IK step of J's tool ring), `types.ts`, `assets/` (the URDFs and meshes).
+  `boundary.test.ts` lists where general code may import it: nowhere.
 - `src/overlay/` — overlay (columns, links), anchor-layer (labels + live vector), presenter,
   busy-mark (the loading indicator), `widgets/` (slider, plot), project.
 - `src/assets/brand/` — the author's logo SVGs (docs/logo.md).

@@ -23,21 +23,27 @@ As the author decided (2026-11-29, decision 2 in the proposal):
     playback and its timing, the joint curves the joints graph draws, the traces in the scene,
     and the builders of the six widgets that read it;
   - `widgets/`: curve, compare-curve, joints-graph, transport, toggle;
-  - `runtime.ts`: robotics as a module, which adds the trajectory feature and its widgets to
-    the page;
-  - `editor/tool-handle.ts`: the ring on the robot's tool (J) and the IK step it drags with;
+  - robotics as a module, in three halves ([registries.md](registries.md)): `compile.ts`, the
+    `trajectory:` slide key and the checks of the six widgets, for the compiler; `runtime.ts`,
+    which adds the trajectory feature and its widgets to the page; and `editor.ts`, the IK step
+    the ring at the robot's tool (J) drags with, for the VS Code panel. The ring itself is
+    general (`src/editor/tool-handle.ts`): it asks the editor halves for the drag;
+  - `types.ts`: the six widgets' specs and a slide's `trajectory`, which join the engine's
+    compiled-slide types by declaration merging;
   - `assets/`: the arm's URDF and the KUKA Agilus's URDF and meshes.
 
 ## Where general code still uses robotics
 
 General code may import from `src/robotics/` only where `src/robotics/boundary.test.ts` lists
-it. Today that is 4 places: the compiler's trajectory checks and the slide types (both use
-`time-scaling`), and the editor's tool drag (two). A new crossing fails the test, and so does a
-listed one that has gone, so the list only shrinks. Step 12, the scene catalogue, took the
+it, and the list is empty: a new crossing fails the test. Step 12, the scene catalogue, took the
 scene lists and the two tests that read the robots' files (2026-12-02). Step 13, the feature
 hook, took the seven in `src/main.ts`: the trajectory and its widgets are robotics' own now,
 and the page gets them as a module that comes with the deck ([features.md](features.md)).
-Step 14, registries for widgets and slide keys, empties the list.
+Step 14, the registries ([registries.md](registries.md)), took the last four: the compiler
+gets the `trajectory:` key and the six widgets' checks from robotics' compile half, the slide
+types get robotics' types by declaration merging, and the editor's tool drag asks robotics'
+editor half for the step. General code names robotics only in the list of the engine's
+modules, `ENGINE_MODULES` in `vite-plugin-scenes.ts`, and in the deck generator.
 
 ## How the build finds a scene
 

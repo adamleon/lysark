@@ -8,19 +8,20 @@ import { placeNode } from '../scene/objects'
 import { sceneNames, useScenes } from '../scenes/catalogue'
 import { descriptions } from 'virtual:lysark-scene-descriptions'
 import { modules as compileModules } from 'virtual:lysark-modules/compile'
+import { modules as editorModules } from 'virtual:lysark-modules/editor'
 import { useModules } from '../compiler/modules'
 import { viewNameProblem, type CameraView } from './camera-edit'
 import { compileForEditor, updateTargets } from './editor-compile'
 import { createHost, type HostChange } from './host'
 import type * as THREE from 'three'
-import type { IkSolver } from '../robotics/ik'
 import type { JointInfo } from '../scenes/catalogue'
 import { createJointPanel, type PanelState } from './joint-panel'
 import { objectEdit, objectsFile, placementChanges, type ObjectPlace } from './object-edit'
 import { createObjectHandles, type ObjectsState } from './object-handles'
 import { loadImages } from './panel-images'
 import { limitsChanged, loadModels } from './panel-models'
-import { createToolHandle, stepToward } from '../robotics/editor/tool-handle'
+import { createToolHandle } from './tool-handle'
+import { toolDragOf, type ToolDrag } from './modules'
 import { EDITOR_PROTOCOL } from './panel-page.js'
 import { panelAids, type AidsState } from './panel-aids'
 import {
@@ -946,8 +947,8 @@ function jog(scene: string, active: NonNullable<LysarkHandle['sceneManager']['ac
   jogged.get(scene)!.set(joint.name, v)
 }
 
-/** the scene's inverse kinematics, if it has some (the arm's and the KUKA's) */
-const ikOf = (active: NonNullable<LysarkHandle['sceneManager']['active']>) => (active as { ik?: IkSolver }).ik ?? null
+/** the drag of the robot's tool in the scene, if a module gives one (robotics, for the arm and the KUKA) */
+const toolDrag = (active: NonNullable<LysarkHandle['sceneManager']['active']>) => toolDragOf(editorModules, active)
 
 /** the joint sliders: one per joint of the robot shown, which move it at once */
 const jointPanel = createJointPanel((): PanelState => {
@@ -983,7 +984,7 @@ const jointPanel = createJointPanel((): PanelState => {
     key: `${index}:${slide.scene}`,
     joints,
     ...(why ? { note: `${why[0].toUpperCase()}${why.slice(1)}, so it can't be posed here.` } : {}),
-    ...(ikOf(active) ? { tip: "Or drag the ring at the robot's tool." } : {}),
+    ...(toolDrag(active) ? { tip: "Or drag the ring at the robot's tool." } : {}),
   }
 }, panelTop, (open) => toolHandle.setActive(open))
 
@@ -1017,7 +1018,8 @@ function stopFlight(L: LysarkHandle): void {
 
 /**
  * The ring at the robot's tool, while the joint sliders are open: dragging it
- * moves the tool, the scene's inverse kinematics the joints (tool-handle.ts)
+ * moves the tool, the module that knows the robot the joints (tool-handle.ts,
+ * modules.ts)
  */
 const toolHandle = createToolHandle(() => {
   const L = lysark()
@@ -1026,22 +1028,22 @@ const toolHandle = createToolHandle(() => {
   if (!L || !slide?.scene || !active || L.sceneManager.busy || L.sceneManager.activeSceneId !== slide.scene || movesItself(slide)) return null
   // not under the slides' overview or the keys' card
   if (L.presenter.modalOpen) return null
-  const ik = ikOf(active)
-  if (!ik) return null
+  const drag = toolDrag(active)
+  if (!drag) return null
   const scene = slide.scene
   return {
     key: `${L.engine.currentIndex}:${scene}`,
     camera: L.sceneLayer.camera as unknown as THREE.Camera,
     canvas: L.sceneLayer.renderer.domElement,
-    tool: () => ik.eePosition(),
+    tool: () => drag.tool(),
     begin: () => {
       // the joints the tool doesn't need lean back to where they were before the dragging began
       // (kept across drags until a slider, a save or another slide sets the pose)
-      dragRest ??= ik.getJoints()
+      dragRest ??= drag.joints()
       // a camera flight that follows the tool would move the view under the drag
       stopFlight(L)
     },
-    moveTo: (target) => moveTool(L, scene, active, ik, target),
+    moveTo: (target) => moveTool(L, scene, active, drag, target),
   }
 })
 
@@ -1053,8 +1055,8 @@ const toolHandle = createToolHandle(() => {
 let dragRest: Record<string, number> | null = null
 
 /**
- * Move the robot's tool toward `target` (one step, tool-handle.ts
- * stepToward); how far from the target the tool is then (m). Only the joints
+ * Move the robot's tool toward `target` (one step of the module's drag,
+ * modules.ts); how far from the target the tool is then (m). Only the joints
  * the step turned are moved (a joint whose axis runs through the tool, as the
  * KUKA's joint_6, stays as it is).
  */
@@ -1062,12 +1064,12 @@ function moveTool(
   L: LysarkHandle,
   scene: string,
   active: NonNullable<LysarkHandle['sceneManager']['active']>,
-  ik: IkSolver,
+  drag: ToolDrag,
   target: THREE.Vector3,
 ): number {
-  const before = ik.getJoints()
-  const step = stepToward(ik, target, dragRest ?? undefined)
-  if (!step) return ik.eePosition().distanceTo(target)
+  const before = drag.joints()
+  const step = drag.step(target, dragRest ?? undefined)
+  if (!step) return drag.tool().distanceTo(target)
   for (const joint of sceneJoints(scene)) {
     const value = step.joints[joint.name]
     if (value !== undefined && Math.abs(value - before[joint.name]) > 1e-6) jog(scene, active, joint, value)

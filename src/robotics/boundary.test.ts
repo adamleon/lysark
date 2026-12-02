@@ -8,10 +8,7 @@ import { describe, expect, it } from 'vitest'
  * the feature hook, the registries). A new crossing fails this test, and so
  * does a listed one that is gone, so the list only ever shrinks.
  */
-const ALLOWED = [
-  'editor/runtime.ts -> robotics/editor/tool-handle.ts',
-  'editor/runtime.ts -> robotics/ik.ts',
-]
+const ALLOWED: string[] = []
 
 /** every source file under src/, as text, by its path from src/ (Vite reads them, as the other tests' ?raw imports do) */
 const SOURCES = Object.entries(

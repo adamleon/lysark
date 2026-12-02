@@ -4,7 +4,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { compileLecture } from './src/compiler/compile-slides'
 import { sceneDescription, sceneNames } from './src/scenes/catalogue'
-import { ENGINE_MODULES, MODULES_COMPILE, MODULES_RUNTIME, engineModuleCompiles, engineModuleRuntimes, engineScenes, scenesPlugin } from './vite-plugin-scenes'
+import {
+  ENGINE_MODULES,
+  MODULES_COMPILE,
+  MODULES_EDITOR,
+  MODULES_RUNTIME,
+  engineModuleCompiles,
+  engineModuleEditors,
+  engineModuleRuntimes,
+  engineScenes,
+  scenesPlugin,
+} from './vite-plugin-scenes'
 import robotics from './src/robotics/compile'
 
 const ENGINE = import.meta.dirname
@@ -35,15 +45,16 @@ describe('engineScenes', () => {
 })
 
 describe("the engine's modules", () => {
-  it('each has its compile half and its page half, which the editor runtime gets from one module each', () => {
+  it('each has its compile half, its page half and its editor half, which the editor runtime gets from one module each', () => {
     expect(ENGINE_MODULES).toEqual([{ folder: 'src/robotics', compile: robotics }])
-    for (const path of [...engineModuleRuntimes(), ...engineModuleCompiles()]) expect(existsSync(join(ENGINE, path)), path).toBe(true)
+    for (const path of [...engineModuleRuntimes(), ...engineModuleCompiles(), ...engineModuleEditors()]) expect(existsSync(join(ENGINE, path)), path).toBe(true)
     const plugin = scenesPlugin({ engineRoot: ENGINE })
     const resolveId = plugin.resolveId as (id: string) => string | null
     const load = plugin.load as (id: string) => string | null
     const file = (name: string) => JSON.stringify(join(ENGINE, 'src', 'robotics', name).replace(/\\/g, '/'))
     expect(load(resolveId(MODULES_RUNTIME)!)).toBe(`import module0 from ${file('runtime.ts')}\nexport const modules = [module0]`)
     expect(load(resolveId(MODULES_COMPILE)!)).toBe(`import module0 from ${file('compile.ts')}\nexport const modules = [module0]`)
+    expect(load(resolveId(MODULES_EDITOR)!)).toBe(`import module0 from ${file('editor.ts')}\nexport const modules = [module0]`)
   })
 })
 

@@ -25,12 +25,14 @@ import robotics from './src/robotics/compile'
  *
  * It gives the engine's modules (docs/features.md, docs/registries.md) the
  * same way. Each module in ENGINE_MODULES has a folder with its compile half,
- * `compile.ts`, which this tells the build's compiler, and its page half,
- * `runtime.ts`, which the page installs. `virtual:lysark-modules/compile`
+ * `compile.ts`, which this tells the build's compiler, its page half,
+ * `runtime.ts`, which the page installs, and its editor half, `editor.ts`,
+ * which only the VS Code panel loads. `virtual:lysark-modules/compile`
  * imports every compile half, for the editor runtime and the tests, which
  * compile in the browser; `virtual:lysark-modules/runtime` every page half,
- * for the editor runtime. A lecture's own file imports the page halves
- * itself (vite-plugin-lecture.ts).
+ * and `virtual:lysark-modules/editor` every editor half, for the editor
+ * runtime. A lecture's own file imports the page halves itself
+ * (vite-plugin-lecture.ts).
  */
 
 /** the folders of the engine's scenes, from its folder */
@@ -47,6 +49,7 @@ export const ENGINE_MODULES: readonly { folder: string; compile: CompileModule }
 
 export const MODULES_RUNTIME = 'virtual:lysark-modules/runtime'
 export const MODULES_COMPILE = 'virtual:lysark-modules/compile'
+export const MODULES_EDITOR = 'virtual:lysark-modules/editor'
 
 /** each engine module's page half, which the page installs, by path from the engine's folder */
 export function engineModuleRuntimes(): string[] {
@@ -56,6 +59,11 @@ export function engineModuleRuntimes(): string[] {
 /** each engine module's compile half, by path from the engine's folder */
 export function engineModuleCompiles(): string[] {
   return ENGINE_MODULES.map(({ folder }) => `${folder}/compile.ts`)
+}
+
+/** each engine module's editor half, by path from the engine's folder */
+export function engineModuleEditors(): string[] {
+  return ENGINE_MODULES.map(({ folder }) => `${folder}/editor.ts`)
 }
 
 /** imports of these files, as module0, module1, …, and their names */
@@ -101,13 +109,18 @@ export function scenesPlugin({ engineRoot }: { engineRoot: string }): Plugin {
     name: 'lysark-scenes',
 
     resolveId(id) {
-      return [DESCRIPTIONS_MODULE, SCENES_MODULE, MODULES_RUNTIME, MODULES_COMPILE].includes(id) ? resolved(id) : null
+      return [DESCRIPTIONS_MODULE, SCENES_MODULE, MODULES_RUNTIME, MODULES_COMPILE, MODULES_EDITOR].includes(id) ? resolved(id) : null
     },
 
     load(id) {
       if (id === resolved(DESCRIPTIONS_MODULE)) return `export const descriptions = ${JSON.stringify(descriptions)}`
-      if (id === resolved(MODULES_RUNTIME) || id === resolved(MODULES_COMPILE)) {
-        const paths = id === resolved(MODULES_RUNTIME) ? engineModuleRuntimes() : engineModuleCompiles()
+      const halves: Record<string, () => string[]> = {
+        [resolved(MODULES_RUNTIME)]: engineModuleRuntimes,
+        [resolved(MODULES_COMPILE)]: engineModuleCompiles,
+        [resolved(MODULES_EDITOR)]: engineModuleEditors,
+      }
+      if (Object.hasOwn(halves, id)) {
+        const paths = halves[id]()
         const { imports, names } = importsOf(engineRoot, paths)
         return [...imports, `export const modules = [${names.join(', ')}]`].join('\n')
       }

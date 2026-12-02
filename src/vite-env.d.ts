@@ -33,6 +33,10 @@ declare module 'virtual:lysark-modules/runtime' {
 declare module 'virtual:lysark-modules/compile' {
   export const modules: import('./compiler/modules').CompileModule[]
 }
+// Their editor halves (docs/registries.md), for the editor runtime: what they add to the VS Code panel.
+declare module 'virtual:lysark-modules/editor' {
+  export const modules: import('./editor/modules').EditorModule[]
+}
 
 // The course's settings from its lysark/course.yaml, and its theme's palette
 // from lysark/theme.yaml, checked by vite-plugin-course.ts
