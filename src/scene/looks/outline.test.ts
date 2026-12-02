@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { describe, expect, it, vi } from 'vitest'
-import { hullShape, outline, outlined } from './outline'
+import { hullShape, outline, outlined, stretchOf } from './outline'
 
 const lit = (options: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial(options)
 
@@ -21,6 +21,52 @@ function scene() {
   meshes.box.add(meshes.phong)
   return { root, meshes }
 }
+
+/**
+ * each corner of a hull shape as the mesh draws it: where it is in the
+ * geometry; and where it is from the mesh's middle, and the way it pushes out
+ * (its normal through the normal matrix), along the mesh's own axes in the
+ * world, turned and mirrored with it but not scaled
+ */
+function corners(shape: THREE.BufferGeometry, mesh?: THREE.Object3D) {
+  const world = mesh?.matrixWorld ?? new THREE.Matrix4()
+  const axes = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
+  world.extractBasis(axes[0], axes[1], axes[2])
+  for (const axis of axes) axis.normalize()
+  const along = (v: THREE.Vector3) => new THREE.Vector3(v.dot(axes[0]), v.dot(axes[1]), v.dot(axes[2]))
+  const middle = new THREE.Vector3().setFromMatrixPosition(world)
+  const normalMatrix = new THREE.Matrix3().getNormalMatrix(world)
+  const position = shape.getAttribute('position') as THREE.BufferAttribute
+  const normal = shape.getAttribute('normal') as THREE.BufferAttribute
+  return Array.from({ length: position.count }, (_, i) => {
+    const local = new THREE.Vector3().fromBufferAttribute(position, i)
+    return {
+      local,
+      at: along(local.clone().applyMatrix4(world).sub(middle)),
+      out: along(new THREE.Vector3().fromBufferAttribute(normal, i).applyMatrix3(normalMatrix).normalize()),
+    }
+  })
+}
+const EVENLY = 1 / Math.sqrt(3)
+
+/** a box's corners as the mesh draws them each push out evenly between its three faces: all 8 */
+function expectEven(list: ReturnType<typeof corners>, digits = 5) {
+  expect(list).toHaveLength(8)
+  for (const { at, out } of list) {
+    expect(out.x * Math.sign(at.x)).toBeCloseTo(EVENLY, digits)
+    expect(out.y * Math.sign(at.y)).toBeCloseTo(EVENLY, digits)
+    expect(out.z * Math.sign(at.z)).toBeCloseTo(EVENLY, digits)
+  }
+}
+
+/** the angle a cylinder's rim corners push out at, above its side (along its own axis), for each rim corner */
+function rimAngles(shape: THREE.BufferGeometry, mesh: THREE.Object3D, radius = 1) {
+  return corners(shape, mesh)
+    .filter(({ local }) => Math.hypot(local.x, local.z) > 0.99 * radius)
+    .map(({ out }) => Math.atan2(Math.abs(out.y), Math.hypot(out.x, out.z)))
+}
+/** where a cylinder of so many sides needs its rim to push: by its cap's angle there, π − 2π/n, against its side's π, the side's two faces 2π/n apart */
+const rimFor = (sides: number) => Math.atan2(Math.PI - (2 * Math.PI) / sides, Math.PI * Math.cos(Math.PI / sides))
 
 const run = (root: THREE.Object3D) => outline.start({ root, color: (token) => (token === '--outline' ? '#102030' : '#ff00ff') })
 const hullsOf = (node: THREE.Object3D) => node.children.filter((child) => child.name === 'look-outline') as THREE.Mesh[]
@@ -91,14 +137,9 @@ describe('the outline look', () => {
     const shape = hullShape(box)
     expect(box.getAttribute('position').count).toBe(24)
     expect(shape.getAttribute('position').count).toBe(8)
-    expect(shape.getAttribute('normal')).toBeDefined()
     expect(shape.index!.count).toBe(36)
-    // each corner's normal points out of all three of its faces, so the hull pushes out in one piece
-    for (let i = 0; i < 8; i++) {
-      const corner = new THREE.Vector3().fromBufferAttribute(shape.getAttribute('position') as THREE.BufferAttribute, i)
-      const normal = new THREE.Vector3().fromBufferAttribute(shape.getAttribute('normal') as THREE.BufferAttribute, i)
-      expect([normal.x * corner.x, normal.y * corner.y, normal.z * corner.z].every((out) => out > 0), `corner ${i}`).toBe(true)
-    }
+    // each corner pushes out of its three faces evenly, so the hull pushes out in one piece
+    expectEven(corners(shape))
     expect(hullShape(box)).toBe(shape)
     // made again when the positions change, and the old shape freed
     const freed = vi.fn()
@@ -110,6 +151,171 @@ describe('the outline look', () => {
     const packed = new THREE.BufferGeometry()
     packed.setAttribute('position', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(new Float32Array([0, 0, 0, 9, 1, 0, 0, 9, 0, 1, 0, 9]), 4), 3, 0))
     expect([...hullShape(packed).getAttribute('position').array]).toEqual([0, 0, 0, 1, 0, 0, 0, 1, 0])
+  })
+
+  it("pushes a long box's corners and a cylinder's rim out by their faces' angles, not their areas", () => {
+    // the pendulum's boom: weighting by area left its ends and its column's top almost no line
+    expectEven(corners(hullShape(new THREE.BoxGeometry(0.34, 0.08, 0.08))))
+    // the test lecture's part, a cylinder of 48 sides: by area its rim leaned to its side, 13° up
+    const part = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.1, 48), lit())
+    const rims = rimAngles(hullShape(part.geometry), part, 0.035)
+    expect(rims).toHaveLength(96)
+    for (const rim of rims) expect(rim).toBeCloseTo(rimFor(48), 4)
+  })
+
+  it("leaves out a face so flat it is a line, unless a corner has nothing else", () => {
+    // a CAD model's crack filled with a sliver: its middle corner, M, is also a real face's
+    // corner, at 53°; the sliver's normal, the rounding of a 1e-5 bump, points the other way
+    const M = [0, 1e-5, 0]
+    const positions = [[-1, 0, 0], M, [1, 0, 0], M, [0.5, 1, 0], [-0.5, 1, 0]].flat()
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(positions), 3))
+    const shape = hullShape(geometry)
+    const at = (x: number, y: number) =>
+      corners(shape).find(({ local }) => Math.abs(local.x - x) < 1e-6 && Math.abs(local.y - y) < 1e-6)!.out
+    expect(at(0, 1e-5).toArray().map((v) => +v.toFixed(6))).toEqual([0, 0, 1])
+    // the sliver's ends have no other face: it gives them a normal, not none
+    expect(at(-1, 0).length()).toBeCloseTo(1, 6)
+  })
+
+  it('pushes a stretched mesh out as it is seen, stretched, and keeps its shape while it turns', () => {
+    // a URDF's box: a unit box, scaled to the link's size
+    const geometry = new THREE.BoxGeometry(1, 1, 1)
+    const link = new THREE.Mesh(geometry, lit())
+    link.scale.set(0.09, 0.09, 0.32)
+    link.updateMatrixWorld()
+    const stretch = stretchOf(link)
+    expect(stretch.key).not.toBe('')
+    const shape = hullShape(geometry, stretch)
+    expect(shape).not.toBe(hullShape(geometry))
+    expectEven(corners(shape, link))
+    // the same link turned by its joint, and its parent's even scale, change nothing
+    const joint = new THREE.Group()
+    joint.rotation.set(0.4, -1.1, 0.7)
+    joint.scale.setScalar(0.001)
+    joint.add(link)
+    const unturned = link.matrixWorld.clone()
+    link.updateWorldMatrix(true, false)
+    expect(link.matrixWorld.equals(unturned)).toBe(false)
+    expect(stretchOf(link).key).toBe(stretch.key)
+    expect(hullShape(geometry, stretchOf(link))).toBe(shape)
+    expectEven(corners(shape, link))
+    // a box made first under the turned joint: the same normals
+    const turnedGeometry = new THREE.BoxGeometry(1, 1, 1)
+    const turned = new THREE.Mesh(turnedGeometry, lit())
+    turned.scale.copy(link.scale)
+    joint.add(turned)
+    turned.updateWorldMatrix(true, false)
+    expectEven(corners(hullShape(turnedGeometry, stretchOf(turned)), turned))
+    // a URDF's cylinder, as urdf-loader makes it (30 sides, turned on its own mesh, scaled):
+    // the rim pushes out at 43.2°, where with the stretch left in the normals it was 8.9°
+    // (6.3° by area), and the caps had almost no line
+    const cylinder = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 30), lit())
+    cylinder.rotation.set(Math.PI / 2, 0, 0)
+    cylinder.scale.set(0.05, 0.3, 0.05)
+    cylinder.updateMatrixWorld()
+    const rims = rimAngles(hullShape(cylinder.geometry, stretchOf(cylinder)), cylinder)
+    expect(rims).toHaveLength(60)
+    for (const rim of rims) expect(rim).toBeCloseTo(rimFor(30), 4)
+    // the link mirrored, as a URDF's left part is its right one, its shape made first: out, and
+    // the shape the link would have, which shares the key
+    const left = new THREE.BoxGeometry(1, 1, 1)
+    const mirrored = new THREE.Mesh(left, lit())
+    mirrored.scale.set(-0.09, 0.09, 0.32)
+    mirrored.updateMatrixWorld()
+    expect(stretchOf(mirrored).key).toBe(stretch.key)
+    const mirroredShape = hullShape(left, stretchOf(mirrored))
+    expectEven(corners(mirroredShape, mirrored))
+    expect([...mirroredShape.getAttribute('normal').array].map((x) => +x.toFixed(6))).toEqual(
+      [...shape.getAttribute('normal').array].map((x) => +x.toFixed(6)),
+    )
+    // an even scale and a turn: no stretch, the one shape
+    const even = new THREE.Mesh(geometry, lit())
+    even.scale.setScalar(3)
+    even.rotation.set(0.3, 0.2, 0.1)
+    even.updateMatrixWorld()
+    expect(stretchOf(even)).toEqual({ key: '', stretch: null })
+    expect(hullShape(geometry, stretchOf(even))).toBe(hullShape(geometry))
+    // and an even mirror: the normal matrix keeps the shape's normals out
+    even.scale.set(-3, 3, 3)
+    even.updateMatrixWorld()
+    expect(stretchOf(even).key).toBe('')
+    expectEven(corners(hullShape(geometry, stretchOf(even)), even))
+  })
+
+  it('tells two thin plates apart, however thin', () => {
+    // one model's plate mesh used twice, 0.5 mm and 3.5 mm thick: each gets its own shape
+    const geometry = new THREE.BoxGeometry(1, 1, 1)
+    const plates = [0.0005, 0.0035].map((thickness) => {
+      const plate = new THREE.Mesh(geometry, lit())
+      plate.scale.set(0.2, 0.2, thickness)
+      plate.updateMatrixWorld()
+      return plate
+    })
+    const [thin, thick] = plates.map((plate) => hullShape(geometry, stretchOf(plate)))
+    expect(thin).not.toBe(thick)
+    expectEven(corners(thin, plates[0]), 3)
+    expectEven(corners(thick, plates[1]), 3)
+  })
+
+  it('draws a stretched mesh with its stretched shape, on a scene\'s first frame too', () => {
+    // no updateMatrixWorld: three.js works out where things are inside the draw
+    const root = new THREE.Group()
+    const joint = new THREE.Group()
+    joint.rotation.set(0.4, -1.1, 0.7)
+    root.add(joint)
+    const geometry = new THREE.BoxGeometry(1, 1, 1)
+    const link = new THREE.Mesh(geometry, lit())
+    link.scale.set(0.09, 0.09, 0.32)
+    joint.add(link)
+    let drawn: THREE.BufferGeometry | undefined
+    run(root).render({ draw: () => (drawn = hullsOf(link)[0].geometry) })
+    expect(drawn).not.toBe(hullShape(geometry))
+    root.updateMatrixWorld(true)
+    expectEven(corners(drawn!, link))
+  })
+
+  it('keeps every stretch the hulls draw, and a few more, freeing the one asked for longest ago past them', () => {
+    const geometry = new THREE.BoxGeometry()
+    const mesh = new THREE.Mesh(geometry, lit())
+    const shapeAt = (stretch: number) => {
+      mesh.scale.set(1, 1, stretch)
+      mesh.updateMatrixWorld()
+      return hullShape(geometry, stretchOf(mesh))
+    }
+    const shapes = [2, 3, 4, 5].map(shapeAt)
+    const freed = shapes.map((shape) => {
+      const spy = vi.fn()
+      shape.addEventListener('dispose', spy)
+      return spy
+    })
+    // asked for again, the first is the newest: a fifth stretch frees the second
+    expect(shapeAt(2)).toBe(shapes[0])
+    shapeAt(6)
+    expect(freed.map((spy) => spy.mock.calls.length)).toEqual([0, 1, 0, 0])
+
+    // five meshes of one geometry, each stretched its own way: each frame draws the same five
+    const root = new THREE.Group()
+    const box = new THREE.BoxGeometry()
+    for (const stretch of [2, 3, 4, 5, 6]) {
+      const part = new THREE.Mesh(box, lit())
+      part.scale.set(1, 1, stretch)
+      root.add(part)
+    }
+    // and one beside them stretched anew each frame, as no lecture does yet
+    const growing = new THREE.Mesh(box, lit())
+    root.add(growing)
+    const look = run(root)
+    const frames: THREE.BufferGeometry[][] = []
+    const disposed = vi.fn()
+    for (let i = 0; i < 8; i++) {
+      growing.scale.set(1, 1, 10 + i)
+      look.render({ draw: () => frames.push(root.children.slice(0, 5).map((part) => hullsOf(part)[0].geometry)) })
+      if (i === 0) for (const shape of frames[0]) shape.addEventListener('dispose', disposed)
+    }
+    for (const frame of frames) expect(frame).toEqual(frames[0])
+    expect(new Set(frames[0]).size).toBe(5)
+    expect(disposed).not.toHaveBeenCalled()
   })
 
   it('frees the shape no hull draws any more, and everything it made when it stops, but nothing of the scene', () => {

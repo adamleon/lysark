@@ -26,7 +26,7 @@ function camera() {
       boundary: false,
       now: 0,
     } as unknown as SlideEntry)
-  return { feature, cameraCtl, enter, setAnchors: (next: typeof anchors) => (anchors = next) }
+  return { feature, cameraCtl, enter, tool, setAnchors: (next: typeof anchors) => (anchors = next) }
 }
 
 afterEach(() => vi.restoreAllMocks())
@@ -39,18 +39,29 @@ describe('the camera feature (src/features/camera.ts)', () => {
     expect(warn).toHaveBeenCalledWith("camera lookAt: unknown anchor 'tool9'")
   })
 
-  it('follows the anchor while it flies, and says nothing while the scene changes under it', () => {
+  it('follows the anchor while it flies, and keeps its target, saying nothing, while the scene changes under it', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const { feature, cameraCtl, enter, setAnchors } = camera()
+    const { feature, cameraCtl, enter, setAnchors, tool } = camera()
+    const moveTo = vi.spyOn(cameraCtl, 'moveTo')
     enter('tool0')
     expect(cameraCtl.active).toBe(true)
+    // the robot moves the tool while the camera is on its way: each frame aims at where it is
+    tool.position.set(0.2, 0.9, 0.1)
+    moveTo.mockClear()
     feature.afterMotion!(0, 1 / 60)
+    expect(moveTo).toHaveBeenCalledTimes(1)
+    const [position, look] = moveTo.mock.calls[0]
+    expect(look.toArray()).toEqual([0.2, 0.9, 0.1])
+    expect(position.toArray().map((x) => +x.toFixed(9))).toEqual([1.7, 1.6, 1.6])
     // the next slide is another scene's: the old one is put away while the new one is built,
     // with the flight still on its way, and frames go on
+    moveTo.mockClear()
     setAnchors(undefined)
     for (let i = 0; i < 5; i++) feature.afterMotion!(0, 1 / 60)
     setAnchors({})
     feature.afterMotion!(0, 1 / 60)
+    expect(moveTo).not.toHaveBeenCalled()
+    expect(cameraCtl.active).toBe(true)
     expect(warn).not.toHaveBeenCalled()
   })
 })

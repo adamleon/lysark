@@ -1,0 +1,4 @@
+# the pendulum with outlines (docs/looks.md): its standard materials, without toon's twins
+base: pendulum
+render:
+  look: outline

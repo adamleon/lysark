@@ -753,7 +753,8 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
         `slides.md, line ${lineOf(key)}: slide ${slideNo} has the key '${key}', which a slide doesn't have. ` +
           (guess ? `Did you mean '${guess}'? ` : '') +
           `A slide's keys are: ${keyNames.join(', ')}.` +
-          (ELSEWHERE[key] ? ` ${ELSEWHERE[key]}` : ''),
+          // own keys only: a slide's 'constructor' or 'toString' must not find Object's
+          (Object.hasOwn(ELSEWHERE, key) ? ` ${ELSEWHERE[key]}` : ''),
       )
     }
     if (frontmatter.scene !== undefined && typeof frontmatter.scene !== 'string') {

@@ -19,6 +19,14 @@ joints:
 ## toon: the pendulum
 
 ---
+id: pendulum-outline
+scene: pendulum-outline
+joints:
+  swing: 0.6
+---
+## outline: the pendulum
+
+---
 id: pendulum-both
 scene: pendulum-both
 joints:

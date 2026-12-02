@@ -85,16 +85,24 @@ describe('the look slot', () => {
     expect(log.slice(-2)).toEqual(['dispose toon', 'dispose outline'])
   })
 
-  it("says once when a look doesn't draw the scene exactly once in a frame", () => {
+  it("says once, for each look asked for, when it doesn't draw the scene exactly once in a frame", () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     const log: string[] = []
-    const slot = new LookSlot([entry('twice', log, 2)], () => '#000')
+    const slot = new LookSlot([entry('twice', log, 2), entry('never', log, 0)], () => '#000')
     slot.want('twice')
     slot.show(scene('arm'))
     slot.render(() => undefined)
     slot.render(() => undefined)
     expect(error).toHaveBeenCalledTimes(1)
     expect(error).toHaveBeenCalledWith("the look 'twice' drew the scene 2 times in one frame, not once")
+    // another look later on the page that draws wrong is said too, once
+    slot.want('none')
+    slot.render(() => undefined)
+    slot.want('never')
+    slot.render(() => undefined)
+    slot.render(() => undefined)
+    expect(error).toHaveBeenCalledTimes(2)
+    expect(error).toHaveBeenLastCalledWith("the look 'never' drew the scene 0 times in one frame, not once")
   })
 
   it('lets a draw that throws through, after the look has put back what it changed', () => {

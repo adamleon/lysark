@@ -16,7 +16,7 @@ export class LookSlot {
   private root: THREE.Object3D | null = null
   /** the runs of the wanted looks for the scene shown, inner first; null until its first frame */
   private runs: LookRun[] | null = null
-  /** a look that didn't draw once is said once, not every frame */
+  /** a look that didn't draw once is said once, not every frame; a look asked for anew is checked anew */
   private said = false
 
   constructor(
@@ -28,6 +28,7 @@ export class LookSlot {
   want(look: string): void {
     if (look === this.wanted) return
     this.wanted = look
+    this.said = false
     this.stop()
   }
 

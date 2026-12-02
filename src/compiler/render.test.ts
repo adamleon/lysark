@@ -55,6 +55,12 @@ describe("the renderer's settings (docs/render-settings.md)", () => {
     expect(() => compileLecture('---\nscene: arm\nrender: { shadows: off }\n---\n# A\n', {})).toThrow(
       "A slide's render settings come from its scene: give the slide a scene file with them under render: (docs/render-settings.md).",
     )
+    // a key named like one of every object's own says nothing more
+    for (const key of ['constructor', 'toString', '__proto__']) {
+      expect(() => compileLecture(`---\nscene: arm\n${key}: 1\n---\n# A\n`, {})).toThrow(
+        new RegExp(`has the key '${key}', which a slide doesn't have\\. A slide's keys are: [a-z, ]+\\.$`),
+      )
+    }
   })
 
   it("reads a course's settings from theme.yaml as tokens, the same on screen and in the PDF", () => {

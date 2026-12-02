@@ -8,12 +8,15 @@
 //   hull is left in it (a look changes the scene only while it draws);
 // - while a toon slide draws, every lit material (standard, Phong, Lambert) is
 //   a toon one, and what isn't lit stays; on any other slide nothing is toon;
+// - while any slide draws, each mesh's materials have the texture, cut-out,
+//   sides and see-through they have between frames (a toon twin takes them);
 // - while an outline slide draws, each mesh that gets an outline has one hull
 //   (lit, opaque, one-sided: not the see-through ghost, the cut-out sign or a
 //   frame's axes), and no other mesh has one; on any other slide no mesh has;
-// - three.js has a shader program for each look the slide has (for toon, one
-//   for each variant: with a texture, cut out, see-through), and none for a
-//   look it hasn't: once a look is switched off within the running scene
+// - three.js has a shader program for each look the slide has (for toon, at
+//   least one: there is one for each variant, with a texture, cut out,
+//   see-through), and none for a look it hasn't: once a look is switched off
+//   within the running scene
 //   (arm-none, and between the arm's looks) and once the scene is put away
 //   (end), the look's run has freed what it made, and three.js the programs;
 //
@@ -40,6 +43,7 @@ const LIT = ['MeshStandardMaterial', 'MeshPhysicalMaterial', 'MeshPhongMaterial'
  */
 const SLIDES = [
   { id: 'pendulum-toon', looks: ['toon'] },
+  { id: 'pendulum-outline', looks: ['outline'] },
   { id: 'pendulum-both', looks: ['toon', 'outline'] },
   { id: 'arm-toon', looks: ['toon'], unlit: 'MeshBasicMaterial' },
   { id: 'arm-none', looks: [] },
@@ -54,6 +58,8 @@ const SLIDES = [
 
 const problems = []
 const passed = []
+/** what a frame found, without each mesh's materials, for a line that reports it */
+const brief = ({ kept, ...rest }) => rest
 const check = (ok, what, got) => (ok ? passed : problems).push(`${what}${got === undefined ? '' : ` (got ${JSON.stringify(got)})`}`)
 
 const browser = await launchChromium()
@@ -76,6 +82,8 @@ try {
       let hulls = 0
       let wrong = 0
       let seeThrough = 0
+      /** each mesh's materials: whether each has a texture, is cut out, its sides, whether it is see-through */
+      const kept = {}
       scene.traverse((node) => {
         if (!node.isMesh) return
         if (node.name === 'look-outline') {
@@ -84,6 +92,7 @@ try {
         }
         const materials = [node.material].flat()
         for (const material of materials) kinds[material.type] = (kinds[material.type] ?? 0) + 1
+        kept[node.uuid] = materials.map((m) => `${m.map ? 'texture' : '-'} ${m.alphaTest > 0 ? 'cut' : '-'} ${m.side} ${m.transparent ? 'see-through' : '-'}`).join(', ')
         // lit and see-through: the ghost robot (the floor's shadow is see-through too, and not lit)
         if (materials.some((m) => m.transparent && (LIT.includes(m.type) || m.type === 'MeshToonMaterial'))) seeThrough++
         // what src/scene/looks/outline.ts outlines, with a toon twin standing for its material
@@ -104,7 +113,7 @@ try {
         const own = node.children.filter((child) => child.name === 'look-outline').length
         if (own !== (outlined ? 1 : 0)) wrong++
       })
-      return { kinds, hulls, wrong, seeThrough }
+      return { kinds, hulls, wrong, seeThrough, kept }
     }
     const renderer = window.__lysark.sceneLayer.renderer
     const render = renderer.render.bind(renderer)
@@ -146,23 +155,29 @@ try {
     check(
       !before.kinds.MeshToonMaterial && !after.kinds.MeshToonMaterial && before.hulls === 0 && after.hulls === 0,
       `${id}: between frames the scene is as it was built`,
-      [before, after],
+      [brief(before), brief(after)],
     )
     if (!drawn) {
       check(false, `${id}: the scene draws`)
       continue
     }
+    const changed = Object.keys(before.kept).filter((uuid) => drawn.kept[uuid] !== before.kept[uuid])
+    check(
+      changed.length === 0,
+      `${id}: while it draws, each mesh's materials keep their texture, cut-out, sides and see-through`,
+      changed.map((uuid) => [before.kept[uuid], drawn.kept[uuid]]),
+    )
     const litDrawn = LIT.filter((type) => drawn.kinds[type])
     if (looks.includes('toon')) {
       check(drawn.kinds.MeshToonMaterial > 0 && litDrawn.length === 0, `${id}: while it draws, every lit material is toon`, drawn.kinds)
-      if (unlit) check(drawn.kinds[unlit] === before.kinds[unlit], `${id}: what isn't lit stays (${unlit})`, [before.kinds[unlit], drawn.kinds[unlit]])
+      if (unlit) check(before.kinds[unlit] > 0 && drawn.kinds[unlit] === before.kinds[unlit], `${id}: what isn't lit stays (${unlit})`, [before.kinds[unlit], drawn.kinds[unlit]])
       check(programs.toon > 0, `${id}: three.js has a toon program`, programs.toon)
     } else {
       check(!drawn.kinds.MeshToonMaterial && litDrawn.length > 0, `${id}: nothing is toon`, drawn.kinds)
       check(programs.toon === 0, `${id}: no toon program`, programs.toon)
     }
     if (looks.includes('outline')) {
-      check(drawn.hulls > 0 && drawn.wrong === 0, `${id}: while it draws, each mesh that gets an outline has one hull, and no other mesh has`, drawn)
+      check(drawn.hulls > 0 && drawn.wrong === 0, `${id}: while it draws, each mesh that gets an outline has one hull, and no other mesh has`, brief(drawn))
       if (seeThrough) check(drawn.seeThrough > 0, `${id}: has see-through meshes, which get no outline`, drawn.seeThrough)
       check(programs.outline === 1, `${id}: three.js has the outline program`, programs.outline)
     } else {

@@ -85,6 +85,37 @@ describe('the toon look', () => {
     expect(first.version).toBeGreaterThan(versionBefore)
   })
 
+  it("keeps a material's textures, its cut-out and its sides, and takes them anew when they change", () => {
+    // the test lecture's marker has a texture, its sign is cut out and seen from both sides
+    const map = new THREE.Texture()
+    const normalMap = new THREE.Texture()
+    const material = new THREE.MeshStandardMaterial({ map, normalMap, alphaTest: 0.5, side: THREE.DoubleSide })
+    const root = new THREE.Group()
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(), material)
+    root.add(mesh)
+    const look = run(root)
+    const twinNow = () => {
+      let twin: THREE.MeshToonMaterial | undefined
+      look.render({ draw: () => (twin = mesh.material as unknown as THREE.MeshToonMaterial) })
+      return twin!
+    }
+    const twin = twinNow()
+    expect(twin.isMeshToonMaterial).toBe(true)
+    expect(twin.map).toBe(map)
+    expect(twin.normalMap).toBe(normalMap)
+    expect(twin.alphaTest).toBe(0.5)
+    expect(twin.side).toBe(THREE.DoubleSide)
+    const other = new THREE.Texture()
+    material.map = other
+    material.alphaTest = 0
+    material.side = THREE.FrontSide
+    material.needsUpdate = true
+    expect(twinNow()).toBe(twin)
+    expect(twin.map).toBe(other)
+    expect(twin.alphaTest).toBe(0)
+    expect(twin.side).toBe(THREE.FrontSide)
+  })
+
   it('takes every setting it keeps from a material that has it', () => {
     const toonOwn = new THREE.MeshToonMaterial() as unknown as Record<string, unknown>
     const lambert = new THREE.MeshLambertMaterial() as unknown as Record<string, unknown>
