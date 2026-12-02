@@ -41,7 +41,6 @@ async function enter(s: CompiledSlide, scene: SceneInstance): Promise<void> {
     scenes: { transitionTo: async () => ({ binding: scene, boundary: true }) } as unknown as SceneManager,
     overlay: { show: () => shown(), setVisibleChunks: () => undefined } as unknown as Overlay,
     overlayCtx: { createWidget: () => null },
-    applyCamera: () => undefined,
   })
   engine.start(0)
   await done
@@ -91,5 +90,59 @@ describe('SlideEngine: a slide\'s joints and its sliders\' gains', () => {
       expect(scene.channels.joint1.pid.kp).toBe(GAINS.kp)
       expect(scene.channels.joint2.pid.kd).toBe(0.5)
     }
+  })
+})
+
+describe('SlideEngine: entering a slide (the features, src/engine/features.ts)', () => {
+  it('enters once the joints are set and before the slide is shown, with the boundary', async () => {
+    vi.stubGlobal('window', { location: { hash: '' } })
+    const scene = arm()
+    const log: string[] = []
+    let shown!: () => void
+    const done = new Promise<void>((resolve) => (shown = resolve))
+    const engine = new SlideEngine({
+      slides: [slide({ joint2: -0.3 })],
+      scenes: { transitionTo: async () => ({ binding: scene, boundary: true }) } as unknown as SceneManager,
+      overlay: {
+        show: () => {
+          log.push('show')
+          shown()
+        },
+        setVisibleChunks: () => undefined,
+      } as unknown as Overlay,
+      overlayCtx: { createWidget: () => null },
+        enterSlide: (s, binding, boundary) => log.push(`enter ${s.id} ${binding === scene} ${boundary} ${scene.channels.joint2.setpoint}`),
+    })
+    engine.start(0)
+    await done
+    expect(log).toEqual(['enter probe true true -0.3', 'show'])
+  })
+
+  it('enters only the slide a faster navigation ends on, and not again on reshow or a reveal step', async () => {
+    vi.stubGlobal('window', { location: { hash: '' } })
+    const scene = arm()
+    const pending: Array<() => void> = []
+    const entered: string[] = []
+    const shown: string[] = []
+    const one = { ...slide({}), id: 'one', fragments: ['a', 'b'] }
+    const two = { ...slide({}), id: 'two', fragments: ['a', 'b'] }
+    const engine = new SlideEngine({
+      slides: [one, two],
+      scenes: {
+        transitionTo: () => new Promise((resolve) => pending.push(() => resolve({ binding: scene, boundary: false }))),
+      } as unknown as SceneManager,
+      overlay: { show: (s: CompiledSlide) => shown.push(s.id), setVisibleChunks: () => undefined } as unknown as Overlay,
+      overlayCtx: { createWidget: () => null },
+        enterSlide: (s) => entered.push(s.id),
+    })
+    engine.goTo(0)
+    engine.goTo(1) // before the first slide's scene is in place
+    for (const resolve of pending) resolve()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(entered).toEqual(['two'])
+    engine.next() // a reveal step
+    engine.reshow()
+    expect(entered).toEqual(['two'])
+    expect(shown).toEqual(['two', 'two'])
   })
 })

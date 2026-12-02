@@ -1,7 +1,6 @@
-import type { CameraTargetSpec, CompiledSlide, WidgetSpec } from './slide-types'
+import type { CompiledSlide, WidgetSpec } from './slide-types'
 import type { SceneInstance } from './scene-types'
 import type { SceneManager } from './scene-manager'
-import { mergeCameraSpec } from './camera-merge'
 import { channelNamed } from './channel-binding'
 import { Overlay, type OverlayContext } from '../overlay/overlay'
 
@@ -10,9 +9,6 @@ export interface SlideEngineOptions {
   scenes: SceneManager
   overlay: Overlay
   overlayCtx: OverlayContext
-  /** snap=true on scene boundaries — no camera continuity across scenes (§4.1);
-      sceneDefaults seeds deterministic resolution of position-less specs */
-  applyCamera(spec: CameraTargetSpec, opts: { snap: boolean; sceneDefaults?: CameraTargetSpec }): void
   /** fired after a boundary transition, with the new binding (null = scene-less) */
   onSceneChange?(binding: SceneInstance | null): void
   /**
@@ -21,13 +17,15 @@ export interface SlideEngineOptions {
    * (docs/render-settings.md); onSlideChange sets them for every slide too
    */
   onPrepareScene?(slide: CompiledSlide): void
-  /** (re)build anchored labels for the destination slide (§4.2); runs for
-      every slide, scene or scene-less, so stale anchors never linger */
-  applyAnchors?(slide: CompiledSlide, binding: SceneInstance | null): void
-  /** start/stop the destination slide's declarative idle oscillation (§11) */
-  applyIdle?(slide: CompiledSlide, binding: SceneInstance | null): void
-  /** start/stop the destination slide's kinematic trajectory playback */
-  applyTrajectory?(slide: CompiledSlide, binding: SceneInstance | null): void
+  /**
+   * the destination slide is entered, once its scene is in place and its joints
+   * are set, before its text and widgets are shown: the features (the camera,
+   * labels, idle, trajectories) stop for the slide before and start for this one
+   * (src/engine/features.ts). Every slide, with a scene or without, so nothing
+   * the slide before left lingers; `boundary` says a scene boundary was crossed.
+   * Not on a navigation a faster one overtook, nor on reshow or a reveal step.
+   */
+  enterSlide?(slide: CompiledSlide, binding: SceneInstance | null, boundary: boolean): void
   /** fired for every destination slide (not just boundaries) — drives the
       presenter position indicator and overview highlight (§11) */
   onSlideChange?(index: number, slide: CompiledSlide): void
@@ -36,8 +34,9 @@ export interface SlideEngineOptions {
 /**
  * Deck runtime (spec §4.3/§6): owns the slide index and fragment state,
  * applies each destination slide's effective targets (merged over scene
- * defaults) to the motion channels and camera. Navigation is reversible by
- * construction because targets are cumulative. Scene changes go through the
+ * defaults) to the motion channels, and enters the slide for the features
+ * (the camera among them). Navigation is reversible by construction because
+ * targets are cumulative. Scene changes go through the
  * SceneManager; a navigation sequence token drops superseded transitions.
  */
 export class SlideEngine {
@@ -136,21 +135,21 @@ export class SlideEngine {
     if (seq !== this.navSeq) return // superseded by faster navigation
     const crossed = this.pendingBoundary
     this.pendingBoundary = false
-    if (binding && slide.scene) this.applyTargets(slide, binding, crossed)
+    if (binding && slide.scene) this.applyTargets(slide, binding)
     if (crossed) this.opts.onSceneChange?.(binding)
-    // anchors/idle refresh on every slide (not just boundaries): moving within
-    // a scene from a plain slide to an anchored one must swap them in, and a
-    // scene-less slide must clear whatever the previous scene slide left up
-    this.opts.applyAnchors?.(slide, binding)
-    this.opts.applyIdle?.(slide, binding)
-    this.opts.applyTrajectory?.(slide, binding)
+    // the features on every slide (not just boundaries): moving within a scene
+    // from a plain slide to an anchored one must swap the labels in, and a
+    // scene-less slide must clear whatever the previous scene slide left up;
+    // after the joints are set (idle sweeps around them) and before the
+    // widgets are built (they read a trajectory's state)
+    this.opts.enterSlide?.(slide, binding, crossed)
     this.pendingShow = false
     this.opts.overlay.show(slide, this.visibleChunks, this.opts.overlayCtx)
     // this.index is the survivor's index here (goTo set it synchronously)
     this.opts.onSlideChange?.(this.index, slide)
   }
 
-  private applyTargets(slide: CompiledSlide, scene: SceneInstance, boundary: boolean): void {
+  private applyTargets(slide: CompiledSlide, scene: SceneInstance): void {
     // gains first: restore scene defaults, then this slide's widget overrides
     for (const [name, gains] of Object.entries(scene.defaultGains)) {
       const pid = channelNamed(scene.channels, name)?.pid
@@ -178,12 +177,7 @@ export class SlideEngine {
       }
       channel.setpoint = value
     }
-
-    // per-key merge over scene defaults, same semantics as joints (§4.3)
-    const camera = mergeCameraSpec(scene.defaults.camera, slide.effective.camera)
-    if (camera) {
-      this.opts.applyCamera(camera, { snap: boundary, sceneDefaults: scene.defaults.camera })
-    }
+    // the camera's view is merged the same way, by the camera feature (src/features/camera.ts)
   }
 }
 

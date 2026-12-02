@@ -2,9 +2,7 @@ import './styles.css'
 import 'katex/dist/katex.min.css'
 import 'uplot/dist/uPlot.min.css'
 import * as THREE from 'three'
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { SceneLayer } from './scene/scene-layer'
-import { CameraController } from './scene/camera-controller'
 import { createSlider } from './overlay/widgets/slider'
 import { createPlot } from './overlay/widgets/plot'
 import { createCurve } from './robotics/widgets/curve'
@@ -15,15 +13,18 @@ import { createJointGraph, type JointSeries } from './robotics/widgets/joints-gr
 import { PROFILES, type ProfileName, type TimeScaling } from './robotics/time-scaling'
 import type { IkSolver } from './robotics/ik'
 import { Overlay, type WidgetHandle } from './overlay/overlay'
-import { AnchorLayer } from './overlay/anchor-layer'
 import { Presenter } from './overlay/presenter'
 import { MotionSystem, SpringChannel, type PidChannel } from './engine/motion-system'
 import { SceneManager } from './engine/scene-manager'
 import { SlideEngine } from './engine/slide-engine'
+import { Features, type Feature } from './engine/features'
+import { createCamera } from './features/camera'
+import { createAnchoredLabels } from './features/anchored'
+import { createIdle } from './features/idle'
 import { channelNamed, parseBinding, readField } from './engine/channel-binding'
 import { FrameLoop } from './engine/frame-loop'
 import type { SceneInstance } from './engine/scene-types'
-import type { CameraTargetSpec, CompiledSlide, TrajectorySpec, WidgetSpec } from './engine/slide-types'
+import type { CompiledSlide, TrajectorySpec, WidgetSpec } from './engine/slide-types'
 import deck from 'virtual:lysark-deck'
 import { setLanguage } from './course/language.js'
 import { initTheme, themeColor } from './theme'
@@ -164,141 +165,19 @@ function computeJointSamples(
   return { s: sArr, series }
 }
 
-const controls = new OrbitControls(sceneLayer.camera, sceneLayer.renderer.domElement)
-controls.target.set(0, 0.45, 0)
-controls.enableDamping = true
-
-const cameraCtl = new CameraController(sceneLayer.camera, motion, controls.target.clone())
+// the camera: the orbit controls, and the flight to each slide's view, a feature
+// (src/features/camera.ts); its anchors are the active scene's
+const { feature: cameraFeature, controls, cameraCtl } = createCamera({
+  sceneLayer,
+  motion,
+  anchors: () => sceneManager.active?.anchors,
+})
 
 // the split layout's shift of the view (docs/layouts.md), on the camera's spring, so it
 // moves with the camera's flight; motion.settled() waits for it, as the PDF export does
 const viewShift = motion.add('view.shift', new SpringChannel({ x0: 0, spring: cameraCtl.spring }))
 /** a scene boundary was crossed: the next slide's shift jumps, under the crossfade */
 let shiftSnaps = true
-
-// flush frozen orbit damping so residual flick inertia can't replay after a
-// flight or over a boundary snap; the non-damping update applies and zeroes
-// it in one call
-function flushOrbitInertia(): void {
-  controls.enableDamping = false
-  controls.update()
-  controls.enableDamping = true
-}
-
-function flyTo(position: THREE.Vector3, look: THREE.Vector3): void {
-  if (!cameraCtl.active) {
-    // Skipped mid-flight: controls are already disabled and the flush's
-    // update() would lookAt the stale pre-flight target, snapping the view.
-    flushOrbitInertia()
-    controls.enabled = false
-  }
-  cameraCtl.moveTo(position, look, controls.target)
-}
-
-// clicking the scene cancels an active flight instead of locking input out
-sceneLayer.renderer.domElement.addEventListener('pointerdown', () => {
-  if (!cameraCtl.active) return
-  cameraTrack = null
-  cameraCtl.cancel()
-  controls.target.copy(cameraCtl.lookTarget)
-  controls.enabled = true
-})
-
-// ---------------------------------------------------------------------------
-// Camera spec resolution (anchors come from the ACTIVE scene)
-// ---------------------------------------------------------------------------
-
-interface CameraPose {
-  position: THREE.Vector3
-  look: THREE.Vector3
-}
-
-/**
- * seed replaces the live camera as the reference for position-less specs
- * (distance / lookAt-only) — on scene boundaries the live camera still holds
- * the OUTGOING scene's pose, which must not leak across (§4.1).
- */
-function resolveCameraPose(spec: CameraTargetSpec, seed?: CameraPose): CameraPose | null {
-  let look: THREE.Vector3
-  if (typeof spec.lookAt === 'string') {
-    // own keys only: a name like 'constructor' must warn, not find Object's
-    const anchors = sceneManager.active?.anchors
-    const anchor = anchors && Object.hasOwn(anchors, spec.lookAt) ? anchors[spec.lookAt] : undefined
-    if (!anchor) {
-      console.warn(`camera lookAt: unknown anchor '${spec.lookAt}'`)
-      return null
-    }
-    look = anchor.getWorldPosition(new THREE.Vector3())
-  } else if (Array.isArray(spec.lookAt)) {
-    look = new THREE.Vector3(...spec.lookAt)
-  } else {
-    look = seed?.look ?? cameraCtl.lookTarget
-  }
-
-  const reference = seed?.position ?? sceneLayer.camera.position
-  let position: THREE.Vector3
-  if (spec.offset) {
-    position = look.clone().add(new THREE.Vector3(...spec.offset))
-  } else if (spec.distance !== undefined) {
-    const dir = reference.clone().sub(look)
-    if (dir.lengthSq() < 1e-9) dir.set(1, 0.5, 1)
-    position = look.clone().addScaledVector(dir.normalize(), spec.distance)
-  } else {
-    position = reference.clone()
-  }
-  return { position, look }
-}
-
-// anchor-based camera targets track the anchor while the flight is active —
-// a slide that moves both joints and camera must settle on where the anchor
-// ENDS UP, not where it was at slide entry
-let cameraTrack: CameraTargetSpec | null = null
-
-// spring gains reset to these on every slide camera application — mirrors the
-// defaultGains pattern for PID, keeping backward navigation reversible (§4.3)
-const springDefaults = { omega: cameraCtl.spring.omega, zeta: cameraCtl.spring.zeta }
-
-function applyCameraSpec(
-  spec: CameraTargetSpec,
-  { snap, sceneDefaults }: { snap: boolean; sceneDefaults?: CameraTargetSpec },
-): void {
-  cameraTrack = null // never leave a previous slide's anchor spec live
-  cameraCtl.spring.omega = spec.spring?.omega ?? springDefaults.omega
-  cameraCtl.spring.zeta = spec.spring?.zeta ?? springDefaults.zeta
-
-  // boundary entries must not depend on the outgoing scene's pose (§4.1):
-  // seed position-less specs from the scene's default framing
-  let seed: CameraPose | undefined
-  if (snap && !spec.offset && sceneDefaults?.offset) {
-    seed = resolveCameraPose(sceneDefaults) ?? undefined
-  }
-  const pose = resolveCameraPose(spec, seed)
-  if (!pose) {
-    if (snap) {
-      // content typo (unknown anchor): degrade to a warning, but still
-      // complete the handback so the camera state machine stays sane
-      cameraCtl.cancel()
-      controls.target.copy(cameraCtl.lookTarget)
-      controls.enabled = true
-    }
-    return
-  }
-  cameraTrack = typeof spec.lookAt === 'string' ? spec : null
-  if (snap) {
-    // scene boundary: hard cut (§4.1), then — for anchor targets — a zero-
-    // length flight so tracking follows the anchor while the robot settles
-    flushOrbitInertia()
-    cameraCtl.snapTo(pose.position, pose.look)
-    controls.target.copy(pose.look)
-    controls.enabled = true
-    if (cameraTrack) {
-      controls.enabled = false
-      cameraCtl.moveTo(pose.position, pose.look, controls.target)
-    }
-    return
-  }
-  flyTo(pose.position, pose.look)
-}
 
 // ---------------------------------------------------------------------------
 // Slide deck
@@ -316,11 +195,8 @@ const media = new MediaStore(deck.media ?? [], (on) => {
 const overlay = new Overlay(overlayHost, media)
 
 // anchored labels get their own inset layer so per-frame projection never
-// disturbs the screen-mode slide content (§4.2)
-const anchorHost = document.createElement('div')
-anchorHost.className = 'anchor-layer'
-overlayHost.appendChild(anchorHost)
-const anchorLayer = new AnchorLayer(anchorHost)
+// disturbs the screen-mode slide content (§4.2), a feature (src/features/anchored.ts)
+const { feature: anchoredFeature, layer: anchorLayer } = createAnchoredLabels(overlayHost, sceneLayer)
 
 function createWidget(spec: WidgetSpec): WidgetHandle | null {
   // curve plots an analytic profile — no channel binding, no active scene needed
@@ -454,56 +330,6 @@ function createWidget(spec: WidgetSpec): WidgetHandle | null {
 }
 
 // ---------------------------------------------------------------------------
-// Anchored labels + declarative idle animation (§4.2, §11)
-// ---------------------------------------------------------------------------
-
-function applyAnchors(slide: CompiledSlide, binding: SceneInstance | null): void {
-  anchorLayer.show(slide.anchored, binding)
-  ensureTicking()
-}
-
-// idle: while a slide with an `idle:` block shows, its channels' setpoints
-// sweep sinusoidally around the pose applyTargets resolved. Cleared on any
-// slide without idle, so the next slide's static targets take over cleanly.
-let idleSpecs: CompiledSlide['idle'] | null = null
-let idleChannels: Record<string, PidChannel> | null = null
-const idleBase = new Map<string, number>()
-let idleT0 = 0
-
-function applyIdle(slide: CompiledSlide, binding: SceneInstance | null): void {
-  idleBase.clear()
-  if (!slide.idle || !binding) {
-    idleSpecs = null
-    idleChannels = null
-    return
-  }
-  idleSpecs = slide.idle
-  idleChannels = binding.channels
-  for (const name of Object.keys(slide.idle)) {
-    const ch = channelNamed(binding.channels, name)
-    if (!ch) {
-      console.warn(`idle: unknown channel '${name}'`)
-      continue
-    }
-    // center defaults to the setpoint applyTargets just resolved for this slide
-    idleBase.set(name, ch.setpoint)
-  }
-  idleT0 = performance.now()
-  ensureTicking()
-}
-
-function stepIdle(now: number): void {
-  if (!idleSpecs || !idleChannels) return
-  const t = (now - idleT0) / 1000
-  for (const [name, osc] of Object.entries(idleSpecs)) {
-    const ch = channelNamed(idleChannels, name)
-    if (!ch) continue
-    const center = osc.center ?? idleBase.get(name) ?? 0
-    ch.setpoint = center + osc.amp * Math.sin(2 * Math.PI * osc.freq * t + osc.phase)
-  }
-}
-
-// ---------------------------------------------------------------------------
 // Kinematic path playback (trajectory lecture): move the WHOLE robot from q₀ to
 // q_f along one shared path parameter s. Every listed joint replays q(s) =
 // from + s·(to − from) EXACTLY via PidChannel.playback (no PID lag), so the
@@ -568,8 +394,8 @@ function buildTrack(
   return { prof: PROFILES[profileName], joints }
 }
 
-function applyTrajectory(slide: CompiledSlide, binding: SceneInstance | null): void {
-  // release whatever the previous slide was driving
+/** release whatever the slide was driving */
+function stopTrajectory(): void {
   for (const t of trajTracks) for (const j of t.joints) j.ch.playback = null
   trajSpec = null
   trajTracks = []
@@ -577,6 +403,9 @@ function applyTrajectory(slide: CompiledSlide, binding: SceneInstance | null): v
   trajIk = null
   trajJointSamples = null
   clearTraces()
+}
+
+function startTrajectory(slide: CompiledSlide, binding: SceneInstance | null, now: number): void {
   if (!slide.trajectory || !binding) return
   const spec = slide.trajectory
   const tracks: TrajTrack[] = [buildTrack(spec, binding, spec.profile, (n) => n)]
@@ -608,8 +437,7 @@ function applyTrajectory(slide: CompiledSlide, binding: SceneInstance | null): v
   // ease to q₀ under PID first (no teleport between poses); kinematic playback
   // engages only once the robot(s) have arrived (stepTrajectory arms it)
   for (const t of trajTracks) for (const j of t.joints) j.ch.setpoint = j.from
-  trajArmStart = performance.now()
-  ensureTicking()
+  trajArmStart = now
 }
 
 /** Lin/MoveL: place the tool at fraction s along the straight line, joints via IK */
@@ -705,15 +533,25 @@ function stepTrajectory(now: number): void {
   })
 }
 
+const trajectoryFeature: Feature = {
+  name: 'trajectory',
+  start: ({ slide, scene, now }) => startTrajectory(slide, scene, now),
+  stop: stopTrajectory,
+  frame: (now) => stepTrajectory(now),
+}
+
+
+// what a slide does in the 3D view beyond its joints (src/engine/features.ts,
+// docs/features.md), in the order they start and work in each frame
+const features = new Features({ wake: () => ensureTicking() })
+for (const feature of [cameraFeature, anchoredFeature, createIdle(), trajectoryFeature]) features.add(feature)
+
 const engine = new SlideEngine({
   slides: deck.slides,
   scenes: sceneManager,
   overlay,
   overlayCtx: { createWidget },
-  applyCamera: applyCameraSpec,
-  applyAnchors,
-  applyIdle,
-  applyTrajectory,
+  enterSlide: (slide, binding, boundary) => features.enter(slide, binding, boundary),
   onSceneChange: (binding) => {
     shiftSnaps = true
     rebuildDebugSceneSection(binding)
@@ -947,7 +785,6 @@ document.getElementById('overlay-layer')!.appendChild(panel)
   // the lecture's objects by scene (docs/scene-files.md): each is one of its scene's anchors too
   objects: deck.objects ?? {},
   presenter,
-  stepIdle: (now: number) => stepIdle(now),
   getTrajS: () => trajS,
   ensureTicking: () => ensureTicking(),
   isTicking: () => loop.running,
@@ -964,26 +801,10 @@ document.getElementById('overlay-layer')!.appendChild(panel)
 function frame(now: number, dt: number): void {
   // idle sweeps setpoints and trajectory playback sets joint state BEFORE the
   // integrator reads them this frame (§11)
-  stepIdle(now)
-  stepTrajectory(now)
+  features.frame(now, dt)
   motion.step(dt)
-
-  if (cameraCtl.active) {
-    if (cameraTrack) {
-      // follow the anchor while joints are still moving (mid-flight re-target)
-      const pose = resolveCameraPose(cameraTrack)
-      if (pose) cameraCtl.moveTo(pose.position, pose.look, controls.target)
-    }
-    if (cameraCtl.drive()) {
-      // settled this frame — hand the pose back to the orbit camera
-      cameraTrack = null
-      controls.target.copy(cameraCtl.lookTarget)
-      controls.enabled = true
-    }
-  } else {
-    controls.update()
-    cameraCtl.syncIdle(controls.target)
-  }
+  // the camera, after the joints it may follow have moved
+  features.afterMotion(now, dt)
 
   // Ki ≥ Kd·Kp is closed-loop unstable for ẍ = τ (Routh–Hurwitz) — reachable
   // from the gain sliders on purpose; the badge names it instead of hiding it
@@ -1004,8 +825,7 @@ function frame(now: number, dt: number): void {
   // settle — but an idle slide's joints sweep forever and never settle, so on
   // idle slides fall back to camera-settle (spec §4: "camera settle + anchored
   // fade-in"); the label just tracks the still-moving node (§4.2, §5).
-  const anchorsRevealed = idleSpecs ? !cameraCtl.active : settled
-  anchorLayer.update(sceneLayer.camera, sceneLayer.width, sceneLayer.height, anchorsRevealed)
+  features.afterRender(now, settled)
   busyMark.update(sceneManager.busy || mediaJoins > 0, now)
   // live plots sample here; t origin is arbitrary (window scrolls relatively)
   overlay.tick(now / 1000)
@@ -1015,7 +835,7 @@ const loop = new FrameLoop({
   frame,
   // keep ticking while a scene is live (orbiting needs frames); on scene-less
   // slides, stop once everything has settled — zero rAF work at rest (§3)
-  more: () => sceneManager.active !== null || sceneManager.busy || mediaJoins > 0 || cameraCtl.active || !motion.settled(0.5),
+  more: () => sceneManager.active !== null || sceneManager.busy || mediaJoins > 0 || features.settling() || !motion.settled(0.5),
 })
 
 function ensureTicking(): void {
