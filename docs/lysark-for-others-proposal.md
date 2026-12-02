@@ -291,6 +291,7 @@ same, `lysark check`, and the editor checks in Chromium and Firefox.
    limit above 100 MB is promised.
 10. **Renderer settings** (a day): tone mapping, exposure, shadows and the pixel-ratio cap
     (hardcoded at 2 today, scene-layer.ts:17, :40) from the theme or per scene (decision 1a).
+    *Built 2026-12-02 (docs/render-settings.md): `render:` in theme.yaml and in a scene file.*
 11. **The robotics folder** (a day): the move and the import test.
 12. **The scene catalogue** (several days): a `.yaml` beside each engine scene in place of the
     fixed tables (src/scenes/registry.ts, joints.ts, anchors.ts), passed to the compiler;

@@ -5,7 +5,7 @@ import { readTheme, themeCss } from './theme-file'
 
 describe('the theme file (lysark/theme.yaml)', () => {
   it('is the engine look when empty', () => {
-    expect(readTheme('')).toEqual({ base: 'dark', colors: {}, fonts: {}, print: {} })
+    expect(readTheme('')).toEqual({ base: 'dark', colors: {}, fonts: {}, print: {}, render: {} })
     expect(themeCss(readTheme('# nothing yet\n'))).toBe('')
   })
 
@@ -29,6 +29,7 @@ describe('the theme file (lysark/theme.yaml)', () => {
       colors: { accent: '#0b6bcb', link: '#3366cc' },
       fonts: { text: 'Inter, system-ui, sans-serif', code: "'JetBrains Mono', monospace" },
       print: { accent: '#003366' },
+      render: {},
     })
   })
 

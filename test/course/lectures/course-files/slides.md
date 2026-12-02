@@ -46,3 +46,11 @@ It plays by itself when its step is shown, and stops when the step is hidden aga
 <!-- pause -->
 
 <video src="videos/clip.mp4" controls muted loop autoplay></video>
+
+---
+id: bright
+scene: bright
+---
+## A scene with its own renderer settings
+
+Its scene file, scenes/bright.yaml, sets AgX and no shadows over the course's ACES.

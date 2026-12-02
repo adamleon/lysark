@@ -1,6 +1,7 @@
 import { isMap, isScalar, type Node, type YAMLMap } from 'yaml'
 import { closest } from '../compiler/closest'
 import { isEmpty, knownPairs, openYaml, type YamlFile } from './yaml-file'
+import { RENDER_NAMES, renderValue, type RenderName, type RenderSettings } from '../compiler/render-types'
 
 /**
  * The course's theme, lysark/theme.yaml (docs/course-files.md): the easy level
@@ -76,9 +77,11 @@ export interface Theme {
   fonts: Partial<Record<ThemeFont, string>>
   /** the PDF's colours, on top of the engine's light palette */
   print: Partial<Record<ThemeColor, string>>
+  /** the 3D view's renderer settings for the course (docs/render-settings.md) */
+  render: Partial<RenderSettings>
 }
 
-const TOP_KEYS = ['base', 'colors', 'fonts', 'print'] as const
+const TOP_KEYS = ['base', 'colors', 'fonts', 'render', 'print'] as const
 const PRINT_KEYS = ['colors'] as const
 
 /** #rgb or #rrggbb */
@@ -143,10 +146,22 @@ function readFonts(file: YamlFile, node: Node | null): Partial<Record<ThemeFont,
   return out
 }
 
+function readRender(file: YamlFile, node: Node | null): Partial<RenderSettings> {
+  const out: Partial<Record<RenderName, unknown>> = {}
+  const map = mapping(file, node, 'render')
+  if (!map) return out as Partial<RenderSettings>
+  for (const [name, pair] of knownPairs(file, map, RENDER_NAMES, 'a render setting')) {
+    const checked = renderValue(name as RenderName, isScalar(pair.value) ? pair.value.value : undefined)
+    if ('problem' in checked) file.fail(isEmpty(pair.value) ? pair.key : pair.value, checked.problem)
+    else out[name as RenderName] = checked.value
+  }
+  return out as Partial<RenderSettings>
+}
+
 /** the theme in a theme.yaml's text, checked; throws `lysark/theme.yaml, line N: …` */
 export function readTheme(text: string, path = THEME_FILE): Theme {
   const file = openYaml(text, path, 'the theme file')
-  const theme: Theme = { base: 'dark', colors: {}, fonts: {}, print: {} }
+  const theme: Theme = { base: 'dark', colors: {}, fonts: {}, print: {}, render: {} }
   if (!file.root) return theme
   const pairs = knownPairs(file, file.root, TOP_KEYS, 'part of a theme')
 
@@ -165,6 +180,7 @@ export function readTheme(text: string, path = THEME_FILE): Theme {
   }
   theme.colors = readColors(file, pairs.get('colors')?.value ?? null, 'colors')
   theme.fonts = readFonts(file, pairs.get('fonts')?.value ?? null)
+  theme.render = readRender(file, pairs.get('render')?.value ?? null)
   const print = mapping(file, pairs.get('print')?.value ?? null, 'print')
   if (print) theme.print = readColors(file, knownPairs(file, print, PRINT_KEYS, 'part of print').get('colors')?.value ?? null, 'colors')
   return theme
@@ -202,10 +218,11 @@ export function themeCss(theme: Theme): string {
   const rule = (selector: string, lines: string[]) => {
     if (lines.length > 0) rules.push(`${selector} {\n${lines.join('\n')}\n}`)
   }
-  rule(
-    ':root',
-    THEME_FONTS.filter((name) => theme.fonts[name]).map((name) => `  --font-${name}: ${theme.fonts[name]};`),
-  )
+  // fonts and the renderer's settings: the same on screen and in the PDF
+  rule(':root', [
+    ...THEME_FONTS.filter((name) => theme.fonts[name]).map((name) => `  --font-${name}: ${theme.fonts[name]};`),
+    ...RENDER_NAMES.filter((name) => theme.render[name] !== undefined).map((name) => `  --render-${name}: ${theme.render[name]};`),
+  ])
   rule(
     theme.base === 'light' ? ":root:where([data-palette='light'])" : ":root:where(:not([data-theme='print']))",
     declarations(theme.colors),

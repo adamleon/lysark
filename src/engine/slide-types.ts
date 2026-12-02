@@ -259,4 +259,9 @@ export interface CompiledSlide {
    * the slide, 1… are the columns, which the overlay lays out side by side.
    */
   columns?: number
+  /**
+   * the renderer's settings of the scene file the slide names, which the
+   * runtime puts over the course's (docs/render-settings.md); none without
+   */
+  render?: Partial<import('../compiler/render-types').RenderSettings>
 }

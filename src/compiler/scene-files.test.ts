@@ -707,7 +707,7 @@ describe('limits: off (decision 11, the author, 2026-11-26)', () => {
   })
 
   it("lists limits among a scene file's keys, and offers it for a typo", () => {
-    const keys = "A scene file has 'base', 'views', 'poses', 'objects' and 'limits'"
+    const keys = "A scene file has 'base', 'views', 'poses', 'objects', 'limits' and 'render'"
     expect(problem('base: arm\nlimit: off\n')).toBe(`scenes/arm.yaml, line 2: unknown key 'limit'. Did you mean 'limits'? ${keys}`)
     expect(problem('base: arm\nLimits: off\n')).toBe(`scenes/arm.yaml, line 2: unknown key 'Limits'. Did you mean 'limits'? ${keys}`)
     expect(problem('base: arm\nsizes: off\n')).toBe(`scenes/arm.yaml, line 2: unknown key 'sizes'. ${keys}`)

@@ -97,6 +97,13 @@ the PDF shows a frame and a note; the panel a placeholder. How it works: [media.
 The test course has four small clips recorded in the browser (no ffmpeg here: Chromium's recorder
 records no canvas frames headless, Firefox's does). Not tagged.
 
+**Step 10, the renderer's settings (2026-12-02):** `render:` in theme.yaml for the course and in a
+scene file for its slides: `tone-mapping` (none, the default, or three.js's others), `exposure`,
+`shadows` (on or off) and `pixel-ratio` (the cap, 2 before). Each is a `--render-*` token; a
+slide's scene file's settings go over the course's when the slide is shown
+(`SceneLayer.setRender`). The defaults are the look before. How it works:
+[render-settings.md](render-settings.md). Not tagged.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`

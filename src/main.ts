@@ -31,6 +31,7 @@ import { mountStage } from './stage'
 import { createBusyMark } from './overlay/busy-mark'
 import { createCourseLogo } from './overlay/course-logo'
 import { MediaStore } from './overlay/media'
+import { slideRender } from './scene/render-settings'
 // last: the course's settings, and its custom.css, whose rules must come after
 // every other stylesheet (vite-plugin-course.ts, docs/course-files.md)
 import course from 'virtual:lysark-course'
@@ -719,6 +720,9 @@ const engine = new SlideEngine({
   onSlideChange: (index, slide) => {
     hideSplash()
     presenter.setSlide(index)
+    // the renderer's settings: the course's, with the slide's scene file's over
+    // them (docs/render-settings.md)
+    sceneLayer.setRender(slideRender(slide.render))
     // the split layout centres the scene in the right half (docs/layouts.md): the shift
     // moves on the camera's spring within a scene, and jumps where the scene changes
     // (under the crossfade) or on a slide without one

@@ -15,6 +15,7 @@ import { SCENE_ANCHORS } from '../scenes/anchors'
 import { SCENE_JOINTS } from '../scenes/joints'
 import { SCENE_NAMES } from '../scenes/registry'
 import { closest } from './closest'
+import { RENDER_NAMES, renderValue, type RenderName, type RenderSettings } from './render-types'
 import { modelFormat, modelPathProblem, MODEL_LIMITS_LISTED, MODEL_UNITS, type ModelLimits, type ModelLook, type ModelRef } from './model-types'
 
 // kept here too, where the editor's handles have always found it
@@ -50,6 +51,8 @@ export interface SceneFile {
   models: ModelRef[]
   /** 'off' when the file says `limits: off`, which lifts the size limits on its models (docs/scene-files.md, "limits: off") */
   limits: ModelLimits
+  /** the renderer's settings for the slides that show this file, over the course's (docs/render-settings.md) */
+  render: Partial<RenderSettings>
 }
 
 /** a named pose: the joints it sets, by name; a list in the file sets them all, in order */
@@ -77,7 +80,7 @@ function suggestName(name: string): string {
   return plain || 'scene'
 }
 type SceneName = (typeof SCENE_NAMES)[number]
-const TOP_KEYS = ['base', 'views', 'poses', 'objects', 'limits']
+const TOP_KEYS = ['base', 'views', 'poses', 'objects', 'limits', 'render']
 const VIEW_KEYS = ['lookAt', 'offset', 'spring']
 
 const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
@@ -177,7 +180,7 @@ function readSceneFile(path: string, name: string, text: string): { file: SceneF
     const key = isScalar(p.key) ? p.key.value : undefined
     if (typeof key !== 'string' || !TOP_KEYS.includes(key)) {
       const guess = typeof key === 'string' ? closest(key, TOP_KEYS) : undefined
-      fail(p.key, `unknown key '${String(key)}'.${guess ? ` Did you mean '${guess}'?` : ''} A scene file has 'base', 'views', 'poses', 'objects' and 'limits'`)
+      fail(p.key, `unknown key '${String(key)}'.${guess ? ` Did you mean '${guess}'?` : ''} A scene file has 'base', 'views', 'poses', 'objects', 'limits' and 'render'`)
     }
   }
 
@@ -286,7 +289,30 @@ function readSceneFile(path: string, name: string, text: string): { file: SceneF
   const limitsPair = pair(root, 'limits')
   const limits = readLimits(limitsPair, fail)
   const { objects, models } = readObjects(pair(root, 'objects'), base as SceneName, fail, lineOf, path, limits)
-  return { file: { path, name, base: base as string, views, poses, objects, models, limits }, limitsLine: limitsPair ? lineOf(limitsPair.key) : 0 }
+  const render = readRender(pair(root, 'render'), fail)
+  return {
+    file: { path, name, base: base as string, views, poses, objects, models, limits, render },
+    limitsLine: limitsPair ? lineOf(limitsPair.key) : 0,
+  }
+}
+
+/** the file's `render:` settings, as a course's theme.yaml has them (docs/render-settings.md) */
+function readRender(renderPair: Pair<Node, Node> | undefined, fail: Fail): Partial<RenderSettings> {
+  const out: Partial<Record<RenderName, unknown>> = {}
+  const node = renderPair?.value
+  if (!renderPair || node === null || node === undefined || (isScalar(node) && node.value === null)) return {}
+  if (!isMap(node)) return fail(node, `'render' is the renderer's settings under it, one per line, indented: ${RENDER_NAMES.join(', ')}`)
+  for (const p of (node as { items: Pair<Node, Node>[] }).items) {
+    const key = isScalar(p.key) ? p.key.value : undefined
+    if (typeof key !== 'string' || !(RENDER_NAMES as readonly string[]).includes(key)) {
+      const guess = typeof key === 'string' ? closest(key, RENDER_NAMES) : undefined
+      fail(p.key, `'${String(key)}' isn't a render setting.${guess ? ` Did you mean '${guess}'?` : ''} They are: ${RENDER_NAMES.join(', ')}`)
+    }
+    const checked = renderValue(key as RenderName, isScalar(p.value) ? p.value.value : undefined)
+    if ('problem' in checked) fail(p.value ?? p.key, checked.problem)
+    else out[key as RenderName] = checked.value
+  }
+  return out as Partial<RenderSettings>
 }
 
 type Fail = (node: unknown, message: string) => never

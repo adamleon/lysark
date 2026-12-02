@@ -84,6 +84,9 @@ poses:                       # q in radians
 - **`limits: off`** (from v2.14.0): lifts the size limits on this file's models, for a
   presentation that isn't a lecture; see
   [limits: off](#limits-off-for-presentations-that-arent-lectures).
+- **`render`** (from 2026-12-02): the renderer's settings for the slides that name this file
+  (`tone-mapping`, `exposure`, `shadows`, `pixel-ratio`), over the course's; see
+  [render-settings.md](render-settings.md).
 - **View and pose names** can be any word, Norwegian letters included. Comments (`#`) are fine
   anywhere, and the editor keeps them.
 - **The file's name** is lower-case letters, digits and dashes, starting with a letter, and ends in

@@ -1139,6 +1139,8 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
       anchored,
       ...(idle ? { idle } : {}),
       ...(trajectory ? { trajectory } : {}),
+      // the renderer's settings of the scene file it names, over the course's (docs/render-settings.md)
+      ...(sceneFile && Object.keys(sceneFile.render).length > 0 ? { render: sceneFile.render } : {}),
       fragments: fragments.length > 0 ? fragments : [''],
     }
     collectFiles(slide, slideNo, images, imageIndex, media, mediaIndex)

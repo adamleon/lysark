@@ -5,6 +5,10 @@ colors:
   plot-1: '#123456' # custom.css sets it again, and wins
 fonts:
   headings: Georgia, serif
+render:
+  tone-mapping: aces
+  exposure: 1.1
+  pixel-ratio: 1.5
 print:
   colors:
     accent: '#0a4f96'

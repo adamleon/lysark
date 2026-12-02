@@ -655,6 +655,9 @@ video; step 7 is next.
 - 9, its second part (2026-12-02): video and audio built into the lecture file, in pieces the page
   joins into a `blob:` when a slide shows them, within the course's `media-limit` (100 MB by
   default): [media.md](media.md). Step 9 is done.
+- 10 (2026-12-02): the renderer's settings, tone mapping, exposure, shadows and the pixel-ratio
+  cap, for a course in theme.yaml and for a scene in its scene file:
+  [render-settings.md](render-settings.md).
 
 ## 7. Postponed
 

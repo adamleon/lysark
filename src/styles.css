@@ -62,6 +62,13 @@
   --plot-5: #cc5de8;
   --plot-6: #ff922b;
 
+  /* the 3D view's renderer (docs/render-settings.md), read when a slide is
+     shown; a lecture's scene file can set them for its own slides */
+  --render-tone-mapping: none;
+  --render-exposure: 1;
+  --render-shadows: on;
+  --render-pixel-ratio: 2;
+
   /* not in a theme's names: set in custom.css if needed */
   --border: rgba(255, 255, 255, 0.09);
   --border-soft: rgba(255, 255, 255, 0.14);

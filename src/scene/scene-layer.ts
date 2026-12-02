@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { themeColor } from '../theme'
+import { DEFAULT_RENDER, type RenderSettings } from '../compiler/render-types'
+import { TONE_MAPPING } from './render-settings'
 
 /**
  * Owns ONLY the persistent pieces (spec §4): the single WebGLRenderer +
@@ -25,6 +27,8 @@ export class SceneLayer {
    * editor's handles all see the same picture. 0 = centred.
    */
   private viewShift = 0
+  /** the most device pixels per CSS pixel the view draws (render settings' pixel-ratio) */
+  private maxPixelRatio = DEFAULT_RENDER['pixel-ratio']
 
   constructor(
     container: HTMLElement,
@@ -59,16 +63,40 @@ export class SceneLayer {
   }
 
   /**
-   * Device pixels per CSS pixel, at most 2. When the stage shows smaller than
+   * Device pixels per CSS pixel, at most the render settings' pixel-ratio (2
+   * unless a course or scene says otherwise). When the stage shows smaller than
    * its layout size (the panel's 16:9 shape, scaled to fit), the view renders
    * at the size it shows, not at 1600×900.
    */
   private pixelRatio(): number {
-    const ratio = Math.min(window.devicePixelRatio, 2)
+    const ratio = Math.min(window.devicePixelRatio, this.maxPixelRatio)
     const w = this.frame.clientWidth
     const shown = this.frame.getBoundingClientRect().width
     // a stage that fills the window shows at its own size, give or take rounding
     return w > 0 && shown > 0 && shown / w < 0.99 ? ratio * (shown / w) : ratio
+  }
+
+  /**
+   * The renderer's settings for the slide shown (docs/render-settings.md): the
+   * course's, with its scene file's over them. three.js builds a material's
+   * shader again for a new tone mapping by itself, but not for shadows switched
+   * on or off, so those materials are marked for it.
+   */
+  setRender(settings: RenderSettings): void {
+    const r = this.renderer
+    r.toneMapping = TONE_MAPPING[settings['tone-mapping']]
+    r.toneMappingExposure = settings.exposure
+    const shadows = settings.shadows === 'on'
+    if (r.shadowMap.enabled !== shadows) {
+      r.shadowMap.enabled = shadows
+      this.scene.traverse((node) => {
+        for (const material of [(node as THREE.Mesh).material].flat()) if (material) material.needsUpdate = true
+      })
+    }
+    if (this.maxPixelRatio !== settings['pixel-ratio']) {
+      this.maxPixelRatio = settings['pixel-ratio']
+      this.onResize()
+    }
   }
 
   private onResize = () => {

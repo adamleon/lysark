@@ -26,7 +26,9 @@ const expect = (ok, what) => {
 // the lecture, opened from disk as a student opens it
 const browser = await launchChromium()
 try {
-  const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
+  // two device pixels per CSS pixel, as a sharp laptop screen has, so the
+  // course's pixel-ratio of 1.5 caps it (docs/render-settings.md)
+  const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 2 })
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(pathToFileURL(resolve(lectureFile)).href)
@@ -194,6 +196,35 @@ try {
     more.length === 3 && more.every((m) => m.blob && m.ready >= 1),
     `the WebM video, the M4A audio and the WebM audio load from blobs (${JSON.stringify(more)})`,
   )
+  // the renderer's settings (docs/render-settings.md): the course's from
+  // theme.yaml on a slide of the arm, and scenes/bright.yaml's over them on
+  // its own slide; back to the course's on the next slide of the arm
+  const renderer = () =>
+    page.evaluate(() => {
+      const r = window.__lysark.sceneLayer.renderer
+      return { toneMapping: r.toneMapping, exposure: r.toneMappingExposure, shadows: r.shadowMap.enabled, pixelRatio: r.getPixelRatio() }
+    })
+  const goToScene = async (id) => {
+    await page.evaluate((id) => {
+      const L = window.__lysark
+      L.engine.goTo(L.engine.opts.slides.findIndex((s) => s.id === id), 'forward')
+    }, id)
+    await page.waitForFunction((id) => window.__lysark.engine.current.id === id && !window.__lysark.sceneManager.busy, id, { timeout: 30_000 })
+    await page.waitForTimeout(300)
+  }
+  await goToScene('bright')
+  const bright = await renderer()
+  await goToScene('curve')
+  const course = await renderer()
+  expect(
+    course.toneMapping === 4 && course.exposure === 1.1 && course.shadows === true && course.pixelRatio === 1.5,
+    `the course's renderer settings: ACES, exposure 1.1, shadows, at most 1.5 device pixels per pixel (${JSON.stringify(course)})`,
+  )
+  expect(
+    bright.toneMapping === 6 && bright.exposure === 1.1 && bright.shadows === false && bright.pixelRatio === 1.5,
+    `a scene file's settings over the course's: AgX, no shadows, the course's exposure (${JSON.stringify(bright)})`,
+  )
+
   // an autoplay video in a reveal step: still until its step is shown, playing
   // then, and paused when the step is hidden again
   await goToSlide('stepped')

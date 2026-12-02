@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { OBJECT_MATERIALS } from './src/engine/object-types'
 import { THEME_COLORS, THEME_FONTS } from './src/course/theme-file'
+import { DEFAULT_RENDER, RENDER_NAMES } from './src/compiler/render-types'
 
 /**
  * The theme's CSS tokens (src/styles.css, docs/course-files.md): every token the
@@ -55,6 +56,13 @@ describe('the theme tokens', () => {
   it("has a token for every colour and font a course's theme.yaml can name", () => {
     for (const name of THEME_COLORS) expect(defined.has(`--${name}`), `--${name}`).toBe(true)
     for (const name of THEME_FONTS) expect(defined.has(`--font-${name}`), `--font-${name}`).toBe(true)
+    for (const name of RENDER_NAMES) expect(defined.has(`--render-${name}`), `--render-${name}`).toBe(true)
+  })
+
+  it("sets the renderer's tokens to the look before they existed", () => {
+    const start = styles.indexOf(':root {')
+    const root = styles.slice(start, styles.indexOf('\n}', start))
+    for (const name of RENDER_NAMES) expect(root, name).toMatch(new RegExp(`--render-${name}: ${DEFAULT_RENDER[name]};`))
   })
 
   it('has the light palette set only tokens the dark one has', () => {
