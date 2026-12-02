@@ -162,9 +162,14 @@ export class MotionSystem {
     }
   }
 
-  /** true once every channel has been at rest on target for holdSeconds */
+  /**
+   * true once every channel has been at rest on target for holdSeconds. A target
+   * set since the last step counts at once, not at the next frame's step: the
+   * PDF export asks between frames, right after a slide is entered
+   * (scripts/export-pdf.mjs).
+   */
   settled(holdSeconds = 0.15): boolean {
-    return this.settledTime >= holdSeconds
+    return this.settledTime >= holdSeconds && this.allWithinEps()
   }
 
   private allWithinEps(): boolean {

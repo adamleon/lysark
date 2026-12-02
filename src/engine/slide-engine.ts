@@ -64,6 +64,16 @@ export class SlideEngine {
     return this.opts.slides[this.index]
   }
 
+  /**
+   * The slide goTo asked for isn't entered yet: its scene, its joints' targets
+   * and its features (the camera's flight) aren't in place, and the motion
+   * still answers for the slide before. The PDF export waits for it before it
+   * waits for the motion to settle (scripts/export-pdf.mjs).
+   */
+  get entering(): boolean {
+    return this.pendingShow
+  }
+
   start(index = 0): void {
     this.goTo(Math.min(Math.max(index, 0), this.slideCount - 1), 'forward')
   }

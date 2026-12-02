@@ -68,6 +68,17 @@ describe('MotionSystem', () => {
     motion.step(1 / 30)
     expect(motion.settled()).toBe(false)
   })
+
+  it('is not settled once a target moves, before the next step, as a slide entered between frames', () => {
+    const motion = new MotionSystem()
+    const joint = motion.add('joint', new PidChannel({ x0: 0, pid: new PID({ kp: 12, ki: 0, kd: 2.5, outMin: -60, outMax: 60 }) }))
+    for (let i = 0; i < 60; i++) motion.step(1 / 30)
+    expect(motion.settled()).toBe(true)
+    joint.setpoint = 0.5 // the next slide's target, set after this frame's step
+    expect(motion.settled()).toBe(false)
+    joint.setpoint = 0 // and one that matches where the joint rests is still settled
+    expect(motion.settled()).toBe(true)
+  })
 })
 
 describe('PidChannel kinematic playback', () => {

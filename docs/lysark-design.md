@@ -221,8 +221,9 @@ class PID {
 - **UI micro-interactions:** the same spring-damper on knobs and panel slides for physical feel.
 - All parameters live in per-widget config so the lecturer can tune feel per slide.
 - **Settle detection:** the system is settled when every active channel has |x − target| < ε and
-  |v| < ε_v for N consecutive frames. Used by the PDF exporter (§9c) and by anchored-overlay
-  fade-in choreography. (M5 resolution: anchored labels reveal on full-motion settle, but a slide
+  |v| < ε_v for N consecutive frames, and still are: a target set between frames counts at once.
+  Used by the PDF exporter (§9c) and by anchored-overlay fade-in choreography. (M5 resolution:
+  anchored labels reveal on full-motion settle, but a slide
   with a declarative `idle:` sweep (§8) never fully settles — its setpoints move every frame — so
   on idle slides the reveal falls back to *camera* settle, matching §4's "camera settle + anchored
   fade-in". The label tracks the still-idling node meanwhile. Without this an idle+anchored slide
@@ -377,8 +378,10 @@ opened directly. Full resolution, all interactivity.
   errors on a clean machine with no server.
 
 **c) Static PDF:** a Playwright (chromium) script launches the built app, steps through each
-slide, waits for settle (§5) with a fixed generous per-slide wait as fallback, screenshots canvas +
-overlay at full resolution, composites one page per slide. `node scripts/export-pdf.mjs`. All
+slide, waits until it is entered (`engine.entering`: its targets and camera flight set; `goTo`
+returns before), then for settle (§5) with a fixed generous per-slide wait as fallback,
+screenshots canvas + overlay at full resolution, composites one page per slide.
+`node scripts/export-pdf.mjs`. All
 interactivity is lost by design.
 
 ## 10. Project structure

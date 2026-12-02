@@ -145,4 +145,34 @@ describe('SlideEngine: entering a slide (the features, src/engine/features.ts)',
     expect(entered).toEqual(['two'])
     expect(shown).toEqual(['two', 'two'])
   })
+
+  it('says it is entering from goTo until the slide asked for last is entered', async () => {
+    vi.stubGlobal('window', { location: { hash: '' } })
+    const scene = arm()
+    const pending: Array<() => void> = []
+    const entering: Array<[string, boolean]> = []
+    const one = { ...slide({}), id: 'one' }
+    const two = { ...slide({}), id: 'two' }
+    const engine = new SlideEngine({
+      slides: [one, two],
+      scenes: {
+        transitionTo: () => new Promise((resolve) => pending.push(() => resolve({ binding: scene, boundary: false }))),
+      } as unknown as SceneManager,
+      overlay: { show: () => undefined, setVisibleChunks: () => undefined } as unknown as Overlay,
+      overlayCtx: { createWidget: () => null },
+      enterSlide: (s) => entering.push([s.id, engine.entering]),
+    })
+    expect(engine.entering).toBe(false)
+    engine.goTo(0)
+    expect(engine.entering).toBe(true) // the index is the new slide's already
+    engine.goTo(1)
+    pending[0]() // the first navigation's scene, superseded: still entering
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(engine.entering).toBe(true)
+    pending[1]()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    // its features start while it is still entering (the camera's flight is set there)
+    expect(entering).toEqual([['two', true]])
+    expect(engine.entering).toBe(false)
+  })
 })

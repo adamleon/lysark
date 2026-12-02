@@ -174,7 +174,15 @@ origin, which a re-centred KUKA showed. How it works: [looks.md](looks.md). Not 
 
 **After step 15 (2026-12-03):** the author's answers: the look names and `toon outline` are
 fine; CLAUDE.md's colour rule now says the scenes' lights and materials read their tokens with
-`sceneColor()`, in the wording proposed.
+`sceneColor()`, in the wording proposed. The PDF export's race is fixed (the author's yes): the
+export waits for the slide to be entered (`engine.entering`, src/engine/slide-engine.ts) before it
+waits for the motion, and `motion.settled()` turns false as soon as a target moves, not at the
+next frame's step, so a slide entered between frames isn't taken for settled. Three exports of
+one build, before and after: the demo's damping-regimes, objects and split pages differed by up
+to 3.4, 7.2 and 6.0 % of the page and now by 0.015 % at most, the trajectories lecture's compare
+page by up to 0.5 % and now not at all. What still differs is slides that don't settle within the export's 4 s (idle, the
+overshoot and pendulum-swing slides, agilus-joint after the idle slide) and a looping
+trajectory's dwell (proposal below).
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -860,15 +868,13 @@ Proposals (not built):
   forgets what it reported when the slide changes, so each slide's error is said once. Editor
   runtime and engine only, no extension change; the author's call, because the banner is the
   panel's one message line and the saves use it.
-- From step 13, the PDF export's wait (found measuring the gate's noise): after a slide whose
-  motion has settled, `waitSlideReady` (scripts/export-pdf.mjs) can return within a few
-  milliseconds, before the next slide's targets are set: `engine.goTo` is async, and
-  `motion.settled()` still answers for the slide before. The picture is then taken 550 ms into
-  the move. Baneplanlegging's `bane` page and the trajectories lecture's comparison page show a
-  robot on its way, and differ between two exports of one build. Fix: wait for the slide to be
-  entered (the engine's current slide is the one asked for, and no navigation is pending) before
-  waiting for the motion. PDF pages after a settled slide then change once, to the settled
-  picture.
+- From the export race's fix (2026-12-03): a trajectory that plays again after its `dwell`
+  settles during the dwell, so the PDF's picture is taken 0.15 s (the settle) and 0.55 s (the
+  reveal) into it; with a dwell near 0.7 s, as the trajectories lecture's `profile` page has, it
+  lands where the next play starts, and two exports differ (the robot and the curve's marker,
+  0.3-0.9 % of the page). Fix: on a trajectory slide the export waits for playback to reach the
+  end of a play, or the trajectory feature holds its end pose while the PDF is taken. Which one
+  shows what a lecturer wants on paper is the author's call.
 - From step 13: `idle:` leaves its channels where it stopped (lysark-design.md §4.3 wants
   navigation reversible). In the demo, agilus-intro idles joint_1 and joint_4, and the next slide
   sets neither, so agilus-joint's pose and its camera depend on how long the idle slide ran; on
@@ -904,9 +910,6 @@ Proposals (not built):
   yellow pale. Fix: after `parse`, convert each material's colour from sRGB
   (`src/robotics/scenes/arm.ts`). The arm gets the colours its file names, darker; 8 of the
   demo's PDF pages change. The author's call, as it changes how the arm looks.
-- From step 15: the export race above showed again, on Baneplanlegging's `ptp` page: three
-  exports of one build, three pictures of a camera a pixel apart; the same fix covers it. It is
-  also most of the PDF gate's noise on the moving pages.
 - From step 15: `--outline` is near-black on both palettes; on the dark screen theme the line
   shows where things overlap and against light ones, but hardly against the background. A
   lighter colour for the dark palette is one token, if the author wants the silhouette there
