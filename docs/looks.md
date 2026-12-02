@@ -166,9 +166,12 @@ own hull but at its edges, where the line is. The hulls are taken off before the
   changed the count little (105 to 108 before). Counting a thin rod's needles changes none of
   the KUKA's corners. The boxes and cylinders, which are most of what a lecture outlines, gain
   whole lines, so the angle stays.
-- **The colour.** The token `--outline`, read when the scene's run starts: near-black, the
-  same on screen and in the PDF. It isn't one of a theme's names yet; a course can set it in
-  `custom.css`.
+- **The colour.** The token `--outline`, read when the scene's run starts, and a theme's name
+  (`outline` in theme.yaml, and under `print:` for the PDF). On the dark screen palette it is a
+  warm mid grey (#8f8896), which shows around dark parts against the page and still draws on
+  light ones; near-black hid the silhouette of anything dark, such as the arm's base, and a light
+  grey drew a halo and lost the lines on the KUKA's white parts. On the light palette and in the
+  PDF it is near-black (#0b0a0d), as ink.
 
 ## Two looks at once
 

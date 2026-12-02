@@ -187,7 +187,10 @@ probably fine" to changing 8 of the demo's PDF pages): urdf-loader set each `<co
 linear light, while the file writes sRGB, as RViz shows it, so its graphite drew as #818690
 instead of #383d47; `urdfColorsFromSrgb` (src/robotics/urdf-colors.ts) converts each material
 once after `parse`. The arm's yellow is now the pendulum's (`--part-signal`). The KUKA is
-unchanged: its colours come from its Collada files, which three.js's loader converts itself.
+unchanged: its colours come from its Collada files, which three.js's loader converts itself. The
+outline is a theme's name, `outline` (the author's yes), and a warm mid grey (#8f8896) on the dark
+screen palette, where near-black hid the silhouette of anything dark; near-black on the light
+palette and in the PDF (looks.md, "The colour").
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -908,10 +911,6 @@ Proposals (not built):
   config (`tsconfig.node.json`, included by `npm run typecheck`) with `@types/node` as a dev
   dependency, for their `fs` and `path`, would cover them. A new dev dependency, so the
   author's call.
-- From step 15: `--outline` is near-black on both palettes; on the dark screen theme the line
-  shows where things overlap and against light ones, but hardly against the background. A
-  lighter colour for the dark palette is one token, if the author wants the silhouette there
-  too. It isn't one of a theme's names yet; making it one adds it to theme.yaml's list.
 
 The **framework** (M1–M7 + theme + Agilus mesh) is complete. On top of it, the
 **first real lecture** — *Baneplanlegging* (trajectory planning, AIS2105, Norwegian)

@@ -49,6 +49,8 @@
   --object-blue: #3d7fd9;
   --object-wood: #b07a46;
   --object-metal: #a9adb3;
+  --outline: #8f8896; /* the outline look's lines (docs/looks.md), read when a scene starts with it:
+                         a warm mid grey, which shows against the page and on light parts alike */
 
   /* plots */
   --plot-axis: #8b9096;
@@ -88,7 +90,6 @@
   --part-dark: #383c44; /* graphite: the pendulum's stand */
   --part-steel: #b2b6bc; /* steel: its rod */
   --part-signal: #f5c542; /* signal yellow: its hub and bob */
-  --outline: #0b0a0d; /* the outline look's lines (docs/looks.md), read when a scene starts with it */
 }
 
 /* The light palette: the PDF's (lysark-v2.md step 2), and a theme's with
@@ -123,6 +124,7 @@
   --axis-y: #2b8a3e;
   --axis-z: #1864ab;
   --object-white: #dcd9e0; /* a little grey, so its lit top doesn't vanish into the page */
+  --outline: #0b0a0d; /* near-black, as ink on paper */
   --plot-axis: #4f4b54;
   --plot-velocity: #237a35;
   --plot-compare: #c0392b;

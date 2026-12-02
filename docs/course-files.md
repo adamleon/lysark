@@ -102,7 +102,8 @@ print:                # the PDF's colours, on top of the engine's light palette
     `bad` ("unstable"), `link`;
   - the 3D view: `grid`, `grid-minor`, `axis-x`, `axis-y`, `axis-z` (a frame's axes), and the
     colours objects in scene files can have, `object-grey`, `object-white`, `object-black`,
-    `object-red`, `object-yellow`, `object-green`, `object-blue`, `object-wood`, `object-metal`;
+    `object-red`, `object-yellow`, `object-green`, `object-blue`, `object-wood`, `object-metal`,
+    and `outline`, the outline look's lines ([looks.md](looks.md));
   - plots: `plot-axis`, `plot-velocity` (a time scaling's velocity), `plot-compare` (the first
     profile in a comparison), `ghost` (the ghost robot and its line), and `plot-1` to `plot-6`
     (the lines of a plot with several, such as a joint graph's joints).
@@ -201,8 +202,8 @@ the twin itself).
   any token the engine uses that the stylesheet doesn't define.
 - The 3D scenes' own lights and materials take their colours from tokens too (step 15): the
   stage's lights and floor shadow and the pendulum's parts (`--light-*`, `--ground-shadow`,
-  `--part-*`), and the outline look's line (`--outline`, [looks.md](looks.md)); not in a
-  theme's names, so set in `custom.css` if at all. The robots' colours
+  `--part-*`), not in a theme's names, so set in `custom.css` if at all; the outline look's line
+  is one (`outline`, [looks.md](looks.md)). The robots' colours
   are in their model files (the arm's URDF, the KUKA's meshes) and stay there. The objects in
   scene files follow the theme already.
 

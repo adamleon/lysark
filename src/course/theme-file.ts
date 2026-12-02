@@ -46,6 +46,7 @@ export const THEME_COLORS = [
   'object-blue',
   'object-wood',
   'object-metal',
+  'outline',
   // plots
   'plot-axis',
   'plot-velocity',

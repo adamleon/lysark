@@ -57,6 +57,12 @@ describe('the theme file (lysark/theme.yaml)', () => {
     expect(themeCss(readTheme("base: light\ncolors:\n  accent: '#0b6bcb'\n"))).toContain(":root:where([data-palette='light']) {\n  --accent: #0b6bcb;")
   })
 
+  it("takes the outline look's line, on screen and for the PDF (docs/looks.md)", () => {
+    const css = themeCss(readTheme("colors:\n  outline: '#e0d8cc'\nprint:\n  colors:\n    outline: '#333333'\n"))
+    expect(css).toContain(":root:where(:not([data-theme='print'])) {\n  --outline: #e0d8cc;\n}")
+    expect(css).toContain(":root:where([data-theme='print']) {\n  --outline: #333333;\n}")
+  })
+
   it('catches the YAML comment trap: a colour without quotes', () => {
     expect(() => readTheme('colors:\n  accent: #ff3b3b\n')).toThrow(
       "lysark/theme.yaml, line 2: 'accent' has no colour. In YAML a # after a space starts a comment, so put the colour in quotes: accent: '#ff3b3b'",
