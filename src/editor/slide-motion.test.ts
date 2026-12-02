@@ -29,7 +29,12 @@ describe("the editor's questions to the slide keys", () => {
     expect(movesItself(plain)).toBeNull()
     expect(movesItself({ trajectory: { from: {}, to: {} } })).toBe('this slide moves the robot along its trajectory')
     // the engine's key comes first, so a slide with both gets idle's note
-    expect(movesItself({ idle: {}, trajectory: { from: {}, to: {} } })).toBe('this slide moves the robot itself (idle:)')
+    const idles = { joint1: { amp: 0.2, freq: 0.5 } }
+    expect(movesItself({ idle: idles, trajectory: { from: {}, to: {} } })).toBe('this slide moves the robot itself (idle:)')
+    // an empty idle moves nothing: the slide doesn't carry it, so the panel may pose the slide
+    const [empty] = slides('---\nscene: arm\nidle: {}\n---\n# A\n')
+    expect(empty.idle).toBeUndefined()
+    expect(movesItself(empty)).toBeNull()
   })
 
   it('leave the joints a trajectory drives out of what a save changes, and count the trajectory', () => {

@@ -1,10 +1,12 @@
 /**
  * A slide's keys beyond the built-in ones (docs/registries.md): each is an
  * entry that says whether it needs a scene and how to read its value. The
- * engine's own is `idle:`; a module adds its own with useSlideKeys (robotics'
- * `trajectory:`). compileLecture asks them in order, after the built-in keys,
- * and puts what they give in the compiled slide under their name, in the same
- * order, right after `anchored`.
+ * engine's own is `idle:`; a module gives its own in its compile half
+ * (src/compiler/modules.ts, useModules: robotics' `trajectory:`).
+ * compileLecture asks them in order, after the built-in keys, and puts what
+ * they give in the compiled slide under their name, in the same order, right
+ * after `anchored`. A key's parse returns undefined for a value that says
+ * nothing (an empty `idle: {}`), so the slide doesn't carry it.
  */
 
 /** what a key's reader gets for one slide */
