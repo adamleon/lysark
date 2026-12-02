@@ -1,4 +1,4 @@
-import type { TrajectorySpec } from '../../engine/slide-types'
+import type { TrajectorySpec } from '../types'
 import type { IkSolver } from '../ik'
 import type { JointSeries } from '../widgets/joints-graph'
 

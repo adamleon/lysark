@@ -11,7 +11,6 @@ import { describe, expect, it } from 'vitest'
 const ALLOWED = [
   'editor/runtime.ts -> robotics/editor/tool-handle.ts',
   'editor/runtime.ts -> robotics/ik.ts',
-  'engine/slide-types.ts -> robotics/time-scaling.ts',
 ]
 
 /** every source file under src/, as text, by its path from src/ (Vite reads them, as the other tests' ?raw imports do) */

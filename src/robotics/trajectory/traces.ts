@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { TrajectorySpec } from '../../engine/slide-types'
+import type { TrajectorySpec } from '../types'
 import { themeColor } from '../../theme'
 import type { IkSolver } from '../ik'
 
