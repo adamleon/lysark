@@ -13,10 +13,18 @@ import { launchChromium } from './browser.mjs'
 const MIN_KATEX_FACES = 16
 
 /**
+ * the shader programs three.js keeps for the page once a scene has had
+ * shadows: its shadow map draws with its own two materials, which it makes
+ * once and never frees (WebGLShadowMap.js), so they aren't a scene's
+ */
+const SHADOW_PROGRAMS = ['MeshDepthMaterial', 'MeshDistanceMaterial']
+
+/**
  * Runs in the page before its own scripts: when the deck exposes
  * window.__lysark (src/main.ts, before the first frame is drawn), notes how
- * many geometries and textures three.js holds on the GPU, so the check can
- * compare that with a slide without a scene once every scene has been shown.
+ * many geometries and textures three.js holds on the GPU, and its shader
+ * programs by their material's type, so the check can compare them with a
+ * slide without a scene once every scene has been shown.
  */
 function recordGpuAtStart() {
   let value
@@ -25,8 +33,11 @@ function recordGpuAtStart() {
     get: () => value,
     set: (next) => {
       value = next
-      const memory = next?.sceneLayer?.renderer?.info?.memory
-      if (memory && !window.__lysarkGpuAtStart) window.__lysarkGpuAtStart = { geometries: memory.geometries, textures: memory.textures }
+      const info = next?.sceneLayer?.renderer?.info
+      if (info?.memory && !window.__lysarkGpuAtStart) {
+        const programs = (info.programs ?? []).map((program) => program.type)
+        window.__lysarkGpuAtStart = { geometries: info.memory.geometries, textures: info.memory.textures, programs }
+      }
     },
   })
 }
@@ -217,22 +228,34 @@ export async function checkOffline(file) {
       await page.waitForFunction(() => !window.__lysark.sceneManager.busy && window.__lysark.sceneManager.active === null, null, { timeout: 15000 })
       const { start, now, lut } = await page.evaluate(() => {
         const { renderer } = window.__lysark.sceneLayer
-        const { memory } = renderer.info
+        const { memory, programs } = renderer.info
         const lut = window.__lysarkThreeLut
         return {
           start: window.__lysarkGpuAtStart,
-          now: { geometries: memory.geometries, textures: memory.textures },
+          now: { geometries: memory.geometries, textures: memory.textures, programs: (programs ?? []).map((program) => program.type) },
           lut: lut !== undefined && renderer.properties.has(lut) ? 1 : 0,
         }
       })
-      const same = start !== undefined && now.geometries === start.geometries && now.textures === start.textures + lut
-      const was = start ? `${start.geometries} geometries, ${start.textures} textures` : 'not recorded'
+      // the shader programs a scene left: those now that weren't there before the first scene,
+      // but for the shadow map's own, which three.js keeps for the page (WebGLShadowMap.js)
+      const left = [...now.programs]
+      for (const type of start?.programs ?? []) {
+        const at = left.indexOf(type)
+        if (at >= 0) left.splice(at, 1)
+      }
+      const shadows = left.filter((type) => SHADOW_PROGRAMS.includes(type)).length
+      const programsLeft = left.filter((type) => !SHADOW_PROGRAMS.includes(type))
+      const memorySame = start !== undefined && now.geometries === start.geometries && now.textures === start.textures + lut
+      const was = start ? `${start.geometries} geometries, ${start.textures} textures, ${start.programs.length} shader programs` : 'not recorded'
       gpu = {
-        ok: same,
+        ok: memorySame && programsLeft.length === 0,
         line:
-          `GPU memory on slide ${slide + 1} (no scene), after every scene: ${now.geometries} geometries, ${now.textures} textures ` +
-          `(before the first scene: ${was}${lut ? "; three.js's own lighting table since: 1 texture" : ''})` +
-          `${same ? '' : ' — a scene left GPU memory behind'}`,
+          `GPU memory on slide ${slide + 1} (no scene), after every scene: ${now.geometries} geometries, ${now.textures} textures, ` +
+          `${now.programs.length} shader programs (before the first scene: ${was}` +
+          `${lut ? "; three.js's own lighting table since: 1 texture" : ''}` +
+          `${shadows ? `; the shadow map's own programs since: ${shadows}` : ''})` +
+          `${memorySame ? '' : ' — a scene left GPU memory behind'}` +
+          `${programsLeft.length ? ` — scenes left shader programs behind: ${programsLeft.join(', ')}` : ''}`,
       }
     }
 
