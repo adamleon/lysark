@@ -9,7 +9,6 @@ import { describe, expect, it } from 'vitest'
  * does a listed one that is gone, so the list only ever shrinks.
  */
 const ALLOWED = [
-  'compiler/compile-slides.ts -> robotics/time-scaling.ts',
   'editor/runtime.ts -> robotics/editor/tool-handle.ts',
   'editor/runtime.ts -> robotics/ik.ts',
   'engine/slide-types.ts -> robotics/time-scaling.ts',

@@ -3,6 +3,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readSceneDescriptions, type SceneDescription } from './src/compiler/scene-descriptions'
 import { useScenes } from './src/scenes/catalogue'
+import { useModules, type CompileModule } from './src/compiler/modules'
+import robotics from './src/robotics/compile'
 
 /**
  * The scene catalogue in the build (docs/scene-catalogue.md). Each engine
@@ -21,10 +23,14 @@ import { useScenes } from './src/scenes/catalogue'
  * General code finds the robot scenes this way, by their descriptions, not by
  * importing them by name (src/robotics/boundary.test.ts).
  *
- * It gives the engine's modules (docs/features.md) the same way: each module
- * folder in ENGINE_MODULES has a `runtime.ts` that the page installs.
- * `virtual:lysark-modules/runtime` imports every one, for the editor runtime;
- * a lecture's own file imports them itself (vite-plugin-lecture.ts).
+ * It gives the engine's modules (docs/features.md, docs/registries.md) the
+ * same way. Each module in ENGINE_MODULES has a folder with its compile half,
+ * `compile.ts`, which this tells the build's compiler, and its page half,
+ * `runtime.ts`, which the page installs. `virtual:lysark-modules/compile`
+ * imports every compile half, for the editor runtime and the tests, which
+ * compile in the browser; `virtual:lysark-modules/runtime` every page half,
+ * for the editor runtime. A lecture's own file imports the page halves
+ * itself (vite-plugin-lecture.ts).
  */
 
 /** the folders of the engine's scenes, from its folder */
@@ -33,23 +39,36 @@ export const ENGINE_SCENE_FOLDERS = ['src/scenes', 'src/robotics/scenes']
 export const DESCRIPTIONS_MODULE = 'virtual:lysark-scene-descriptions'
 export const SCENES_MODULE = 'virtual:lysark-scenes'
 
-/** the folders of the engine's modules (docs/features.md), from its folder: robotics */
-export const ENGINE_MODULES = ['src/robotics']
+/**
+ * the engine's modules (docs/features.md): robotics. Each has its folder, from
+ * the engine's, and its compile half, which the build's compiler uses here
+ */
+export const ENGINE_MODULES: readonly { folder: string; compile: CompileModule }[] = [{ folder: 'src/robotics', compile: robotics }]
 
 export const MODULES_RUNTIME = 'virtual:lysark-modules/runtime'
+export const MODULES_COMPILE = 'virtual:lysark-modules/compile'
 
 /** each engine module's page half, which the page installs, by path from the engine's folder */
 export function engineModuleRuntimes(): string[] {
-  return ENGINE_MODULES.map((folder) => `${folder}/runtime.ts`)
+  return ENGINE_MODULES.map(({ folder }) => `${folder}/runtime.ts`)
 }
 
-/** imports of the engine modules' page halves, as module0, module1, …, and their names */
-export function moduleImports(engineRoot: string): { imports: string[]; names: string[] } {
-  const paths = engineModuleRuntimes()
+/** each engine module's compile half, by path from the engine's folder */
+export function engineModuleCompiles(): string[] {
+  return ENGINE_MODULES.map(({ folder }) => `${folder}/compile.ts`)
+}
+
+/** imports of these files, as module0, module1, …, and their names */
+function importsOf(engineRoot: string, paths: string[]): { imports: string[]; names: string[] } {
   return {
     imports: paths.map((path, i) => `import module${i} from ${JSON.stringify(normalizePath(join(engineRoot, path)))}`),
     names: paths.map((_, i) => `module${i}`),
   }
+}
+
+/** imports of the engine modules' page halves, as module0, module1, …, and their names */
+export function moduleImports(engineRoot: string): { imports: string[]; names: string[] } {
+  return importsOf(engineRoot, engineModuleRuntimes())
 }
 
 /** the engine's scene descriptions' text, by path from its folder */
@@ -72,21 +91,24 @@ export function engineScenes(engineRoot: string): SceneDescription[] {
 
 export function scenesPlugin({ engineRoot }: { engineRoot: string }): Plugin {
   const descriptions = engineScenes(engineRoot)
-  // the build's own compiles ask the catalogue from now on (vite-plugin-slides.ts, vite-plugin-lecture.ts)
+  // the build's own compiles ask the catalogue from now on (vite-plugin-slides.ts, vite-plugin-lecture.ts),
+  // and know the modules' slide keys and widgets
   useScenes(descriptions)
+  useModules(ENGINE_MODULES.map(({ compile }) => compile))
   const resolved = (id: string) => `\0${id}`
 
   return {
     name: 'lysark-scenes',
 
     resolveId(id) {
-      return id === DESCRIPTIONS_MODULE || id === SCENES_MODULE || id === MODULES_RUNTIME ? resolved(id) : null
+      return [DESCRIPTIONS_MODULE, SCENES_MODULE, MODULES_RUNTIME, MODULES_COMPILE].includes(id) ? resolved(id) : null
     },
 
     load(id) {
       if (id === resolved(DESCRIPTIONS_MODULE)) return `export const descriptions = ${JSON.stringify(descriptions)}`
-      if (id === resolved(MODULES_RUNTIME)) {
-        const { imports, names } = moduleImports(engineRoot)
+      if (id === resolved(MODULES_RUNTIME) || id === resolved(MODULES_COMPILE)) {
+        const paths = id === resolved(MODULES_RUNTIME) ? engineModuleRuntimes() : engineModuleCompiles()
+        const { imports, names } = importsOf(engineRoot, paths)
         return [...imports, `export const modules = [${names.join(', ')}]`].join('\n')
       }
       if (id !== resolved(SCENES_MODULE)) return null

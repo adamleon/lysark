@@ -29,6 +29,10 @@ declare module 'virtual:lysark-scenes' {
 declare module 'virtual:lysark-modules/runtime' {
   export const modules: import('./engine/modules').EngineModule[]
 }
+// Their compile halves (docs/registries.md), for the editor runtime and the tests, which compile in the browser.
+declare module 'virtual:lysark-modules/compile' {
+  export const modules: import('./compiler/modules').CompileModule[]
+}
 
 // The course's settings from its lysark/course.yaml, and its theme's palette
 // from lysark/theme.yaml, checked by vite-plugin-course.ts

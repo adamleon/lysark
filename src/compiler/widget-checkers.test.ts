@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { compileLecture } from './compile-slides'
+import { useModules, usedModules } from './modules'
 import { allWidgetCheckers, useWidgetCheckers, type WidgetChecker } from './widget-checkers'
 import type { WidgetSpec } from '../engine/slide-types'
+
+/** the modules' widgets the tests start with (src/test-setup.ts): robotics' six */
+const modules = usedModules()
+const withModules = (...checkers: WidgetChecker[]) => useWidgetCheckers([...modules.widgets!, ...checkers])
 
 const slide = (widget: string) => `---\nscene: arm\nwidgets:\n  - ${widget}\n---\n# A\n`
 
@@ -12,7 +17,7 @@ const gauge: WidgetChecker = {
 }
 
 describe('widget checkers', () => {
-  afterEach(() => useWidgetCheckers([]))
+  afterEach(() => useModules([modules]))
 
   it('read each widget by its type, and name every type when one has none', () => {
     expect(compileLecture(slide('{ type: plot, bind: joint1 }'), {}).slides[0].widgets).toEqual([{ type: 'plot', bind: 'joint1', window: 6 }])
@@ -28,10 +33,10 @@ describe('widget checkers', () => {
   })
 
   it("take a module's types after the engine's, and none twice", () => {
-    useWidgetCheckers([gauge])
+    withModules(gauge)
     expect(compileLecture(slide('{ type: gauge, label: Fart }'), {}).slides[0].widgets).toEqual([{ type: 'gauge', label: 'Fart' }])
     expect(() => compileLecture(slide('{ type: dial }'), {})).toThrow(/\(supports: slider, plot, .*, jointgraph, gauge\)$/)
-    useWidgetCheckers([{ ...gauge, type: 'plot' }])
+    withModules({ ...gauge, type: 'plot' })
     expect(() => allWidgetCheckers([{ ...gauge, type: 'plot' }])).toThrow("the widget type 'plot' is there twice")
   })
 })

@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { compileLecture } from './compile-slides'
+import { useModules, usedModules } from './modules'
 import { allSlideKeys, useSlideKeys, type SlideKey } from './slide-keys'
+
+/** the modules' keys the tests start with (src/test-setup.ts): robotics' trajectory */
+const modules = usedModules()
+const withModules = (...keys: SlideKey[]) => useSlideKeys([...modules.slideKeys!, ...keys])
 
 /** a module's key for the tests: `note:` carries its text, its line, and the line of its own `at:` */
 const note: SlideKey = {
@@ -17,17 +22,17 @@ const note: SlideKey = {
 const given = (slide: object) => slide as Record<string, unknown>
 
 describe('slide keys', () => {
-  afterEach(() => useSlideKeys([]))
+  afterEach(() => useModules([modules]))
 
   it("takes a module's key after the engine's, and carries its value under its name right after anchored", () => {
-    useSlideKeys([note])
+    withModules(note)
     const { slides } = compileLecture('---\nid: a\nnote:\n  text: hi\n  at: top\n---\n# A\n', {})
     expect(given(slides[0]).note).toEqual({ text: 'hi', at: 'top', line: 3, atLine: 5 })
     expect(Object.keys(slides[0])).toEqual(['id', 'title', 'scene', 'layout', 'effective', 'widgets', 'anchored', 'note', 'fragments'])
   })
 
   it("lists a module's keys among a slide's keys, and its scene-only ones among those a slide without a scene can't have", () => {
-    useSlideKeys([note, { name: 'pin', sceneOnly: true, parse: () => true }])
+    withModules(note, { name: 'pin', sceneOnly: true, parse: () => true })
     expect(() => compileLecture('---\nid: a\nnots: 1\n---\n# A\n', {})).toThrow(
       "slides.md, line 3: slide 1 has the key 'nots', which a slide doesn't have. Did you mean 'note'? " +
         "A slide's keys are: id, scene, layout, joints, camera, widgets, anchored, idle, trajectory, note, pin.",
@@ -40,10 +45,11 @@ describe('slide keys', () => {
   })
 
   it("won't let a module take a key the engine has", () => {
-    expect(() => allSlideKeys([{ ...note, name: 'idle' }])).not.toThrow()
-    useSlideKeys([{ ...note, name: 'idle' }])
+    expect(() => allSlideKeys([{ ...note, name: 'pin' }])).not.toThrow()
+    expect(() => allSlideKeys([{ ...note, name: 'trajectory' }])).toThrow("the slide key 'trajectory' is there twice")
+    withModules({ ...note, name: 'idle' })
     expect(() => allSlideKeys([{ ...note, name: 'idle' }])).toThrow("the slide key 'idle' is there twice")
-    useSlideKeys([{ ...note, name: 'camera' }])
+    withModules({ ...note, name: 'camera' })
     expect(() => allSlideKeys([])).toThrow("the slide key 'camera' is there twice")
   })
 })

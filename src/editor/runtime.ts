@@ -7,6 +7,8 @@ import type { CameraTargetSpec } from '../engine/slide-types'
 import { placeNode } from '../scene/objects'
 import { sceneNames, useScenes } from '../scenes/catalogue'
 import { descriptions } from 'virtual:lysark-scene-descriptions'
+import { modules as compileModules } from 'virtual:lysark-modules/compile'
+import { useModules } from '../compiler/modules'
 import { viewNameProblem, type CameraView } from './camera-edit'
 import { compileForEditor, updateTargets } from './editor-compile'
 import { createHost, type HostChange } from './host'
@@ -49,9 +51,11 @@ import {
   type SaveAsChoices,
 } from './save-view'
 
-// the engine's scenes, from their descriptions (docs/scene-catalogue.md): the
-// compiler asks the catalogue, so it is filled before any lecture text is compiled
+// the engine's scenes, from their descriptions (docs/scene-catalogue.md), and its
+// modules' slide keys and widgets (docs/registries.md): the compiler asks them, so
+// they are given before any lecture text is compiled
 useScenes(descriptions)
+useModules(compileModules)
 
 /**
  * The editor runtime (lysark-v2.md §5, step 3). It runs as the page of the

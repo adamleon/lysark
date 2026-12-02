@@ -19,6 +19,11 @@ export function useWidgetCheckers(checkers: WidgetChecker[]): void {
   moduleCheckers = [...checkers]
 }
 
+/** the modules' checkers, in the order they were given */
+export function moduleWidgetCheckers(): WidgetChecker[] {
+  return moduleCheckers
+}
+
 /** every checker: the engine's, then the modules'. A type given twice is an error */
 export function allWidgetCheckers(engine: WidgetChecker[]): WidgetChecker[] {
   const checkers = [...engine, ...moduleCheckers]
