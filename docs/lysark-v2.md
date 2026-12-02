@@ -659,6 +659,9 @@ video; step 7 is next.
   cap, for a course in theme.yaml and for a scene in its scene file:
   [render-settings.md](render-settings.md).
 
+Released as engine v2.17.0 on the author's yes (2026-12-02): the course logo, video and audio,
+and the renderer's settings; the extension stays 0.4.4.
+
 ## 7. Postponed
 
 Each item waits until a real lecture needs it. Details are in the archived review notes, except
