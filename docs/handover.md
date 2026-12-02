@@ -121,6 +121,19 @@ that comes with the lecture's deck. The robotics line's list is down to 4. A che
 engine CI. Every lecture compiles to the same slides as before, and the PDFs differ from step 12's
 only as two exports of one build do. How it works: [features.md](features.md). Not tagged.
 
+**Step 14, the registries (2026-12-02):** layouts (`src/engine/layouts.ts`), slide keys
+(`src/compiler/slide-keys.ts`: the engine's `idle:`, robotics' `trajectory:`) and widget types
+(`src/compiler/widget-checkers.ts`) are lists the engine and its modules fill. Robotics is a
+module in three halves: `compile.ts` (its slide key and six widget checks, for the compiler),
+`runtime.ts` (the page) and `editor.ts` (the IK step of the tool ring, for the panel); its types
+join the engine's by declaration merging (`src/robotics/types.ts`). Plot is described in
+`src/overlay/widgets/plot.yaml`, from which the compiler makes its check, the path course
+widgets will take. A lecture's file carries a module or a described widget's builder only if
+its slides use it: the demo carries no robotics code. The editor asks the slide keys whether a
+slide moves the robot (`src/editor/slide-motion.ts`). The robotics line's list is empty. Every
+lecture compiles to the same slides as before. How it works: [registries.md](registries.md),
+[widgets.md](widgets.md). Not tagged.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
@@ -938,7 +951,12 @@ keep it green.
 
 - `src/engine/` — motion-system (PID/spring + `playback`), slide-engine (with `reshow`), scene-
   manager (lifecycle), channel-binding (and `channelNamed`, the lookup by an authored name),
-  camera-merge, frame-loop.
+  camera-merge, frame-loop, features (the hook, docs/features.md), modules (a module's page
+  half), layouts (docs/registries.md), deck.
+- `src/features/` — the engine's features: camera, anchored labels, idle.
+- `src/compiler/` — compile-slides, and the registries it asks (docs/registries.md):
+  slide-keys, widget-checkers, widget-descriptions (a described widget's check, from its
+  `.yaml`), modules (a module's compile half); checks (the value checks modules share).
 - `src/stage.ts` — the stage the deck draws in (docs/stage.md).
 - `src/scene/` — scene-layer (the one persistent renderer; sizes from the stage, `setViewShift`
   for the split layout), camera-controller, dispose, **objects** (builds a scene file's objects into a scene;
@@ -958,15 +976,19 @@ keep it green.
   editor half is the IK step of J's tool ring), `types.ts`, `assets/` (the URDFs and meshes).
   `boundary.test.ts` lists where general code may import it: nowhere.
 - `src/overlay/` — overlay (columns, links), anchor-layer (labels + live vector), presenter,
-  busy-mark (the loading indicator), `widgets/` (slider, plot), project.
+  busy-mark (the loading indicator), `widgets/` (slider, plot with its description plot.yaml;
+  docs/widgets.md), project.
 - `src/assets/brand/` — the author's logo SVGs (docs/logo.md).
-- `src/main.ts` — wiring: camera, idle, trajectory (playback + IK + traces + all
-  the widget factories), debug panel, the frame (run by src/engine/frame-loop.ts).
+- `src/main.ts` — wiring: the features (camera, anchored labels, idle), the widget builders
+  (the slider's, the deck's described widgets', the modules'), the deck's modules, debug
+  panel, the frame (run by src/engine/frame-loop.ts).
 - `src/editor/` — the editor runtime (step 3): `runtime.ts` (bridge to the VS Code
   panel), `deck-from-source.ts` (stands in for `virtual:lysark-deck`, compiles the
   text in the browser), `camera-edit.ts` (writes a view into a slide, byte for byte),
   `panel-page.js` (the panel's page and the runtime's file list, shared with the
-  extension and the CI check), `joint-panel.ts` (J; its tool ring is in src/robotics/editor/),
+  extension and the CI check), `joint-panel.ts` (J), `tool-handle.ts` (its ring at the robot's
+  tool; the editor modules give the drag, `modules.ts`), `slide-motion.ts` (what the slide keys
+  say about moving the robot),
   `panel-aids.ts` (H and C, docs/stage.md), `pose-edit.ts` (P),
   `object-handles.ts` and `object-edit.ts` (M, moving objects), `panel-images.ts` and
   `panel-models.ts` (the images and models, read through the host). `editor.html` is its build
@@ -1084,10 +1106,12 @@ on 2026-11-30 (tagged v2.16.0), the course logo on 2026-11-30, and video and aud
 ([media.md](media.md)) and step 10's renderer settings ([render-settings.md](render-settings.md))
 on 2026-12-02; the logo, media and renderer settings are released as engine v2.17.0 (the
 author's yes, 2026-12-02: "tag it and go for 12-14"), and step 12's scene catalogue
-([scene-catalogue.md](scene-catalogue.md)) and step 13's feature hook ([features.md](features.md))
-on 2026-12-02, not tagged. The author's questions from
+([scene-catalogue.md](scene-catalogue.md)), step 13's feature hook ([features.md](features.md))
+and step 14's registries ([registries.md](registries.md)) on 2026-12-02, not tagged; robotics
+is now a module and general code doesn't import it. The author's questions from
 2026-11-30 are answered (YAML theme, one course setting file, yes to the media `blob:`). Next:
-step 14 (registries), the rest of robotics as a module, as the author asked. A media limit above 100 MB waits
+the author's look at steps 12 to 14 and at the proposals they raised, then step 15, named
+looks. A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of

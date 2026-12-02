@@ -44,6 +44,13 @@ describe('slide keys', () => {
     expect(given(slides[0]).pin).toBe(true)
   })
 
+  it('make a compile before the modules are given fail on their keys, never leave them out', () => {
+    useModules([])
+    expect(() => compileLecture('---\nscene: agilus\ntrajectory: { from: {}, to: {} }\n---\n# A\n', {})).toThrow(
+      "slides.md, line 3: slide 1 has the key 'trajectory', which a slide doesn't have.",
+    )
+  })
+
   it("won't let a module take a key the engine has", () => {
     expect(() => allSlideKeys([{ ...note, name: 'pin' }])).not.toThrow()
     expect(() => allSlideKeys([{ ...note, name: 'trajectory' }])).toThrow("the slide key 'trajectory' is there twice")

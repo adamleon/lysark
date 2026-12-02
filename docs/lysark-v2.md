@@ -667,6 +667,11 @@ video; step 7 is next.
   and their six widgets are robotics' own, a module that comes with the lecture's deck. The
   robotics boundary list goes from 11 to 4, and a check lecture for trajectories runs in engine
   CI: [features.md](features.md).
+- 14 (2026-12-02): the registries. Layouts, slide keys and widget types are lists the engine and
+  its modules fill; robotics is a module with a compile, a page and an editor half; plot is
+  described in yaml, as course widgets will be; a lecture's file carries only the modules and
+  widget builders its slides use. The robotics boundary list is empty:
+  [registries.md](registries.md), [widgets.md](widgets.md).
 
 Released as engine v2.17.0 on the author's yes (2026-12-02): the course logo, video and audio,
 and the renderer's settings; the extension stays 0.4.4.

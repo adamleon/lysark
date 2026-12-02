@@ -1,0 +1,111 @@
+# Registries
+
+Step 14 of [lysark-for-others-proposal.md](lysark-for-others-proposal.md) (built 2026-12-02).
+What a slide can say used to be fixed tables in the compiler, and what builds it was fixed code
+in `src/main.ts`. Now they are lists that the engine and its modules fill: layouts, slide keys
+and widget types. Robotics fills its part of them as a module, and general code no longer
+imports robotics anywhere (`src/robotics/boundary.test.ts`'s list is empty). A course will
+fill them the same way later (steps 17 and 18).
+
+Nothing a lecture or a student sees changed: the compiled slides of the demo, the test course's
+lectures and Baneplanlegging are the same JSON as before step 13.
+
+## Layouts
+
+`src/engine/layouts.ts` lists the layouts a slide can name (`layout: split`) with how far each
+moves the 3D view sideways (split: a quarter, so the scene is centred in its half). The compiler
+checks a slide's layout against it, and `main.ts` asks it for the shift. Each layout's look is
+CSS in `src/styles.css`, keyed by the overlay's class `.layout-<name>`; a test checks that every
+layout has its CSS ([layouts.md](layouts.md)). Only the engine adds layouts until courses can.
+
+## Slide keys
+
+`compileLecture` reads the built-in keys itself: `id`, `scene`, `layout`, `joints`, `camera`,
+`widgets` and `anchored`. Every other key is an entry (`src/compiler/slide-keys.ts`): the
+engine's `idle:`, then the modules' (robotics' `trajectory:`). An entry says:
+
+- its `name`, and whether only a slide with a scene may have it (`sceneOnly`);
+- `parse(raw, ctx)`: it reads what the slide wrote and gives what the compiled slide carries
+  under its name, or an error. `ctx` gives the slide's number, the line a key is on, and the
+  slide's scene's poses by name (a trajectory's ends may be poses). With `nested`, its own keys
+  get their lines too (`trajectory.from`);
+- what the editor asks, for a key that moves the robot (`src/editor/slide-motion.ts`): `moves`,
+  the note the joint sliders show when the slide can't be posed ("this slide moves the robot
+  itself (idle:)"); `drives`, the joints it sets, which a saved pose leaves to it; and
+  `inPlace`, the parts of its value that may change without the panel loading afresh (a
+  trajectory's `from` and `to`).
+
+The compiler asks the entries in order and puts their values in the compiled slide in the same
+order, right after `anchored`, so the student file's JSON keeps its key order. An unknown key's
+error and the ban on scene-only keys on a slide without a scene list the entries with the
+built-in keys. A name given twice is an error, so a module can't take a built-in key.
+
+## Widget types
+
+A widget type has a check, which the compiler runs, and a builder, which the page runs
+([widgets.md](widgets.md)). The checks are entries too (`src/compiler/widget-checkers.ts`):
+the slider's, then the engine's described widgets' (plot, made from `plot.yaml`), then the
+modules' (robotics' six). The builders are added in the same order (`src/overlay/widgets.ts`).
+
+## Modules
+
+Robotics is a module, with three halves, kept apart because they run in different places. The
+engine lists its modules in `ENGINE_MODULES` (`vite-plugin-scenes.ts`), each with its folder.
+
+- `compile.ts`, the compile half (`CompileModule`, `src/compiler/modules.ts`): its slide keys
+  and its widget checks. It runs wherever slides compile: in the build, in the editor panel and
+  in the tests. It imports no three.js and no DOM, and nothing that leads to the compiler
+  itself (`src/compiler/stays-out.test.ts`); the checks it shares with the compiler are in
+  `src/compiler/checks.ts`.
+- `runtime.ts`, the page half (`EngineModule`, `src/engine/modules.ts`): it adds its features
+  and widget builders to the page ([features.md](features.md)).
+- `editor.ts`, the editor half (`EditorModule`, `src/editor/modules.ts`): what it adds to the
+  VS Code panel. Robotics' gives the drag of the robot's tool (`toolDrag`), which steps the
+  scene's inverse kinematics; the ring itself is general (`src/editor/tool-handle.ts`).
+
+The types a module adds to a compiled slide join the engine's by declaration merging.
+`src/robotics/types.ts` adds its six widgets to `WidgetSpecs` and `trajectory` to
+`CompiledSlide` (`src/engine/slide-types.ts`), so general code keeps exact types without
+importing robotics.
+
+## How each place gets them
+
+The compiler never reads files, and the registries are lists in the compiler's own modules, so
+each place that compiles fills them first, as it fills the scene catalogue:
+
+- the build: `vite-plugin-scenes.ts` reads the scene and widget descriptions and gives them and
+  the modules' compile halves to the compiler when the plugin is made;
+- the editor runtime and the tests compile in the browser. They import virtual modules the
+  plugin makes: `virtual:lysark-scene-descriptions`, `virtual:lysark-widget-descriptions` and
+  `virtual:lysark-modules/compile` (`src/editor/runtime.ts`, `src/test-setup.ts`).
+
+Something that compiled before that would fail loudly, not quietly drop a key: a slide with a
+trajectory would be an error, "slide 1 has the key 'trajectory', which a slide doesn't have" (a
+test pins this, `src/compiler/slide-keys.test.ts`).
+
+The page halves come with the deck. A lecture's file carries only what its slides use: the
+builder of a described widget only if a slide has that widget, and a module's page half only
+if a slide has one of its keys or widget types (`modulesUsedBy`, `vite-plugin-scenes.ts`). The
+demo has no trajectory and no robotics widget, so it carries no robotics code; Baneplanlegging
+and the test course's curve slide carry it. The editor runtime can show any lecture, so it gets
+every page half, builder and editor half (`virtual:lysark-modules/runtime`,
+`virtual:lysark-widgets`, `virtual:lysark-modules/editor`).
+
+## Not now
+
+- Looks (toon shading, outlines) get their registry with the first look, in step 15, in the
+  same shape: a name and an entry.
+- Course layouts, course widgets and course modules: steps 17 and 18 give a course's
+  `lysark/` folder the same paths (a widget's `.yaml` beside its `.ts`).
+
+## Checks
+
+- Unit tests: the layouts and their CSS (`src/engine/layouts.test.ts`), the slide keys
+  (`src/compiler/slide-keys.test.ts`), the widget checks and their order
+  (`src/compiler/widget-checkers.test.ts`, `widget-descriptions.test.ts`), the editor's
+  questions (`src/editor/slide-motion.test.ts`), the tool drag (`src/editor/modules.test.ts`,
+  `src/robotics/editor.test.ts`), the modules a deck carries (`vite-plugin-lecture.test.ts`,
+  `vite-plugin-scenes.test.ts`), and the robotics line (`src/robotics/boundary.test.ts`).
+- The compiled slides of every lecture are the same JSON as before step 13; `lysark check`,
+  `check-trajectories`, `check-test-course`, `check-editor` in Chromium and Firefox, and
+  `check-extension` pass.

@@ -304,6 +304,9 @@ same, `lysark check`, and the editor checks in Chromium and Firefox.
 14. **Registries** (several days): widgets (a checker and a builder per type), slide keys,
     layouts and looks; one engine widget moves onto the declarative `.yaml` form courses will
     use, so that path is proven on engine code first. The import test's list becomes empty.
+    *Built 2026-12-02 (docs/registries.md, docs/widgets.md): layouts, slide keys and widget
+    types; plot on the `.yaml` form; robotics as a module in three halves; the list is empty.
+    Looks get their registry with the first look, in step 15.*
 15. **Named looks** (several days, decision 1b): toon shading, outlines and the like, as
     registry entries behind one render entry point, whose GPU resources belong to the scene; the
     scene materials' and lights' colours move to tokens with it (the rest of section 7's theme
