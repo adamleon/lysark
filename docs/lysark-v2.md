@@ -549,7 +549,7 @@ HTTPS server.
   checks that every scene's GPU memory is freed (step 9a). The demo shows a textured marker box,
   a warning sign cut out to a triangle, and the tray in its own colours. Engine v2.14.0, no
   extension change.
-  [scene-files.md](scene-files.md#a-glbs-own-look-material-file). With it, decision 11 (the
+  [scene-files.md](scene-files.md#a-glbs-own-materials-material-file). With it, decision 11 (the
   author, 2026-11-26): `limits: off` at the top of a scene file lifts the three size limits on
   its models (5 MB per file, 2048 pixels on a texture's side, the texture total), for
   presentations that aren't lectures, in the build, the panel and `lysark check` alike; every
@@ -677,6 +677,14 @@ Released as engine v2.17.0 on the author's yes (2026-12-02): the course logo, vi
 and the renderer's settings; the extension stays 0.4.4. Released as engine v2.18.0 on the
 author's yes (2026-12-02): steps 12 to 14, robotics as a module; the extension stays 0.4.4.
 
+- 15 (2026-12-02): named looks. `look:` is a render setting, for a course in theme.yaml or a
+  scene in its scene file; `toon` (flat bands of light) and `outline` (a dark line around each
+  solid thing), alone or together as `toon outline`. A look draws in one place, changes the
+  scene only while a frame draws, and frees what it made with the scene; `lysark check` now
+  counts the shader programs a scene leaves. The 3D view reads its colours so three.js can, and
+  the scenes' lights and the pendulum's parts take theirs from tokens. A check lecture for the
+  looks runs in engine CI: [looks.md](looks.md). Not tagged.
+
 ## 7. Postponed
 
 Each item waits until a real lecture needs it. Details are in the archived review notes, except
@@ -696,14 +704,17 @@ and video and audio are built (section 6).
 - **Authoring format additions:** `scene` blocks tied to reveal steps, labels as state, TikZ-style
   label placement, widgets placed in the text flow.
 - **Theme file:** color roles shared by text, math, plots, and 3D, and removing the remaining
-  hardcoded colors. The print variant is not postponed; it is part of step 2.
+  hardcoded colors. The print variant is not postponed; it is part of step 2. *The engine
+  scenes' remaining colours (the stage's lights and the pendulum's parts) moved to tokens in
+  step 15 (2026-12-02); the robots' colours are in their model files and stay there.*
 - **MP3 audio**: refused until it has been tried in Firefox ESR. Video and audio themselves are
   built into the lecture file (2026-12-02, [media.md](media.md)), within a limit of 100 MB per
   lecture; a higher limit waits until an 8 GB laptop and Safari have been tried.
 - **PDF and browsers:** vector PDF; running the offline check in Firefox and WebKit as well as
   Chromium (cheap to add once the course CI exists).
 - **Rendering:** stylized shading, adaptive quality, a lighter KUKA base against the dark ground,
-  GLB meshes to shrink the offline file.
+  GLB meshes to shrink the offline file. *Stylized shading is built as step 15's named looks,
+  toon and outline (2026-12-02, [looks.md](looks.md)).*
 - **From the archived `ideas.md`:** plots with static data on scene-less slides; an overlay-only ticker so
   animated widgets keep running on scene-less slides; curves whose parameters sliders change.
 - **Editor panel aids** (asked for by the author on 2026-11-09, after trying scene-file steps 3

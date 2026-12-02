@@ -2,8 +2,8 @@
 
 Step 15 of [lysark-for-others-proposal.md](lysark-for-others-proposal.md) (the author's decision
 1b): ways of drawing the 3D view beyond the renderer's settings, such as toon shading or
-outlines, which a course or a scene names. Being built, 2026-12-02. A course that names no look
-looks as it did.
+outlines, which a course or a scene names. Built 2026-12-02, not yet in a tagged engine. A
+course that names no look looks as it did.
 
 ## Naming a look
 

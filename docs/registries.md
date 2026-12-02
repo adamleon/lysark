@@ -99,10 +99,17 @@ editor runtime can show any lecture, so it gets
 every page half, builder and editor half (`virtual:lysark-modules/runtime`,
 `virtual:lysark-widgets`, `virtual:lysark-modules/editor`).
 
+## Looks
+
+From step 15, the looks are a registry too, in the same shape: `LOOKS` in `src/scene/looks.ts`,
+a name and an entry each, with `LOOK_NAMES` for the build and a test keeping the two the same
+([looks.md](looks.md)). Every lecture carries every look, unlike the modules and widgets: a
+look can come from the course's token `--render-look` in `custom.css`, which the build doesn't
+read, so the build can't tell which looks a lecture's slides will draw. All of them are 7 kB of
+the file.
+
 ## Not now
 
-- Looks (toon shading, outlines) get their registry with the first look, in step 15, in the
-  same shape: a name and an entry.
 - Course layouts, course widgets and course modules: steps 17 and 18 give a course's
   `lysark/` folder the same paths (a widget's `.yaml` beside its `.ts`).
 

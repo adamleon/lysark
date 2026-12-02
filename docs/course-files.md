@@ -106,8 +106,9 @@ print:                # the PDF's colours, on top of the engine's light palette
   - plots: `plot-axis`, `plot-velocity` (a time scaling's velocity), `plot-compare` (the first
     profile in a comparison), `ghost` (the ghost robot and its line), and `plot-1` to `plot-6`
     (the lines of a plot with several, such as a joint graph's joints).
-- **`render`**: the 3D view's renderer, `tone-mapping`, `exposure`, `shadows` and `pixel-ratio`,
-  for the whole course; a scene file can set its own ([render-settings.md](render-settings.md)).
+- **`render`**: the 3D view's renderer, `tone-mapping`, `exposure`, `shadows`, `pixel-ratio` and
+  `look`, for the whole course; a scene file can set its own ([render-settings.md](render-settings.md),
+  [looks.md](looks.md)).
 - **`fonts`**: `text`, `headings` and `code`, each a list of font names as CSS writes it, the
   first one the computer has is used. A name with a space goes in quotes inside the list, and
   then the whole list in the other kind of quotes: `code: "'JetBrains Mono', monospace"`. Only
@@ -200,7 +201,8 @@ the twin itself).
   any token the engine uses that the stylesheet doesn't define.
 - The 3D scenes' own lights and materials take their colours from tokens too (step 15): the
   stage's lights and floor shadow and the pendulum's parts (`--light-*`, `--ground-shadow`,
-  `--part-*`, not in a theme's names, so set in `custom.css` if at all). The robots' colours
+  `--part-*`), and the outline look's line (`--outline`, [looks.md](looks.md)); not in a
+  theme's names, so set in `custom.css` if at all. The robots' colours
   are in their model files (the arm's URDF, the KUKA's meshes) and stay there. The objects in
   scene files follow the theme already.
 

@@ -86,5 +86,8 @@ switched within one running scene (from `dim` to the arm by its own name; withou
 above the check fails). The demo and Baneplanlegging, which set nothing, draw every slide with
 the same settings as before.
 
-Not here yet: shadow quality (the shadow map's size) and the scene's lights, which come with the
-named looks (step 15).
+The scene's lights take their colours from tokens since step 15 (`--light-*`,
+[course-files.md](course-files.md)), and a scene can be drawn in a named look
+([looks.md](looks.md)). Not here yet: shadow quality (the shadow map's size) and the lights'
+strengths as settings. Step 15 left them out, as no lecture has asked for them; each would be a
+setting beside these, in the same files.

@@ -306,11 +306,14 @@ same, `lysark check`, and the editor checks in Chromium and Firefox.
     use, so that path is proven on engine code first. The import test's list becomes empty.
     *Built 2026-12-02 (docs/registries.md, docs/widgets.md): layouts, slide keys and widget
     types; plot on the `.yaml` form; robotics as a module in three halves; the list is empty.
-    Looks get their registry with the first look, in step 15.*
+    Looks get their registry with the first look, in step 15.* *(Done: `LOOKS`, docs/looks.md.)*
 15. **Named looks** (several days, decision 1b): toon shading, outlines and the like, as
     registry entries behind one render entry point, whose GPU resources belong to the scene; the
     scene materials' and lights' colours move to tokens with it (the rest of section 7's theme
     file).
+    *Built 2026-12-02 (docs/looks.md): `look:` as a render setting; toon, outline and the two
+    together; the look slot every frame draws through; lysark check counting shader programs;
+    the stage's lights and the pendulum's parts on tokens; a check lecture in engine CI.*
 16. **The public API** (a day or more): `lysark/api`, the versioning rule, and how course code is
     type-checked.
 17. **Course scenes** (several days), with `lysark check` freeing and counting everything a

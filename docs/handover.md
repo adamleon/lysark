@@ -141,6 +141,23 @@ halves stay clear of. How it works: [registries.md](registries.md), [widgets.md]
 Released as engine v2.18.0 on the author's yes (2026-12-02: "tag it and go for step 15"), with
 steps 12 and 13; the extension stays 0.4.4.
 
+**Step 15, named looks (2026-12-02):** `look:` is the fifth render setting, for a course in
+theme.yaml (or the token `--render-look`) and for a scene in its scene file; a slide that names
+one is pointed to its scene file. The looks are `toon` (`src/scene/looks/toon.ts`: each lit
+material swapped for a toon twin while a frame draws, four bands over the angle to the key
+light), `outline` (`outline.ts`: an inside-out hull on each solid mesh, welded so it doesn't open
+at hard edges, a fixed 2 px on the stage) and the two together, `toon outline`. Every frame draws
+through one place, `src/scene/look-slot.ts`: a look changes the scene only while it draws, and
+its run frees what it made when the scene is put away. Before the looks: `lysark check` counts
+the shader programs a scene leaves (15.1); the 3D view reads its colour tokens through
+`sceneColor`, which says in the console when three.js can't read one (15.2); the stage's lights,
+the floor's shadow and the pendulum's parts take their colours from new tokens, at the same
+pixels (15.3). A check lecture, `test/course/lectures/looks`, with its probe
+`scripts/check-looks.mjs`, runs in engine CI. On the way, the camera's per-frame anchor follow
+was made quiet (15de23f), as its warnings made the new probe fail on a busy machine: see the
+proposal below, which it settles another way. Every lecture compiles to the same slides; the
+PDFs differ only as two exports of one build do. How it works: [looks.md](looks.md). Not tagged.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
@@ -389,7 +406,7 @@ physically-based ones). Shown on a scratch copy: with a textured mesh in the sta
 dispose.ts leaves one texture per scene and the check fails ("4 textures … a scene left GPU
 memory behind"); with the new one it passes. No engine release of its own: it lands with step 9.
 
-9b, `material: file` (scene-files.md, "A GLB's own look"): a model keeps its file's materials and
+9b, `material: file` (scene-files.md, "A GLB's own materials"): a model keeps its file's materials and
 textures only with `material: file` on its object; without a `material:` line a GLB with textures
 stops the build at its `model:` line (write `material: file`, or a colour); on an STL it is a
 compile error; with a colour the file's look is left out, as before. The compiler reports each
@@ -850,7 +867,10 @@ Proposals (not built):
     on a slide without one starts with the choice the last trajectory slide left;
   - `compare`'s `label` is checked and then dropped: the widget shows no title;
   - a camera looking at an anchor warns on every frame across a scene-less slide until the next
-    scene; a camera `stop()` that ends the tracking fixes it;
+    scene; a camera `stop()` that ends the tracking fixes it. *Fixed in step 15 another way
+    (15de23f), as it made the looks probe fail: the frame-by-frame follow is quiet and keeps the
+    flight's target, so the camera moves as before; the warning stays for a slide that starts
+    with an unknown anchor. The author may prefer the `stop()` fix, or none;*
   - a task-space comparison would copy the first robot into the ghost (one IK solution for both
     tracks); unreachable today, as agilus-duo has no IK.
 - From step 14: type-check the root plugins. `tsconfig.json` includes only `src/`, so
@@ -859,6 +879,25 @@ Proposals (not built):
   config (`tsconfig.node.json`, included by `npm run typecheck`) with `@types/node` as a dev
   dependency, for their `fs` and `path`, would cover them. A new dev dependency, so the
   author's call.
+- From step 15: the arm's URDF colours are read as linear. urdf-loader sets a `<color rgba>` with
+  `setRGB(r, g, b)`, which three.js takes as linear light, while the values are written as
+  sRGB, as a colour picker gives them: the arm's graphite (0.22 0.24 0.28, #383d47 as sRGB)
+  draws as #818690, its steel (0.70 0.72 0.75) as #dadde1 rather than #b3b8bf, and its signal
+  yellow pale. Fix: after `parse`, convert each material's colour from sRGB
+  (`src/robotics/scenes/arm.ts`). The arm gets the colours its file names, darker; 8 of the
+  demo's PDF pages change. The author's call, as it changes how the arm looks.
+- From step 15: the export race above showed again, on Baneplanlegging's `ptp` page: three
+  exports of one build, three pictures of a camera a pixel apart; the same fix covers it. It is
+  also most of the PDF gate's noise on the moving pages.
+- From step 15: `--outline` is near-black on both palettes; on the dark screen theme the line
+  shows where things overlap and against light ones, but hardly against the background. A
+  lighter colour for the dark palette is one token, if the author wants the silhouette there
+  too. It isn't one of a theme's names yet; making it one adds it to theme.yaml's list.
+- From step 15, CLAUDE.md's colour rule still says the scene materials' and lights' literals stay
+  until section 7's theme work; step 15 moved them (no colour literal is left in the engine's
+  scene code, the robots' colours are in their model files). Proposed wording: "New code adds a
+  token rather than a colour literal; the scenes' lights and materials read theirs with
+  `sceneColor()` from `src/scene/scene-color.ts`." The author's file, so not edited.
 
 The **framework** (M1–M7 + theme + Agilus mesh) is complete. On top of it, the
 **first real lecture** — *Baneplanlegging* (trajectory planning, AIS2105, Norwegian)
@@ -1118,7 +1157,7 @@ See [step-1-split.md](step-1-split.md) for the full `lysark` command.
 ## Next steps
 
 Steps 0 to 3 of [lysark-v2.md](lysark-v2.md) section 6 are done (step 3, 2026-11-29). Of steps
-4 to 19 ([lysark-for-others-proposal.md](lysark-for-others-proposal.md)), 4 to 14 are built
+4 to 19 ([lysark-for-others-proposal.md](lysark-for-others-proposal.md)), 4 to 15 are built
 (lysark-v2.md section 6 lists them): 4, 5, 6, 8 and 11 and step 9's links on 2026-11-30, step 7
 on 2026-11-30 (tagged v2.16.0), the course logo on 2026-11-30, and video and audio
 ([media.md](media.md)) and step 10's renderer settings ([render-settings.md](render-settings.md))
@@ -1128,8 +1167,10 @@ author's yes, 2026-12-02: "tag it and go for 12-14"), and step 12's scene catalo
 and step 14's registries ([registries.md](registries.md)) on 2026-12-02, released as engine
 v2.18.0 (the author's yes, 2026-12-02: "tag it and go for step 15"); robotics is now a module
 and general code doesn't import it. The author's questions from 2026-11-30 are answered (YAML
-theme, one course setting file, yes to the media `blob:`). Next: step 15, named looks, as the
-author asked; the proposals steps 12 to 14 raised wait for the author's call. A media limit above 100 MB waits
+theme, one course setting file, yes to the media `blob:`). Step 15's named looks
+([looks.md](looks.md)) are built on 2026-12-02 and not tagged. Next: step 16, the public API,
+after the author has seen the looks; the proposals steps 12 to 15 raised wait for the author's
+call. A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of

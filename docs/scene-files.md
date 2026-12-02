@@ -85,8 +85,8 @@ poses:                       # q in radians
   presentation that isn't a lecture; see
   [limits: off](#limits-off-for-presentations-that-arent-lectures).
 - **`render`** (from 2026-12-02): the renderer's settings for the slides that name this file
-  (`tone-mapping`, `exposure`, `shadows`, `pixel-ratio`), over the course's; see
-  [render-settings.md](render-settings.md).
+  (`tone-mapping`, `exposure`, `shadows`, `pixel-ratio`, and a named `look` such as `toon`),
+  over the course's; see [render-settings.md](render-settings.md) and [looks.md](looks.md).
 - **View and pose names** can be any word, Norwegian letters included. Comments (`#`) are fine
   anywhere, and the editor keeps them.
 - **The file's name** is lower-case letters, digits and dashes, starting with a letter, and ends in
@@ -349,10 +349,12 @@ from a CAD program, or a GLB from Blender. From the demo lecture's `scenes/arm.y
   (`../../Assets/bracket.stl`) the panel calls outside the lecture folder, on any computer, and
   the build says the case is wrong.
 
-### A GLB's own look: `material: file`
+### A GLB's own materials: `material: file`
 
 From engine v2.14.0. `material: file` shows a GLB in its own materials, as Blender shows it: its
-colours, and its textures (images painted on it, such as a label or a printed marker).
+colours, and its textures (images painted on it, such as a label or a printed marker). A named
+look ([looks.md](looks.md)) draws them too: toon keeps their colours and textures, and outline
+draws around the model, unless it is cut out or seen from both sides.
 
 - **Choosing.** A GLB with textures and no `material:` line stops the build, at its `model:`
   line: write `material: file` to show them, or a colour (`material: grey`) to colour it all with

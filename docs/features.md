@@ -108,4 +108,5 @@ compile half) (docs/robotics.md).
 
 Step 14 put the rest of robotics behind the same line: a module's compile and editor halves,
 and a lecture that carries only the modules it uses ([registries.md](registries.md)). Looks
-(toon shading, outlines) come with step 15, and a course's own modules with steps 17 and 18.
+(toon shading, outlines) came with step 15 ([looks.md](looks.md)), and a course's own modules
+come with steps 17 and 18.
