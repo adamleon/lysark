@@ -17,6 +17,15 @@ declare module 'virtual:lysark-deck' {
   export default deck
 }
 
+// The engine's scenes (docs/scene-catalogue.md, vite-plugin-scenes.ts): their
+// descriptions, and every scene's code by name, for the editor runtime and the tests.
+declare module 'virtual:lysark-scene-descriptions' {
+  export const descriptions: import('./compiler/scene-descriptions').SceneDescription[]
+}
+declare module 'virtual:lysark-scenes' {
+  export const modules: Record<string, import('./engine/scene-types').SceneModule>
+}
+
 // The course's settings from its lysark/course.yaml, and its theme's palette
 // from lysark/theme.yaml, checked by vite-plugin-course.ts
 // (docs/course-files.md), and its logo; the defaults without them. The module also imports

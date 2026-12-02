@@ -24,7 +24,24 @@ describe('deckModuleCode', () => {
     const code = deck('arm', '  table:\n    box: [0.4, 0.3, 0.4]\n  part:\n    model: models/part.stl\n    parent: table\n')
     expect(code).toContain(`import slides, { models } from ${JSON.stringify(join(lecture, 'slides.md').replace(/\\/g, '/'))}`)
     expect(code).toContain('import { modelLoader } from "/engine/src/scene/models.ts"')
-    expect(code).toMatch(/defineDeck\(\{ scenes: \{ "arm": scene0 \}, slides, objects: .*"model":\{"src":"models\/part\.stl".*, models: modelLoader\(models\) \}\)$/)
+    expect(code).toMatch(/defineDeck\(\{ scenes: \{ "arm": scene0 \}, slides, objects: .*"model":\{"src":"models\/part\.stl".*, models: modelLoader\(models\), described: /)
+  })
+
+  it('carries what the description of each scene it runs says, for lysark check to compare', () => {
+    const code = deck('arm', '  table:\n    box: [0.4, 0.3, 0.4]\n')
+    const described = JSON.parse(/described: (\{.*\}) \}\)$/.exec(code)![1])
+    expect(described).toEqual({
+      arm: {
+        path: 'src/robotics/scenes/arm.yaml',
+        joints: [
+          { name: 'joint1', min: -3.1416, max: 3.1416 },
+          { name: 'joint2', min: -1.9, max: 1.9 },
+          { name: 'joint3', min: -2.4, max: 2.4 },
+        ],
+        anchors: ['base', 'end_effector'],
+      },
+    })
+    expect(code).toContain('import scene0 from "/engine/src/robotics/scenes/arm.ts"')
   })
 
   it('carries no model loader for a lecture without models, or with them only in a scene no slide runs', () => {

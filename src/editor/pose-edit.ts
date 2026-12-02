@@ -2,8 +2,7 @@ import { isMap, isScalar, isSeq, parseDocument, type Pair, type YAMLMap } from '
 import { compileLecture } from '../compiler/compile-slides'
 import { readSceneFiles, type SceneFile } from '../compiler/scene-files'
 import { slideRanges, splitLines } from '../compiler/slide-ranges'
-import { SCENE_JOINTS, type JointInfo } from '../scenes/joints'
-import { SCENE_NAMES } from '../scenes/registry'
+import { sceneJoints, type JointInfo } from '../scenes/catalogue'
 import {
   addNamedEntry,
   applyEdits,
@@ -31,9 +30,7 @@ import { matchSlide, singleEdit } from './slide-match'
 type Change = { start: number; end: number; text: string }
 
 /** the joints a pose sets in the engine scene `scene`, in order, with their limits; [] for another scene */
-export function sceneJoints(scene: string): JointInfo[] {
-  return (SCENE_NAMES as readonly string[]).includes(scene) ? SCENE_JOINTS[scene as (typeof SCENE_NAMES)[number]] : []
-}
+export { sceneJoints }
 
 /**
  * A joint value as P writes it: radians to two decimals, inside the joint's

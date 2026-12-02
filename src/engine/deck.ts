@@ -19,6 +19,11 @@ export interface Deck {
    * (docs/media.md); only a deck with some has them
    */
   media?: MediaEntry[]
+  /**
+   * what the description of each scene the deck runs says it has (docs/scene-catalogue.md):
+   * lysark check compares it with the scene as it runs
+   */
+  described?: Record<string, { path: string; joints: { name: string; min: number; max: number }[]; anchors: string[] }>
 }
 
 /** deck manifest (spec §7): static imports only — no dynamic import() (§9b) */

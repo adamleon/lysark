@@ -658,6 +658,10 @@ video; step 7 is next.
 - 10 (2026-12-02): the renderer's settings, tone mapping, exposure, shadows and the pixel-ratio
   cap, for a course in theme.yaml and for a scene in its scene file:
   [render-settings.md](render-settings.md).
+- 12 (2026-12-02): the scene catalogue, a description beside each engine scene (its joints with
+  their limits and its anchors) in place of the compiler's fixed tables; `lysark check`
+  compares each running scene with it, and engine CI checks a lecture that runs every engine
+  scene: [scene-catalogue.md](scene-catalogue.md).
 
 Released as engine v2.17.0 on the author's yes (2026-12-02): the course logo, video and audio,
 and the renderer's settings; the extension stays 0.4.4.

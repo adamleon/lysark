@@ -5,13 +5,14 @@ import type { Deck } from '../engine/deck'
 import type { SceneObject } from '../engine/object-types'
 import type { CameraTargetSpec } from '../engine/slide-types'
 import { placeNode } from '../scene/objects'
-import { SCENE_NAMES } from '../scenes/registry'
+import { sceneNames, useScenes } from '../scenes/catalogue'
+import { descriptions } from 'virtual:lysark-scene-descriptions'
 import { viewNameProblem, type CameraView } from './camera-edit'
 import { compileForEditor, updateTargets } from './editor-compile'
 import { createHost, type HostChange } from './host'
 import type * as THREE from 'three'
 import type { IkSolver } from '../robotics/ik'
-import type { JointInfo } from '../scenes/joints'
+import type { JointInfo } from '../scenes/catalogue'
 import { createJointPanel, type PanelState } from './joint-panel'
 import { objectEdit, objectsFile, placementChanges, type ObjectPlace } from './object-edit'
 import { createObjectHandles, type ObjectsState } from './object-handles'
@@ -47,6 +48,10 @@ import {
   type SaveAs,
   type SaveAsChoices,
 } from './save-view'
+
+// the engine's scenes, from their descriptions (docs/scene-catalogue.md): the
+// compiler asks the catalogue, so it is filled before any lecture text is compiled
+useScenes(descriptions)
 
 /**
  * The editor runtime (lysark-v2.md §5, step 3). It runs as the page of the
@@ -500,9 +505,9 @@ function showBanner(text: string | null, kind: 'error' | 'ok' = 'error'): void {
 function problemWith(files: Record<string, string>): string | null {
   try {
     const { slides } = compileLecture(files['slides.md'], files)
-    const known = new Set<string>(SCENE_NAMES)
+    const known = new Set<string>(sceneNames())
     const bad = slides.find((s) => s.scene && !known.has(s.scene))
-    if (bad) return `slide '${bad.id}' uses unknown scene '${bad.scene}'. Available: ${SCENE_NAMES.join(', ')}`
+    if (bad) return `slide '${bad.id}' uses unknown scene '${bad.scene}'. Available: ${sceneNames().join(', ')}`
     return null
   } catch (err) {
     return String((err as Error)?.message ?? err)

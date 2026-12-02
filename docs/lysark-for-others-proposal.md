@@ -297,6 +297,8 @@ same, `lysark check`, and the editor checks in Chromium and Firefox.
     fixed tables (src/scenes/registry.ts, joints.ts, anchors.ts), passed to the compiler;
     `lysark check` compares each scene a lecture runs with its `.yaml`, and engine CI adds a check
     lecture that runs every engine scene (`agilus-duo` is in no engine lecture today).
+    *Built 2026-12-02 (docs/scene-catalogue.md): a description beside each scene, the
+    `every-scene` lecture in the test course.*
 13. **The feature hook** (several days): the camera, anchored labels and `idle:` as general
     features, trajectories in robotics.
 14. **Registries** (several days): widgets (a checker and a builder per type), slide keys,

@@ -5,12 +5,15 @@ what a course builds (docs/course-files.md): `course.yaml` (the language nb), `t
 accent, a plot colour, a headings font, the PDF's accent and renderer settings, with the scene
 files `bright` and `dim` setting their own: docs/render-settings.md) and `custom.css` (the plot colour
 again, which must win, a rule, and two images over Vite's 4 kB inline limit, `lysark/mark.svg`
-and `assets/stripe.svg`), and a logo, `logo.svg`. Its lecture has video and audio
+and `assets/stripe.svg`), and a logo, `logo.svg`. It has two lectures. `course-files` has video and audio
 (docs/media.md): `videos/clip.mp4` (H.264), `videos/clip.webm` (VP8), `audio/tone.m4a` (AAC) and
 `audio/tone.webm` (Opus), each two seconds and a few kilobytes, recorded in the browser. CI builds
-it with `LYSARK_PIECE_BYTES=3072`, so each file is stored in several pieces. CI copies this folder, installs the packed engine
-into it as a course installs it, builds the `course-files` lecture and the editor runtime, and
-runs `scripts/check-test-course.mjs` on them.
+it with `LYSARK_PIECE_BYTES=3072`, so each file is stored in several pieces. `every-scene` has a
+slide for each engine scene, with a label on each of its anchors, which `lysark check` compares
+with the scene's description (docs/scene-catalogue.md); `vite-plugin-scenes.test.ts` fails when
+an engine scene has no slide there. CI copies this folder, installs the packed engine into it as
+a course installs it, builds both lectures and runs `lysark check` on them, builds the editor
+runtime, and runs `scripts/check-test-course.mjs` on `course-files` and the editor.
 
 To try it on this computer, from the engine's folder (in Git Bash; in PowerShell, set
 `$env:LYSARK_PIECE_BYTES = 3072` first and leave it off the build line):
@@ -19,4 +22,6 @@ To try it on this computer, from the engine's folder (in Git Bash; in PowerShell
 LYSARK_PIECE_BYTES=3072 node bin/lysark.mjs build test/course/lectures/course-files --out-dir dist
 cd test/course && node ../../bin/lysark.mjs editor-build --out-dir ../../dist/test-editor && cd ../..
 node scripts/check-test-course.mjs dist/course-files.html dist/test-editor
+node bin/lysark.mjs build test/course/lectures/every-scene --out-dir dist
+node bin/lysark.mjs check dist/every-scene.html
 ```

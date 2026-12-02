@@ -1,0 +1,8 @@
+# The arm scene's description (docs/scene-catalogue.md): what a lecture can name
+# in it, which the build and the editor check scene files against. Its joints, in
+# order, with their limits in radians, are those of src/robotics/assets/arm.urdf.
+joints:
+  joint1: { min: -3.1416, max: 3.1416 }
+  joint2: { min: -1.9, max: 1.9 }
+  joint3: { min: -2.4, max: 2.4 }
+anchors: [base, end_effector]

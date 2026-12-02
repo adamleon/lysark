@@ -93,6 +93,10 @@ jobs:
           # pieces of 3 KB, so each of its small video and audio files is in several (docs/media.md)
           LYSARK_PIECE_BYTES=3072 npx --no lysark build course-files
           npx --no lysark check dist/course-files.html
+          # a slide for each engine scene, which lysark check compares with
+          # the scene's description (docs/scene-catalogue.md)
+          npx --no lysark build every-scene
+          npx --no lysark check dist/every-scene.html
           npx --no lysark editor-build --out-dir editor
           node "$GITHUB_WORKSPACE/scripts/check-test-course.mjs" dist/course-files.html editor
 

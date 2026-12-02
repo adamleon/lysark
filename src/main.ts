@@ -942,6 +942,10 @@ document.getElementById('overlay-layer')!.appendChild(panel)
   anchorLayer,
   overlay,
   media,
+  // what each scene's description says, which lysark check compares with the scene as it runs
+  described: deck.described ?? {},
+  // the lecture's objects by scene (docs/scene-files.md): each is one of its scene's anchors too
+  objects: deck.objects ?? {},
   presenter,
   stepIdle: (now: number) => stepIdle(now),
   getTrajS: () => trajS,

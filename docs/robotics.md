@@ -15,7 +15,8 @@ As the author decided (2026-11-29, decision 2 in the proposal):
   J and P in the editor, the pendulum, and the slider and plot widgets.
 - **Robotics** (`src/robotics/`) has URDF robots and IK, the robot scenes, trajectories' time
   scaling and their widgets, and dragging the robot's tool in the editor:
-  - `scenes/arm.ts`, `scenes/agilus.ts`, `scenes/agilus-duo.ts`: the robot scenes;
+  - `scenes/arm.ts`, `scenes/agilus.ts`, `scenes/agilus-duo.ts`: the robot scenes, each with its
+    description beside it (`arm.yaml`, [scene-catalogue.md](scene-catalogue.md));
   - `ik.ts` (the solver) and `ik-test-chain.ts` (a chain for its tests);
   - `time-scaling.ts`: the trajectory profiles (cubic, quintic, trapezoidal, S-curve);
   - `widgets/`: curve, compare-curve, joints-graph, transport, toggle;
@@ -25,17 +26,18 @@ As the author decided (2026-11-29, decision 2 in the proposal):
 ## Where general code still uses robotics
 
 General code may import from `src/robotics/` only where `src/robotics/boundary.test.ts` lists
-it. Today that is 19 places: the trajectory code and widget wiring in `src/main.ts`, the
-compiler's trajectory checks (`time-scaling`), the slide types, the editor's tool drag, the
-scene lists, and two tests. A new crossing fails the test, and so does a listed one that has
-gone, so the list only shrinks. The proposal's next steps empty it: 12, the scene catalogue (the
-scenes' joints and anchors as data beside each scene); 13, a shared feature hook (the camera,
-labels and `idle:` as general features, trajectories as a robotics one); 14, registries for
-widgets and slide keys.
+it. Today that is 11 places: the trajectory code and widget wiring in `src/main.ts`, the
+compiler's trajectory checks (`time-scaling`), the slide types and the editor's tool drag. The
+scene lists and the two tests that read the robots' files went with step 12, the scene
+catalogue (2026-12-02). A new crossing fails the test, and so does a listed one that has
+gone, so the list only shrinks. The proposal's next steps empty it: 13, a shared feature hook
+(the camera, labels and `idle:` as general features, trajectories as a robotics one); 14,
+registries for widgets and slide keys.
 
 ## How the build finds a scene
 
 A lecture names a scene (`scene: agilus`). The build used to import `src/scenes/<name>.ts`;
-now `SCENE_FILES` in `src/scenes/registry.ts` says where each scene's module is, and the
-deck generator (`vite-plugin-lecture.ts`) imports that file. A test checks that every scene name
-has its file. Lectures don't change: scene names stay as they were.
+since step 12 each scene has a description beside its code (`src/robotics/scenes/agilus.yaml`
+beside `agilus.ts`), and the deck generator (`vite-plugin-lecture.ts`) imports the code beside
+the description of that name ([scene-catalogue.md](scene-catalogue.md)). A test checks that
+every description has its code. Lectures don't change: scene names stay as they were.

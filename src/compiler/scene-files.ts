@@ -11,9 +11,7 @@ import {
   type ObjectShape,
   type SceneObject,
 } from '../engine/object-types'
-import { SCENE_ANCHORS } from '../scenes/anchors'
-import { SCENE_JOINTS } from '../scenes/joints'
-import { SCENE_NAMES } from '../scenes/registry'
+import { sceneDescription, sceneJoints, sceneNames } from '../scenes/catalogue'
 import { closest } from './closest'
 import { RENDER_NAMES, renderValue, type RenderName, type RenderSettings } from './render-types'
 import { modelFormat, modelPathProblem, MODEL_LIMITS_LISTED, MODEL_UNITS, type ModelLimits, type ModelLook, type ModelRef } from './model-types'
@@ -79,7 +77,7 @@ function suggestName(name: string): string {
     .replace(/^[^a-z]+|-+$/g, '')
   return plain || 'scene'
 }
-type SceneName = (typeof SCENE_NAMES)[number]
+type SceneName = string
 const TOP_KEYS = ['base', 'views', 'poses', 'objects', 'limits', 'render']
 const VIEW_KEYS = ['lookAt', 'offset', 'spring']
 
@@ -172,7 +170,7 @@ function readSceneFile(path: string, name: string, text: string): { file: SceneF
   })
   const root = doc.contents
   if (!isMap(root)) {
-    return fail(root, `a scene file is a YAML mapping, starting with 'base:' (the engine scene it builds on: ${SCENE_NAMES.join(', ')})`)
+    return fail(root, `a scene file is a YAML mapping, starting with 'base:' (the engine scene it builds on: ${sceneNames().join(', ')})`)
   }
   const pair = (map: { items: unknown[] }, key: string) =>
     map.items.find((p) => isScalar((p as Pair).key) && ((p as Pair).key as { value: unknown }).value === key) as Pair<Node, Node> | undefined
@@ -186,12 +184,12 @@ function readSceneFile(path: string, name: string, text: string): { file: SceneF
 
   const basePair = pair(root, 'base')
   const base = basePair && isScalar(basePair.value) ? basePair.value.value : undefined
-  if (!basePair) fail(root, `'base:' is missing: the engine scene this file builds on (${SCENE_NAMES.join(', ')})`)
+  if (!basePair) fail(root, `'base:' is missing: the engine scene this file builds on (${sceneNames().join(', ')})`)
   if (base === undefined || base === null || base === '') {
-    fail(basePair!.value ?? basePair!.key, `'base:' is empty or not a name: give the engine scene this file builds on (${SCENE_NAMES.join(', ')})`)
+    fail(basePair!.value ?? basePair!.key, `'base:' is empty or not a name: give the engine scene this file builds on (${sceneNames().join(', ')})`)
   }
-  if (typeof base !== 'string' || !(SCENE_NAMES as readonly string[]).includes(base)) {
-    fail(basePair!.value ?? basePair!.key, `base '${String(base)}' is not one of the engine's scenes: ${SCENE_NAMES.join(', ')}`)
+  if (typeof base !== 'string' || !sceneNames().includes(base)) {
+    fail(basePair!.value ?? basePair!.key, `base '${String(base)}' is not one of the engine's scenes: ${sceneNames().join(', ')}`)
   }
 
   const views = new Map<string, NamedView>()
@@ -239,7 +237,7 @@ function readSceneFile(path: string, name: string, text: string): { file: SceneF
   if (posesPair && posesPair.value !== null && !(isScalar(posesPair.value) && posesPair.value.value === null)) {
     const map = posesPair.value
     if (!isMap(map)) fail(map, "'poses' is a mapping of names to poses")
-    const joints = SCENE_JOINTS[base as SceneName]
+    const joints = sceneJoints(base as SceneName)
     const names = joints.map((j) => j.name)
     // limits are shown to 3 decimals, rounded inward, so every value the message allows is
     // allowed (the 1e-6 slack is the check's own 1e-9 rad, and keeps 0.785 from showing as 0.784)
@@ -394,7 +392,7 @@ function readObjects(
   if (!objectsPair || objectsPair.value === null || (isScalar(objectsPair.value) && objectsPair.value.value === null)) return { objects: [], models: [] }
   const map = objectsPair.value
   if (!isMap(map)) fail(map, "'objects' is a mapping of names to objects")
-  const { anchors, parents } = SCENE_ANCHORS[base]
+  const { anchors, parents }: { anchors: string[]; parents: string[] } = sceneDescription(base) ?? { anchors: [], parents: [] }
   const read: Array<{ object: SceneObject; node: Node }> = []
   const models: ModelRef[] = []
   const pairs = (map as { items: Pair<Node, Node>[] }).items

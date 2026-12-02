@@ -1,0 +1,5 @@
+# The pendulum scene's description (docs/scene-catalogue.md): one joint, the
+# swing, with the limits of its channel in pendulum.ts.
+joints:
+  swing: { min: -2.6, max: 2.6 }
+anchors: [pivot, bob]

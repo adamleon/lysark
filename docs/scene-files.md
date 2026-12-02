@@ -762,9 +762,10 @@ that, the slide engine and the student file included, sees numbers only, as befo
 
 To read a list pose and check the limits, the compiler needs each scene's joints in order with
 their limits. It can't load the scenes themselves (they bring three.js and the robot models), so
-`src/scenes/joints.ts` holds a small table of them. A test (`src/scenes/joints.test.ts`) reads the
-URDF files and the pendulum scene's constants and fails if the table disagrees, so a change to a
-robot can't leave the table behind. The course
+it asks each scene's description, the `.yaml` beside its code (since step 12 of the proposal:
+[scene-catalogue.md](scene-catalogue.md)). Tests check the descriptions against the URDF files
+and the pendulum scene's constants, and `lysark check` against the scenes as they run, so a
+change to a robot can't leave its description behind. The course
 site rebuilds a lecture when anything in its folder changes, scene files included.
 
 In the panel, V works out whether the slide names a view (`src/editor/save-view.ts`). If it does,
@@ -801,8 +802,8 @@ slides (the student file's deck, from `vite-plugin-lecture.ts`; the panel's, fro
 (`src/scene/objects.ts`): each a three.js object on its parent, with its colour read from the
 theme (`--object-*` and `--frame-*` in `src/styles.css`), and each an anchor of the scene. To
 check names and parents, the compiler needs each scene's anchors, and like the joints it can't
-load the scenes: `src/scenes/anchors.ts` holds them, and a test checks it against the scenes'
-own `anchors:`.
+load the scenes: it asks the scene's description ([scene-catalogue.md](scene-catalogue.md)),
+which a test checks against the scene's own `anchors:`.
 
 Models take the images' road. The compiler reads no files, so it only checks what the text
 shows (the path's form and names, the file type, `unit` and `up`: `src/compiler/model-types.ts`)

@@ -2,7 +2,7 @@ import { normalizePath, type Plugin, type ViteDevServer } from 'vite'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { compileLecture } from './src/compiler/compile-slides'
-import { SCENE_FILES, SCENE_NAMES } from './src/scenes/registry'
+import { sceneDescription, sceneModulePath, sceneNames } from './src/scenes/catalogue'
 import { lectureSceneFiles } from './vite-plugin-slides'
 
 /**
@@ -78,20 +78,28 @@ export function deckModuleCode(engineRoot: string, lectureDir: string): string {
   const slidesPath = join(lectureDir, 'slides.md')
   // a scene file names the engine scene it builds on: the slides then name that one
   const { slides, objects, models, media } = compileLecture(readFileSync(slidesPath, 'utf8'), lectureSceneFiles(lectureDir))
-  const known = new Set<string>(SCENE_NAMES)
+  // the scenes there are, from their descriptions (docs/scene-catalogue.md, vite-plugin-scenes.ts)
+  const known = new Set<string>(sceneNames())
   const used: string[] = []
   for (const slide of slides) {
     if (!slide.scene || used.includes(slide.scene)) continue
     if (!known.has(slide.scene)) {
       throw new Error(
         `${basename(lectureDir)}: slide '${slide.id}' uses unknown scene '${slide.scene}'. ` +
-          `Available scenes: ${SCENE_NAMES.join(', ')}.`,
+          `Available scenes: ${sceneNames().join(', ')}.`,
       )
     }
     used.push(slide.scene)
   }
   const engine = (rel: string) => JSON.stringify(normalizePath(join(engineRoot, rel)))
-  const imports = used.map((name, i) => `import scene${i} from ${engine(SCENE_FILES[name as keyof typeof SCENE_FILES])}`)
+  const imports = used.map((name, i) => `import scene${i} from ${engine(sceneModulePath(name)!)}`)
+  // what each scene's description says it has, which lysark check compares with the scene as it runs
+  const described = Object.fromEntries(
+    used.map((name) => {
+      const { path, joints, anchors } = sceneDescription(name)!
+      return [name, { path, joints, anchors }]
+    }),
+  )
   const entries = used.map((name, i) => `${JSON.stringify(name)}: scene${i}`)
   // the scene files' objects, as data, for the scenes the slides run
   const placed = Object.fromEntries(Object.entries(objects).filter(([scene]) => used.includes(scene)))
@@ -109,7 +117,7 @@ export function deckModuleCode(engineRoot: string, lectureDir: string): string {
     named.length > 0 ? `import slides, { ${named.join(', ')} } from ${slidesModule}` : `import slides from ${slidesModule}`,
     ...(loader ? [`import { modelLoader } from ${engine('src/scene/models.ts')}`] : []),
     `export default defineDeck({ scenes: { ${entries.join(', ')} }, slides, objects: ${JSON.stringify(placed)}` +
-      `${loader ? ', models: modelLoader(models)' : ''}${hasMedia ? ', media' : ''} })`,
+      `${loader ? ', models: modelLoader(models)' : ''}${hasMedia ? ', media' : ''}, described: ${JSON.stringify(described)} })`,
   ].join('\n')
 }
 

@@ -2,7 +2,8 @@ import { modelObjectKey } from '../compiler/model-types'
 import { lectureObjects, readSceneFiles } from '../compiler/scene-files'
 import { defineDeck } from '../engine/deck'
 import { modelLoader } from '../scene/models'
-import { ALL_SCENES } from '../scenes/all'
+// every engine scene by name, found by their descriptions (vite-plugin-scenes.ts)
+import { modules as ALL_SCENES } from 'virtual:lysark-scenes'
 import { compileForEditor } from './editor-compile'
 
 /**

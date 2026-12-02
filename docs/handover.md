@@ -84,8 +84,7 @@ passed (run 46395089208, with the new `lysark dev` check).
 **The course logo (2026-11-30), the rest of step 8:** `lysark/logo.svg` (or .png, .webp, .jpg) in
 the lower right corner of every slide, 28 px high, the slide counter moved to its left; hidden on
 a small stage (under 600 × 500), where the content needs the corner. How it works:
-[course-files.md](course-files.md), "The course logo". Not tagged: it goes out with the next
-release (the author, 2026-12-02: "wait with the tag, go for step 9").
+[course-files.md](course-files.md), "The course logo". Released as v2.17.0.
 
 **Step 9's second part, video and audio (2026-12-02):** `<video>`, `<audio>` and `![…](x.mp4)`
 in slides.md; MP4 and WebM video, M4A, MP4 and WebM audio (MP3 waits for Firefox ESR). Each file
@@ -95,14 +94,22 @@ pauses it when the slide is left. `media-limit` in course.yaml, 100 MB by defaul
 check allows the media `blob:`s (the author's yes) and fails on a file its browser can't decode;
 the PDF shows a frame and a note; the panel a placeholder. How it works: [media.md](media.md).
 The test course has four small clips recorded in the browser (no ffmpeg here: Chromium's recorder
-records no canvas frames headless, Firefox's does). Not tagged.
+records no canvas frames headless, Firefox's does). Released as v2.17.0.
 
 **Step 10, the renderer's settings (2026-12-02):** `render:` in theme.yaml for the course and in a
 scene file for its slides: `tone-mapping` (none, the default, or three.js's others), `exposure`,
 `shadows` (on or off) and `pixel-ratio` (the cap, 2 before). Each is a `--render-*` token; a
 slide's scene file's settings go over the course's when the slide is shown
 (`SceneLayer.setRender`). The defaults are the look before. How it works:
-[render-settings.md](render-settings.md). Not tagged.
+[render-settings.md](render-settings.md). Released as v2.17.0.
+
+**Step 12, the scene catalogue (2026-12-02):** a description beside each engine scene
+(`src/robotics/scenes/arm.yaml` beside `arm.ts`: its joints in order with their limits, its
+anchors, the anchors objects can hang on), read by `vite-plugin-scenes.ts` and handed to the
+compiler through `src/scenes/catalogue.ts`, in place of registry.ts, joints.ts, anchors.ts and
+all.ts. `lysark check` compares each scene a lecture runs with its description; engine CI builds
+and checks `test/course/lectures/every-scene`, which runs all four scenes. The robotics line's
+list is down to 11. How it works: [scene-catalogue.md](scene-catalogue.md). Not tagged.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -763,18 +770,18 @@ Proposals (not built):
   `#n` entry, so browser Back in github.dev doesn't step through preview slides.
 - From v2.13.1: check anchor names at build time. A string `lookAt` (a slide's `camera:`, a
   named view) and each `anchored:` entry's `anchor` must name an anchor of the slide's scene:
-  the engine scene's anchors in src/scenes/anchors.ts (for a scene file, those of its `base`)
+  the engine scene's anchors in its description (for a scene file, those of its `base`)
   plus the scene file's object names. Otherwise the build fails with the line, the closest name
   and the list, as an unknown view or pose does. A view is checked in its own file
   (src/compiler/scene-files.ts), a slide against the scene it names (compile-slides.ts); the
-  compiler has all it needs (`SceneFile.base`, `SceneFile.objects`, `SCENE_ANCHORS`). Why: today
+  compiler has all it needs (`SceneFile.base`, `SceneFile.objects`, `sceneDescription()`). Why: today
   a misspelled anchor only warns in the browser console, which the panel doesn't show; the
   camera just doesn't move there, or the label stays hidden. In the panel the build error would
   show in its red box. No lecture breaks: the demo uses end_effector, grip (an object), bob and
   tool0, and Baneplanlegging uses tool0. Like decision 8 it turns a warning into a build error,
-  so it is the author's call. The same check could cover channel names against
-  src/scenes/joints.ts, once it is settled how to treat agilus-duo's `ghost_` channels, which
-  joints.ts doesn't list. It would also catch `__proto__` as a name in `joints:` or `idle:`,
+  so it is the author's call. The same check could cover channel names against the scene's
+  description (docs/scene-catalogue.md), once it is settled how to treat agilus-duo's `ghost_`
+  channels, which the description doesn't list. It would also catch `__proto__` as a name in `joints:` or `idle:`,
   which the compiler drops without a word today (since v2.13.2 the runtime warns about every
   other such name).
 - From v2.13.2: show the running deck's errors in the panel. An uncaught error in the panel's
@@ -845,7 +852,8 @@ tool stays within 0.7 mm of the line. The pptx's rendered-equation slides 6–8 
 
 - **Lecture folders** (since v2 step 1): a lecture is a folder with a `slides.md`.
   `vite-plugin-lecture.ts` generates its deck module (`virtual:lysark-deck`) from
-  the `scene:` names, importing only those scenes from `src/scenes/registry.ts`.
+  the `scene:` names, importing only those scenes, each found beside its description
+  (docs/scene-catalogue.md).
 - **Time-scaling** ([src/engine/time-scaling.ts](../src/engine/time-scaling.ts)):
   `cubic`/`quintic`/`trapezoidal`/`scurve` as pure `s(t)→{s,ṡ,s̈,⃛s}`, plus a
   `PROFILES` map. `scurve` = 7-phase bounded-jerk (accel is a trapezoid, a(0)=a(T)=0,
@@ -901,10 +909,10 @@ keep it green.
   model-check (the model file check the build and the panel share; the checks that need no
   parse are `src/compiler/model-types.ts`), model-test-files.js (model files as bytes, PNGs and
   JPEGs too, for tests and the demo's files).
-- `src/scenes/` — `pendulum`, `stage` (lights, grid, ground); `registry.ts` (the scene names and
-  `SCENE_FILES`, where each scene's module is), `all.ts` (every scene, for the editor). One
-  scene's GPU alive at a time. `joints.ts` and `anchors.ts`: each scene's joints and anchors for
-  the compiler, which can't load the scenes.
+- `src/scenes/` — `pendulum` (with `pendulum.yaml`, its description), `stage` (lights, grid,
+  ground), `catalogue.ts` (the scenes' descriptions, which the compiler and the editor ask;
+  docs/scene-catalogue.md). One scene's GPU alive at a time. `vite-plugin-scenes.ts` reads the
+  descriptions and gives the editor every scene's code.
 - `src/robotics/` (docs/robotics.md, from 2026-11-30) — `scenes/` (`arm`, exposes `ik`;
   `agilus` + `parseAgilusRobot`, exposes `ik`; `agilus-duo`, two robots), `ik` (DLS solver,
   + `ik-test-chain` for tests), `time-scaling`, `widgets/` (curve, compare-curve, joints-graph,
@@ -925,7 +933,7 @@ keep it green.
   `panel-models.ts` (the images and models, read through the host). `editor.html` is its build
   entry.
   `src/compiler/slide-ranges.ts` — where each slide sits, shared by the compiler
-  and the extension. `src/scenes/all.ts` — every scene, for the editor.
+  and the extension.
 - `extension/` — the VS Code extension: own `package.json`, esbuild bundle, `.vsix`
   via `npm run package`. Not part of the engine package (`.npmignore`).
 - `lectures/demo/` — the engine's test lecture.
@@ -1031,14 +1039,15 @@ See [step-1-split.md](step-1-split.md) for the full `lysark` command.
 ## Next steps
 
 Steps 0 to 3 of [lysark-v2.md](lysark-v2.md) section 6 are done (step 3, 2026-11-29). Of steps
-4 to 19 ([lysark-for-others-proposal.md](lysark-for-others-proposal.md)), 4 to 11 are built
+4 to 19 ([lysark-for-others-proposal.md](lysark-for-others-proposal.md)), 4 to 12 are built
 (lysark-v2.md section 6 lists them): 4, 5, 6, 8 and 11 and step 9's links on 2026-11-30, step 7
 on 2026-11-30 (tagged v2.16.0), the course logo on 2026-11-30, and video and audio
 ([media.md](media.md)) and step 10's renderer settings ([render-settings.md](render-settings.md))
 on 2026-12-02; the logo, media and renderer settings are released as engine v2.17.0 (the
-author's yes, 2026-12-02: "tag it and go for 12-14"). The author's questions from 2026-11-30 are
-answered (YAML theme, one course setting file, yes to the media `blob:`). Next: steps 12 to 14
-(robotics as a module), as the author asked. A media limit above 100 MB waits
+author's yes, 2026-12-02: "tag it and go for 12-14"), and step 12's scene catalogue
+([scene-catalogue.md](scene-catalogue.md)) on 2026-12-02, not tagged. The author's questions from
+2026-11-30 are answered (YAML theme, one course setting file, yes to the media `blob:`). Next:
+steps 13 and 14 (robotics as a module), as the author asked. A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of

@@ -49,6 +49,48 @@ function findThreeLut() {
   })
 }
 
+/**
+ * Runs in the page on a slide with a scene, once it is built: where the scene
+ * as it runs differs from its description (docs/scene-catalogue.md). The
+ * compiler and the editor take a scene's joints and anchors from its
+ * description alone: a scene file's list pose sets the description's joints in
+ * its order and is held to its limits, and an object hangs on its anchors. A
+ * description that has drifted from its scene's code would let a pose set
+ * joints the scene hasn't, or hold them to limits it doesn't, or hang an
+ * object on an anchor it hasn't. An anchor counts only as a three.js object: a
+ * robot's is a link looked up by name, undefined when the URDF has no such
+ * link, and a label or camera on it only warns. A scene
+ * may have channels its description doesn't name (agilus-duo's ghost joints
+ * follow a trajectory, not a slide), and the lecture's objects in it are
+ * anchors its description can't know.
+ */
+function compareWithDescription() {
+  const { sceneManager, described, objects } = window.__lysark
+  const name = sceneManager.activeSceneId
+  const scene = sceneManager.active
+  if (name === undefined || !scene) return null
+  const description = described?.[name]
+  if (!description) return { name, problems: ['the lecture file carries no description of it'] }
+  const { path, joints, anchors } = description
+  const problems = []
+  const list = (names) => `${names.length === 1 ? '' : 's'} ${names.join(', ')}`
+  const has = Object.keys(scene.anchors).filter((anchor) => scene.anchors[anchor]?.isObject3D === true)
+  // the lecture's own objects in the scene are anchors too (docs/scene-files.md)
+  const placed = (objects?.[name] ?? []).map((object) => object.name)
+  const unbuilt = anchors.filter((anchor) => !has.includes(anchor))
+  const unnamed = has.filter((anchor) => !anchors.includes(anchor) && !placed.includes(anchor))
+  if (unbuilt.length > 0) problems.push(`${path} names the anchor${list(unbuilt)}, which the scene hasn't`)
+  if (unnamed.length > 0) problems.push(`the scene has the anchor${list(unnamed)}, which ${path} doesn't name`)
+  for (const joint of joints) {
+    const channel = scene.channels[joint.name]
+    if (!channel) problems.push(`${path} names the joint ${joint.name}, which the scene has no channel for`)
+    else if (Math.abs(channel.min - joint.min) > 1e-9 || Math.abs(channel.max - joint.max) > 1e-9) {
+      problems.push(`the joint ${joint.name} goes from ${channel.min} to ${channel.max} in the scene, from ${joint.min} to ${joint.max} in ${path}`)
+    }
+  }
+  return { name, problems }
+}
+
 /** @returns {Promise<{ ok: boolean, lines: string[] }>} */
 export async function checkOffline(file) {
   const htmlPath = resolve(file)
@@ -108,6 +150,12 @@ export async function checkOffline(file) {
       await page.waitForFunction(() => !window.__lysark.sceneManager.busy, null, { timeout: 15000 })
       await page.evaluate(findThreeLut)
     }
+    // each scene the lecture runs, compared once with its description
+    const compared = new Map()
+    const compareScene = async () => {
+      const result = await page.evaluate(compareWithDescription)
+      if (result && !compared.has(result.name)) compared.set(result.name, result.problems)
+    }
     const slideCount = await page.evaluate(() => window.__lysark.engine.slideCount)
     const sceneless = []
     // every video and audio: on its slide, each must load or fail (a file this
@@ -139,7 +187,10 @@ export async function checkOffline(file) {
       await page.evaluate((n) => window.__lysark.engine.goTo(n, 'forward'), i)
       await page.waitForTimeout(450) // transition + a few frames
       if (await page.evaluate(() => window.__lysark.engine.current.scene === undefined)) sceneless.push(i)
-      else await lookForThreeLut()
+      else {
+        await lookForThreeLut()
+        await compareScene()
+      }
       await waitForMedia(i)
     }
     // and back across every boundary (suspend/restore paths)
@@ -189,6 +240,7 @@ export async function checkOffline(file) {
       consoleErrors.length === 0 &&
       pageErrors.length === 0 &&
       requests.length === 0 &&
+      [...compared.values()].every((problems) => problems.length === 0) &&
       katexFaces >= MIN_KATEX_FACES &&
       gpu.ok
     const lines = [
@@ -198,6 +250,10 @@ export async function checkOffline(file) {
       `external/network requests: ${requests.length}`,
       ...(mediaShown > 0 ? [`video and audio: ${mediaShown} shown, played through ${mediaBlobs} blob: request${mediaBlobs === 1 ? '' : 's'} the page made`] : []),
       `KaTeX @font-face rules: ${katexFaces} (expect ≥ ${MIN_KATEX_FACES})`,
+      ...(compared.size > 0
+        ? [`scenes as described: ${[...compared].map(([name, problems]) => `${name} ${problems.length === 0 ? 'yes' : 'no'}`).join(', ')}`]
+        : []),
+      ...[...compared].flatMap(([name, problems]) => problems.map((problem) => `  ${name}: ${problem}`)),
       gpu.line,
       ...consoleErrors.map((e) => `  console.error: ${e}`),
       ...pageErrors.map((e) => `  pageerror: ${e}`),

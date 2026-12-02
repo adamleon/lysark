@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { slidesPlugin } from './vite-plugin-slides'
 import { lecturePlugin } from './vite-plugin-lecture'
 import { coursePlugin } from './vite-plugin-course'
+import { scenesPlugin } from './vite-plugin-scenes'
 
 // The engine's own folder: index.html, src/, and the scenes live here, also
 // when the engine is installed under a course's node_modules.
@@ -80,9 +81,11 @@ export default defineConfig(({ command, mode }) => {
     base: './',
     publicDir: false,
     cacheDir: join(COURSE_ROOT, 'node_modules', '.vite'),
+    // the scene catalogue first: the other plugins compile slides, which asks it (vite-plugin-scenes.ts)
     plugins: editor
-      ? [coursePlugin({ courseRoot: COURSE_ROOT, engineRoot: ENGINE_ROOT }), katexWoff2Only()]
+      ? [scenesPlugin({ engineRoot: ENGINE_ROOT }), coursePlugin({ courseRoot: COURSE_ROOT, engineRoot: ENGINE_ROOT }), katexWoff2Only()]
       : [
+          scenesPlugin({ engineRoot: ENGINE_ROOT }),
           coursePlugin({ courseRoot: COURSE_ROOT, engineRoot: ENGINE_ROOT }),
           slidesPlugin({ courseRoot: COURSE_ROOT }),
           lecturePlugin({ engineRoot: ENGINE_ROOT, lecturesRoot: LECTURES_ROOT, lecture: LECTURE }),
@@ -114,6 +117,8 @@ export default defineConfig(({ command, mode }) => {
         'uplot',
       ],
     },
+    // vitest: every test file starts with the scene catalogue filled (src/test-setup.ts)
+    test: { setupFiles: [join(ENGINE_ROOT, 'src', 'test-setup.ts')] },
     server: {
       port: process.env.PORT ? Number(process.env.PORT) : 5173,
       strictPort: !!process.env.PORT,

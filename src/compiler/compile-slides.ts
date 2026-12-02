@@ -2,8 +2,7 @@ import MarkdownIt from 'markdown-it'
 import katex from 'katex'
 import { isMap, isScalar, LineCounter, parseDocument, parse as parseYaml, type Pair } from 'yaml'
 import { mergeCameraSpec } from '../engine/camera-merge'
-import { SCENE_JOINTS } from '../scenes/joints'
-import { SCENE_NAMES } from '../scenes/registry'
+import { sceneJoints, sceneNames } from '../scenes/catalogue'
 import type { SceneObject } from '../engine/object-types'
 import { closest } from './closest'
 import { extensionOf, MEDIA_ATTR, MEDIA_EXTENSIONS, mediaKindOf, mediaType, type MediaKind } from './media-types'
@@ -283,9 +282,9 @@ function named<T>(
 ): T {
   const where = `slides.md, line ${line}: slide ${slideNo}`
   const what = kind === 'view' ? `the camera view '${name}'` : `the pose '${name}'`
-  if (!file && !(SCENE_NAMES as readonly string[]).includes(sceneName)) {
+  if (!file && !sceneNames().includes(sceneName)) {
     // not a scene at all: most likely a typo in `scene:`
-    const names = [...new Set<string>([...scenes.keys(), ...SCENE_NAMES])]
+    const names = [...new Set<string>([...scenes.keys(), ...sceneNames()])]
     const guess = closest(sceneName, names)
     throw new Error(
       `${where} names ${what} in scene '${sceneName}', which is neither one of the lecture's scene files ` +
@@ -296,7 +295,7 @@ function named<T>(
   }
   if (!file) {
     const others = [...scenes.values()].map((f) => `${f.path} (scene: ${f.name})`)
-    const joints = SCENE_JOINTS[sceneName as (typeof SCENE_NAMES)[number]] ?? []
+    const joints = sceneJoints(sceneName)
     const example =
       kind === 'view'
         ? `views:\n  ${name}:\n    lookAt: [0, 0.5, 0]\n    offset: [1.5, 1, 1.5]`

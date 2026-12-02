@@ -20,14 +20,6 @@ const ALLOWED = [
   'main.ts -> robotics/widgets/joints-graph.ts',
   'main.ts -> robotics/widgets/toggle.ts',
   'main.ts -> robotics/widgets/transport.ts',
-  'scenes/all.ts -> robotics/scenes/agilus-duo.ts',
-  'scenes/all.ts -> robotics/scenes/agilus.ts',
-  'scenes/all.ts -> robotics/scenes/arm.ts',
-  'scenes/anchors.test.ts -> robotics/scenes/agilus-duo.ts',
-  'scenes/anchors.test.ts -> robotics/scenes/agilus.ts',
-  'scenes/anchors.test.ts -> robotics/scenes/arm.ts',
-  'scenes/joints.test.ts -> robotics/assets/agilus/kr6_r900_2.urdf',
-  'scenes/joints.test.ts -> robotics/assets/arm.urdf',
 ]
 
 /** every source file under src/, as text, by its path from src/ (Vite reads them, as the other tests' ?raw imports do) */

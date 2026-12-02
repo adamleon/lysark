@@ -1,0 +1,10 @@
+# The KUKA KR6 R900 Agilus scene's description (docs/scene-catalogue.md). Its
+# joints are those of src/robotics/assets/agilus/kr6_r900_2.urdf.
+joints:
+  joint_1: { min: -2.967059725, max: 2.967059725 }
+  joint_2: { min: -3.316125575, max: 0.7853981625 }
+  joint_3: { min: -2.0943951, max: 2.72271363 }
+  joint_4: { min: -3.2288591125, max: 3.2288591125 }
+  joint_5: { min: -2.0943951, max: 2.0943951 }
+  joint_6: { min: -6.108652375, max: 6.108652375 }
+anchors: [base, tool0]
