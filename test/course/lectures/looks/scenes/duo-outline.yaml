@@ -1,0 +1,4 @@
+# two KUKAs with outlines (docs/looks.md): the see-through ghost gets none
+base: agilus-duo
+render:
+  look: outline

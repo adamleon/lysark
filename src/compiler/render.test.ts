@@ -32,9 +32,13 @@ describe("the renderer's settings (docs/render-settings.md)", () => {
     expect(renderValue('look', 'none')).toEqual({ value: 'none' })
     expect(renderValue('look', ' None ')).toEqual({ value: 'none' })
     expect(renderValue('look', 'nane')).toEqual({
-      problem: "look is 'nane': 'nane' isn't one of the engine's looks. Did you mean 'none'? They are: none, toon (none is the default)",
+      problem: "look is 'nane': 'nane' isn't one of the engine's looks. Did you mean 'none'? They are: none, toon, outline (none is the default); two apart by a space, such as 'toon outline', draw both",
     })
     expect(renderValue('look', 'none none')).toEqual({ problem: "look is 'none none': 'none' is there twice" })
+    // two looks, in the order they nest, however they are written
+    expect(renderValue('look', 'toon outline')).toEqual({ value: 'toon outline' })
+    expect(renderValue('look', 'Outline  toon')).toEqual({ value: 'toon outline' })
+    expect(renderValue('look', 'toon none')).toEqual({ problem: "look is 'toon none': none is no look, so it goes alone" })
     // a number, a mapping (which the files' readers hand over as undefined), nothing
     for (const raw of [3, undefined, null, '']) expect(renderValue('look', raw)).toMatchObject({ problem: expect.stringContaining("give a look's name.") })
   })

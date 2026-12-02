@@ -16,7 +16,7 @@ export type ToneMappingName = (typeof TONE_MAPPINGS)[number]
  * the named looks (docs/looks.md), in the order they nest, after none, the
  * default; src/scene/looks.ts has what each does, and a test keeps the two the same
  */
-export const LOOK_NAMES: readonly string[] = ['none', 'toon']
+export const LOOK_NAMES: readonly string[] = ['none', 'toon', 'outline']
 
 export interface RenderSettings {
   /** how three.js maps the scene's light to the screen's colours */

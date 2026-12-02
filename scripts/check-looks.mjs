@@ -4,10 +4,13 @@
 // what each slide's look does to its scene, which lysark check can't see
 // (docs/looks.md). On each slide, found by its id:
 //
-// - between frames, the scene is as it was built: no toon twin is left in it
-//   (a look changes the scene only while it draws);
+// - between frames, the scene is as it was built: no toon twin and no outline
+//   hull is left in it (a look changes the scene only while it draws);
 // - while a toon slide draws, every lit material (standard, Phong, Lambert) is
 //   a toon one, and what isn't lit stays; on any other slide nothing is toon;
+// - while an outline slide draws, each mesh that gets an outline has one hull
+//   (lit, opaque, one-sided: not the see-through ghost, the cut-out sign or a
+//   frame's axes), and no other mesh has one; on any other slide no mesh has;
 // - three.js has a shader program for each look the slide has (for toon, one
 //   for each variant: with a texture, cut out, see-through), and none for a
 //   look it hasn't: once a look is switched off within the running scene
@@ -37,11 +40,16 @@ const LIT = ['MeshStandardMaterial', 'MeshPhysicalMaterial', 'MeshPhongMaterial'
  */
 const SLIDES = [
   { id: 'pendulum-toon', looks: ['toon'] },
+  { id: 'pendulum-both', looks: ['toon', 'outline'] },
   { id: 'arm-toon', looks: ['toon'], unlit: 'MeshBasicMaterial' },
   { id: 'arm-none', looks: [] },
   { id: 'arm-toon-again', looks: ['toon'], unlit: 'MeshBasicMaterial' },
+  { id: 'arm-outline', looks: ['outline'] },
+  { id: 'arm-both', looks: ['toon', 'outline'], unlit: 'MeshBasicMaterial' },
   { id: 'agilus-toon', looks: ['toon'] },
   { id: 'duo-toon', looks: ['toon'] },
+  { id: 'duo-outline', looks: ['outline'], seeThrough: true },
+  { id: 'duo-both', looks: ['toon', 'outline'], seeThrough: true },
 ]
 
 const problems = []

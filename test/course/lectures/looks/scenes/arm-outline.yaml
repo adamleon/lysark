@@ -1,0 +1,5 @@
+# the arm with outlines (docs/looks.md): the same running scene as arm-toon, with its objects;
+# the cut-out sign and a frame's unlit axes get none
+base: arm
+render:
+  look: outline

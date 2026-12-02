@@ -8,7 +8,7 @@ which looks at what each slide's look does to the scene as the lecture runs (doc
 slide for each kind of material a look meets: the pendulum's standard materials, the arm's
 Phong ones with objects, a frame's unlit axes and models with their own materials, the KUKA's
 Lambert ones, and the see-through ghost robot. The arm runs with a look, then without, then
-with it again, within one running scene.
+with it again, then with the others, within one running scene.
 
 ---
 id: pendulum-toon
@@ -17,6 +17,14 @@ joints:
   swing: 0.6
 ---
 ## toon: the pendulum
+
+---
+id: pendulum-both
+scene: pendulum-both
+joints:
+  swing: 0.6
+---
+## toon outline: the pendulum
 
 ---
 id: arm-toon
@@ -41,6 +49,17 @@ scene: arm-toon
 ---
 ## toon again
 
+---
+id: arm-outline
+scene: arm-outline
+---
+## outline: the arm, objects and models
+
+---
+id: arm-both
+scene: arm-both
+---
+## toon outline: both, one inside the other
 
 ---
 id: agilus-toon
@@ -64,6 +83,17 @@ camera:
 ---
 ## toon: two KUKAs, one a ghost
 
+---
+id: duo-outline
+scene: duo-outline
+---
+## outline: the ghost gets none
+
+---
+id: duo-both
+scene: duo-both
+---
+## toon outline: two KUKAs
 
 ---
 id: end

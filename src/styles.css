@@ -88,6 +88,7 @@
   --part-dark: #383c44; /* graphite: the pendulum's stand */
   --part-steel: #b2b6bc; /* steel: its rod */
   --part-signal: #f5c542; /* signal yellow: its hub and bob */
+  --outline: #0b0a0d; /* the outline look's lines (docs/looks.md), read when a scene starts with it */
 }
 
 /* The light palette: the PDF's (lysark-v2.md step 2), and a theme's with

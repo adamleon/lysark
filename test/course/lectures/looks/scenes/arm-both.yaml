@@ -1,0 +1,4 @@
+# the arm in toon shading with outlines (docs/looks.md): two looks at once, one inside the other
+base: arm
+render:
+  look: toon outline

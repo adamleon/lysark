@@ -1,0 +1,4 @@
+# two KUKAs in toon shading with outlines (docs/looks.md)
+base: agilus-duo
+render:
+  look: toon outline

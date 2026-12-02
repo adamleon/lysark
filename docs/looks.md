@@ -23,6 +23,7 @@ The engine's looks so far:
 - `none`, the default: the scene as the renderer's settings alone draw it.
 - `toon`: the scene's lit surfaces in flat bands of light instead of a smooth fall-off, as in a
   drawing (below).
+- `outline`: a dark line around each solid thing (below).
 
 A slide can't name a look itself: its look is its scene's, so the look changes only
 where the scene does, or where the slides move to another scene file of the same scene. A slide
@@ -74,6 +75,41 @@ longer has loses its twin at the next frame. three.js compiles one toon shader p
 variant (with a texture, cut out, see-through): one to three on the test lecture's slides. A
 frame with the look took 0.2 to 0.6 ms in headless Chromium, about as long as without it.
 
+## outline
+
+`src/scene/looks/outline.ts`. While a frame draws, each mesh that gets an outline has a *hull*
+as a child: its shape with the faces turned inside out, pushed out along its normals a fixed
+width on screen, in the colour `--outline`. Only the hull's inside shows, so the thing covers its
+own hull but at its edges, where the line is. The hulls are taken off before the draw returns.
+
+- **What gets one.** A mesh whose materials are all lit (standard, Phong, Lambert), opaque and
+  one-sided, drawn as it stands. Not the see-through ghost robot, a cut-out sign, a flat thing
+  seen from both sides (each would show its hull through it), a frame's axes or the grid, which
+  aren't lit, or a skinned, morphed or instanced mesh, which three.js moves in its shader.
+- **The width.** 2 px on the 1600 × 900 stage, as a share of the view's height, so it is as wide
+  on a projector, in the editor's small view and in the PDF. The hull's shader pushes each
+  corner out on screen, after the projection, so the line is as wide near and far. The hull is
+  drawn a little further from the eye than it is (a polygon offset): in a crease its inside
+  comes close to the surface, and without it showed through in specks, on the KUKA's lettering
+  and bolts most.
+- **The hull's shape.** A copy of the geometry's positions alone, welded where corners meet,
+  with normals averaged over the faces at a corner: a box's corners have three normals each
+  and a model's hard edges are split, and pushed out along those the hull would open at every
+  edge. Made once for each geometry and kept for the scene's next run; a run frees the shapes'
+  GPU buffers when it ends. The cost is in the first frame of a scene with the look: the KUKA's
+  116,000 corners make that frame about 80 ms in headless Chromium (the weld, then the upload
+  and the shader), where it is 1.6 ms after; the arm's 2,500, 25 ms.
+- **The colour.** The token `--outline`, read when the scene's run starts: near-black, the
+  same on screen and in the PDF. It isn't one of a theme's names yet; a course can set it in
+  `custom.css`.
+
+## Two looks at once
+
+`look: toon outline` draws both: names apart by a space, in either order. The build writes them
+in the order of `LOOKS`, which is the order they nest: toon draws inside outline. So the
+outline puts its hulls on the scene's own materials, toon then swaps those for its twins, and
+leaves the hulls' material, which isn't lit, as it is. `none` goes alone.
+
 ## Checked
 
 - Unit tests: the look's name in the build (`src/compiler/render.test.ts`), the slot
@@ -87,19 +123,22 @@ frame with the look took 0.2 to 0.6 ms in headless Chromium, about as long as wi
   `theme-tokens.test.ts`): a token three.js can't read, such as `oklch(…)` in a course's
   `custom.css`, is an error in the console, which fails the offline check, where three.js only
   warned and drew another colour.
-- The engine's test course has a lecture for the looks (`test/course/lectures/looks`): a slide
-  for each kind of material a look meets (the pendulum's standard materials, the arm's Phong ones
-  with objects, a frame's unlit axes and models with their own materials, one with a texture
-  and one cut out, the KUKA's Lambert ones, the see-through ghost robot), and the arm in toon,
-  then without a look, then in toon again, within one running scene. Engine CI builds it, runs
-  `lysark check` on it, and runs `scripts/check-looks.mjs`, which draws a frame on each slide and
-  checks that between frames the scene is as it was built, that while a toon slide draws every
-  lit material is toon and what isn't lit stays, and that the toon programs are there while it
-  shows and gone once the look is switched off and once the scene is put away. With the toon
-  run's freeing left out, both it and `lysark check` fail.
-- Unit tests for toon (`src/scene/looks/toon.test.ts`): the twins and what they take, the
-  originals back after the draw and after a draw that throws, a twin freed with its material,
-  the gradient.
+- The engine's test course has a lecture for the looks (`test/course/lectures/looks`): each look
+  and the two together on each kind of material a look meets (the pendulum's standard
+  materials, the arm's Phong ones with objects, a frame's unlit axes and models with their own
+  materials, one with a texture and one cut out, the KUKA's Lambert ones, the see-through ghost
+  robot), and the arm in toon, then without a look, then in toon, outline and both, within one
+  running scene. Engine CI builds it, runs `lysark check` on it, and runs
+  `scripts/check-looks.mjs`, which draws a frame on each slide and checks that between frames
+  the scene is as it was built; that while a toon slide draws every lit material is toon and
+  what isn't lit stays; that while an outline slide draws each mesh that gets an outline has one
+  hull and no other mesh has; and that a look's programs are there while it shows and gone once
+  it is switched off and once the scene is put away. With the toon run's or the outline run's
+  freeing left out, both it and `lysark check` fail.
+- Unit tests for the looks (`src/scene/looks/toon.test.ts`, `outline.test.ts`,
+  `src/scene/looks.test.ts`): toon's twins and what they take, outline's choice of meshes, its
+  hulls and their welded shapes, the scene's own back after a draw and after a draw that throws,
+  what a run made freed with what it was for and when it stops, and the two drawn together.
 - The scenes' lights and the pendulum's parts take their colours from tokens, at the values they
   had: `--light-sky`, `--light-ground`, `--light-key`, `--ground-shadow`, `--part-dark`,
   `--part-steel` and `--part-signal` (`src/styles.css`). The demo's pendulum page is the same PDF

@@ -1,4 +1,5 @@
 import type * as THREE from 'three'
+import { outline } from './looks/outline'
 import { toon } from './looks/toon'
 
 /**
@@ -43,4 +44,4 @@ export interface LookEntry {
 }
 
 /** the engine's looks, in the order they nest: a look draws inside the ones after it */
-export const LOOKS: readonly LookEntry[] = [toon]
+export const LOOKS: readonly LookEntry[] = [toon, outline]

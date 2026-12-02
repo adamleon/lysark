@@ -1,0 +1,4 @@
+# the pendulum in toon shading with outlines (docs/looks.md)
+base: pendulum
+render:
+  look: toon outline

@@ -79,9 +79,11 @@ describe('the theme tokens', () => {
   })
 
   it('gives the 3D view its colours in a way three.js reads, in both palettes (src/scene/scene-color.ts)', () => {
-    // the tokens the 3D view reads: by name in a sceneColor call, and the scene files' objects' and axes'
+    // the tokens the 3D view reads: by name in a sceneColor call or a look's color (src/scene/looks.ts),
+    // and the scene files' objects' and axes'
     const read = new Set(['--axis-x', '--axis-y', '--axis-z', ...OBJECT_MATERIALS.map((material) => `--object-${material}`)])
-    for (const { text } of SOURCES) for (const m of text.matchAll(/sceneColor\(\s*['"](--[a-z0-9-]+)['"]/g)) read.add(m[1])
+    for (const { text } of SOURCES) for (const m of text.matchAll(/(?:sceneColor|\.color)\(\s*['"](--[a-z0-9-]+)['"]/g)) read.add(m[1])
+    expect(read).toContain('--outline')
     expect(read).toContain('--background')
     const unread: string[] = []
     const checked = new Set<string>()
