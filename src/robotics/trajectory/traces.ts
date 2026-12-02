@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { TrajectorySpec } from '../types'
-import { themeColor } from '../../theme'
+import { sceneColor } from '../../scene/scene-color'
 import type { IkSolver } from '../ik'
 
 /**
@@ -44,11 +44,11 @@ export function createTraces(world: THREE.Object3D): { draw(spec: TrajectorySpec
         for (const n of names) q[n] = spec.from[n] + s * (spec.to[n] - spec.from[n])
         pts.push(ik.fk(q))
       }
-      line(pts, themeColor('--accent-2')) // gold curve
+      line(pts, sceneColor('--accent-2')) // gold curve
     }
     if (spec.trace.includes('task')) {
       // Lin: the straight line between the two tool poses
-      line([ik.fk(spec.from), ik.fk(spec.to)], themeColor('--ghost')) // green straight line
+      line([ik.fk(spec.from), ik.fk(spec.to)], sceneColor('--ghost')) // green straight line
     }
   }
 

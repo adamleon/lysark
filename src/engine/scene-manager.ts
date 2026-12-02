@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { themeColor } from '../theme'
+import { sceneColor } from '../scene/scene-color'
 import type { SceneLayer } from '../scene/scene-layer'
 import { disposeSceneGraph } from '../scene/dispose'
 import { addObjects } from '../scene/objects'
@@ -153,7 +153,7 @@ export class SceneManager {
         : undefined
       // the lecture's objects (scene files) are part of the scene from now on,
       // kept and swept with it, and its anchors by their names
-      addObjects(instance, objects, themeColor, models)
+      addObjects(instance, objects, sceneColor, models)
       this.instances.set(sceneId, instance)
       if (!instance.defaults.camera?.lookAt || !instance.defaults.camera.offset) {
         console.warn(
@@ -166,7 +166,7 @@ export class SceneManager {
     }
     this.layer.scene.add(instance.root)
     const background = this.layer.scene.background as THREE.Color
-    background.set(themeColor('--background'))
+    background.set(sceneColor('--background'))
     for (const [name, channel] of Object.entries(instance.channels)) {
       this.motion.add(`${sceneId}.${name}`, channel)
     }

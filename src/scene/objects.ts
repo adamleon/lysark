@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { MODEL_UNITS } from '../compiler/model-types'
 import { MATERIAL_FILE, WITHOUT_FILE_MATERIAL, type ObjectMaterial, type SceneObject } from '../engine/object-types'
 import type { SceneInstance } from '../engine/scene-types'
-import { themeColor } from '../theme'
+import { sceneColor } from './scene-color'
 
 /** how each colour takes the scene's light; the colour itself is its token, `--object-<name>` */
 const SURFACE: Record<ObjectMaterial, { roughness: number; metalness: number }> = {
@@ -37,7 +37,7 @@ const MIN_AXIS_RADIUS = 0.002
 export function addObjects(
   scene: Pick<SceneInstance, 'root' | 'anchors'>,
   objects: SceneObject[],
-  color: (token: string) => string = themeColor,
+  color: (token: string) => string = sceneColor,
   models?: ReadonlyMap<string, THREE.Object3D>,
 ): void {
   for (const spec of objects) {
@@ -72,7 +72,7 @@ export function placeNode(node: THREE.Object3D, place: Pick<SceneObject, 'at' | 
  * it sits (src/editor/object-handles.ts): 0 for a frame, a point and an empty
  * node.
  */
-export function buildObject(spec: SceneObject, color: (token: string) => string = themeColor, model?: THREE.Object3D): THREE.Group {
+export function buildObject(spec: SceneObject, color: (token: string) => string = sceneColor, model?: THREE.Object3D): THREE.Group {
   const node = new THREE.Group()
   node.name = `object:${spec.name}`
   placeNode(node, spec)

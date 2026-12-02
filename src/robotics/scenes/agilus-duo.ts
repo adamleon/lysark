@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { themeColor } from '../../theme'
+import { sceneColor } from '../../scene/scene-color'
 import { PID } from '../../engine/pid'
 import { PidChannel } from '../../engine/motion-system'
 import type { GainDefaults, SceneInstance, SceneModule } from '../../engine/scene-types'
@@ -35,7 +35,7 @@ const GHOST_SCALE = 0.99
 /** make a whole robot solid (its real colours) or a translucent green ghost */
 function setRobotGhost(robot: AgilusRobot, ghost: boolean): void {
   // green tint so the ghost is unmistakable against the solid robot
-  const ghostColor = new THREE.Color(themeColor('--ghost'))
+  const ghostColor = new THREE.Color(sceneColor('--ghost'))
   robot.scale.setScalar(ghost ? GHOST_SCALE : 1)
   robot.traverse((obj) => {
     const mesh = obj as THREE.Mesh

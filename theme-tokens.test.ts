@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { OBJECT_MATERIALS } from './src/engine/object-types'
 import { THEME_COLORS, THEME_FONTS } from './src/course/theme-file'
 import { DEFAULT_RENDER, RENDER_NAMES } from './src/compiler/render-types'
+import { threeReads } from './src/scene/scene-color'
 
 /**
  * The theme's CSS tokens (src/styles.css, docs/course-files.md): every token the
@@ -26,6 +27,13 @@ function block(selector: string): Set<string> {
   if (start < 0) throw new Error(`no '${selector}' block in styles.css`)
   const body = styles.slice(start, styles.indexOf('\n}', start))
   return new Set([...body.matchAll(/^\s*(--[a-z0-9-]+)\s*:/gm)].map((m) => m[1]))
+}
+
+/** the values a block of styles.css sets, by token */
+function values(selector: string): Map<string, string> {
+  const start = styles.indexOf(selector)
+  const body = styles.slice(start, styles.indexOf('\n}', start))
+  return new Map([...body.matchAll(/^\s*(--[a-z0-9-]+)\s*:\s*([^;]+);/gm)].map((m) => [m[1], m[2].trim()]))
 }
 
 /** set at run time with style.setProperty, not in the theme */
@@ -68,5 +76,24 @@ describe('the theme tokens', () => {
   it('has the light palette set only tokens the dark one has', () => {
     const extra = [...block(":root:where([data-theme='print'], [data-palette='light']) {")].filter((token) => !defined.has(token))
     expect(extra).toEqual([])
+  })
+
+  it('gives the 3D view its colours in a way three.js reads, in both palettes (src/scene/scene-color.ts)', () => {
+    // the tokens the 3D view reads: by name in a sceneColor call, and the scene files' objects' and axes'
+    const read = new Set(['--axis-x', '--axis-y', '--axis-z', ...OBJECT_MATERIALS.map((material) => `--object-${material}`)])
+    for (const { text } of SOURCES) for (const m of text.matchAll(/sceneColor\(\s*['"](--[a-z0-9-]+)['"]/g)) read.add(m[1])
+    expect(read).toContain('--background')
+    const unread: string[] = []
+    const checked = new Set<string>()
+    for (const selector of [':root {', ":root:where([data-theme='print'], [data-palette='light']) {"]) {
+      for (const [token, value] of values(selector)) {
+        if (!read.has(token)) continue
+        checked.add(token)
+        if (!threeReads(value)) unread.push(`${token}: ${value}`)
+      }
+    }
+    expect(unread).toEqual([])
+    // every one the 3D view reads has a value in the dark palette at least
+    expect([...read].filter((token) => !checked.has(token))).toEqual([])
   })
 })
