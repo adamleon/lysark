@@ -1,7 +1,8 @@
 // Single-file offline acceptance test (lysark-design.md §9b): load a student
 // file over a real file:// URL — no server — step every slide, and assert ZERO
 // console errors, uncaught exceptions, or (attempted) network requests, and one
-// three.js in the file. This is
+// three.js in the file; and that the scenes leave nothing behind on the GPU or
+// in the page, nor draw text into a texture (docs/course-scenes.md). This is
 // the automated form of "double-click on a clean machine": if any stray fetch /
 // dynamic import / external asset slipped in, file:// makes it fail loudly and
 // this catches it.
@@ -82,6 +83,147 @@ function glObjects(counts) {
 }
 
 /**
+ * Runs in the page before its own scripts: watches what a scene's code can
+ * start or add that the engine doesn't put away with the scene, which keeps
+ * only its root in the 3D world and frees what that holds (docs/course-scenes.md,
+ * "Freed and counted"): frame callbacks and timers, counted as they run; the
+ * intervals and the window's and document's listeners alive; and any canvas
+ * with text drawn in it that is uploaded to WebGL as a texture, which breaks
+ * the rule that text is never drawn in the 3D scene (lysark-design.md §4.2).
+ * window.__lysarkPage() says where they stand, with the page's elements and
+ * the 3D world's objects; recordGpuAtStart notes it as the first slide starts.
+ */
+function watchPage() {
+  const ran = { frames: 0, timers: 0 }
+  const intervals = new Set()
+  /** @type {{ target: string, type: string, listener: unknown, capture: boolean }[]} */
+  const listeners = []
+  const withText = new WeakSet()
+  const uploaded = new WeakSet()
+  const textures = []
+
+  const frame = window.requestAnimationFrame
+  window.requestAnimationFrame = function (callback) {
+    if (typeof callback !== 'function') return frame.call(window, callback)
+    return frame.call(window, (time) => {
+      ran.frames++
+      return callback(time)
+    })
+  }
+  const timer = (set) =>
+    function (handler, ...rest) {
+      if (typeof handler !== 'function') return set.call(window, handler, ...rest)
+      return set.call(
+        window,
+        (...args) => {
+          ran.timers++
+          return handler(...args)
+        },
+        ...rest,
+      )
+    }
+  window.setTimeout = timer(window.setTimeout)
+  const setInterval = timer(window.setInterval)
+  window.setInterval = function (...args) {
+    const id = setInterval(...args)
+    intervals.add(id)
+    return id
+  }
+  // either clears either: the two share their ids
+  for (const name of ['clearTimeout', 'clearInterval']) {
+    const clear = window[name]
+    window[name] = function (id) {
+      intervals.delete(id)
+      return clear.call(window, id)
+    }
+  }
+
+  const where = (target) => (target === window ? 'window' : target === document ? 'document' : null)
+  const add = EventTarget.prototype.addEventListener
+  const remove = EventTarget.prototype.removeEventListener
+  const capture = (options) => (typeof options === 'boolean' ? options : !!options?.capture)
+  const at = (target, type, listener, options) =>
+    listeners.findIndex((l) => l.target === target && l.type === type && l.listener === listener && l.capture === capture(options))
+  // the page's own code: the lecture file's, not what the browser automation adds to the page
+  const own = () => (new Error().stack ?? '').includes(document.URL.split('#')[0])
+  EventTarget.prototype.addEventListener = function (type, listener, options) {
+    const target = where(this)
+    const { once, signal } = typeof options === 'object' && options !== null ? options : {}
+    // a listener that removes itself (once) is left out; one its signal removes, until it does
+    if (target && listener && !once && !signal?.aborted && at(target, type, listener, options) < 0 && own()) {
+      const entry = { target, type, listener, capture: capture(options) }
+      listeners.push(entry)
+      signal?.addEventListener('abort', () => {
+        const i = listeners.indexOf(entry)
+        if (i >= 0) listeners.splice(i, 1)
+      })
+    }
+    return add.call(this, type, listener, options)
+  }
+  EventTarget.prototype.removeEventListener = function (type, listener, options) {
+    const target = where(this)
+    if (target) {
+      const i = at(target, type, listener, options)
+      if (i >= 0) listeners.splice(i, 1)
+    }
+    return remove.call(this, type, listener, options)
+  }
+
+  for (const context of [window.CanvasRenderingContext2D, window.OffscreenCanvasRenderingContext2D]) {
+    if (!context) continue
+    for (const name of ['fillText', 'strokeText']) {
+      const draw = context.prototype[name]
+      context.prototype[name] = function (...args) {
+        withText.add(this.canvas)
+        return draw.apply(this, args)
+      }
+    }
+  }
+  const bitmap = window.createImageBitmap
+  if (bitmap) {
+    window.createImageBitmap = function (source, ...rest) {
+      const made = bitmap.call(window, source, ...rest)
+      if (withText.has(source)) made.then((b) => withText.add(b)).catch(() => undefined)
+      return made
+    }
+  }
+  for (const context of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
+    if (!context) continue
+    for (const name of ['texImage2D', 'texSubImage2D', 'texImage3D', 'texSubImage3D']) {
+      const upload = context.prototype[name]
+      if (typeof upload !== 'function') continue
+      context.prototype[name] = function (...args) {
+        const source = args.find((a) => a !== null && typeof a === 'object' && withText.has(a))
+        // each canvas once, though three.js uploads it again each time its scene is shown
+        if (source && !uploaded.has(source)) {
+          uploaded.add(source)
+          textures.push(`${source.width} x ${source.height}`)
+        }
+        return upload.apply(this, args)
+      }
+    }
+  }
+
+  // where a scene's code could put an element: the page's body and the stage's layers
+  const parents = () =>
+    [document.body, ...['stage', 'scene-layer', 'overlay-layer'].map((id) => document.getElementById(id))].filter(Boolean)
+  const said = (el) =>
+    `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${[...el.classList].map((c) => `.${c}`).join('')}`
+  window.__lysarkPage = () => ({
+    frames: ran.frames,
+    timers: ran.timers,
+    intervals: intervals.size,
+    listeners: listeners.map((l) => `${l.target} ${l.type}`),
+    textures: [...textures],
+    // but for the slide shown, and the one before it as it fades out: the overlay's (src/overlay/overlay.ts)
+    elements: parents().flatMap((parent) =>
+      [...parent.children].filter((el) => !el.matches('.slide-content')).map((el) => ({ el, said: `${said(el)} in ${said(parent)}` })),
+    ),
+    world: [...(window.__lysark?.sceneLayer?.scene?.children ?? [])].map((o) => ({ o, said: `${o.type}${o.name ? ` '${o.name}'` : ''}` })),
+  })
+}
+
+/**
  * Runs in the page before its own scripts: when the deck exposes
  * window.__lysark (src/main.ts, before the first frame is drawn), notes how
  * many geometries and textures three.js holds on the GPU, and its shader
@@ -99,6 +241,17 @@ function recordGpuAtStart() {
       if (info?.memory && !window.__lysarkGpuAtStart) {
         const programs = (info.programs ?? []).map((program) => program.type)
         window.__lysarkGpuAtStart = { geometries: info.memory.geometries, textures: info.memory.textures, programs, gl: window.__lysarkGlObjects?.() }
+      }
+      // what the page has as the deck enters its first slide, once main.ts has added its own
+      // listeners (after window.__lysark): watchPage's, which the slide without a scene is compared with
+      const engine = next?.engine
+      if (engine && typeof engine.start === 'function' && !window.__lysarkPageAtStart) {
+        engine.start = function (...args) {
+          delete engine.start
+          const page = window.__lysarkPage?.()
+          if (page) window.__lysarkPageAtStart = { ...page, elements: new WeakSet(page.elements.map((e) => e.el)), world: new WeakSet(page.world.map((w) => w.o)) }
+          return engine.start(...args)
+        }
       }
     },
   })
@@ -206,6 +359,7 @@ export async function checkOffline(file) {
     })
 
     await page.addInitScript(countGlObjects)
+    await page.addInitScript(watchPage)
     await page.addInitScript(recordGpuAtStart)
     try {
       await page.goto(fileUrl, { waitUntil: 'load' })
@@ -357,6 +511,91 @@ export async function checkOffline(file) {
       }
     }
 
+    // what else a scene can leave (docs/course-scenes.md, "Freed and counted"): on the same
+    // slide, once the engine's frame loop has stopped there (lysark-design.md §3), nothing may
+    // run for a second, and the page may have no more intervals, window or document listeners,
+    // elements in its body or the stage, or objects in the 3D world than as the first slide
+    // started (watchPage). And no canvas with text in it may have become a texture, anywhere
+    const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+    const textures = await page.evaluate(() => window.__lysarkPage?.().textures ?? [])
+    const left = { ok: textures.length === 0, lines: [] }
+    if (sceneless.length > 0) {
+      const slide = sceneless[sceneless.length - 1]
+      // the slide shown, the one before it gone (the overlay's swap waits a timer and two frames,
+      // src/overlay/overlay.ts), and the frame loop stopped, or 5 s gone
+      await page
+        .waitForFunction(
+          () => document.querySelectorAll('.slide-content').length === 1 && !!document.querySelector('.slide-content.shown') && !window.__lysark.isTicking(),
+          null,
+          { timeout: 5000 },
+        )
+        .catch(() => undefined)
+      const before = await page.evaluate(() => window.__lysarkPage())
+      await page.waitForTimeout(1000)
+      const now = await page.evaluate(() => {
+        const page = window.__lysarkPage()
+        const start = window.__lysarkPageAtStart
+        // those here now that weren't as the first slide started, one by one
+        const more = (now, then) => {
+          const rest = [...then]
+          return now.filter((x) => {
+            const at = rest.indexOf(x)
+            if (at >= 0) rest.splice(at, 1)
+            return at < 0
+          })
+        }
+        return {
+          recorded: start !== undefined,
+          frames: page.frames,
+          timers: page.timers,
+          ticking: window.__lysark.isTicking(),
+          intervals: Math.max(0, page.intervals - (start?.intervals ?? 0)),
+          listeners: more(page.listeners, start?.listeners ?? []),
+          elements: page.elements.filter((e) => !start?.elements.has(e.el)).map((e) => e.said),
+          world: page.world.filter((w) => !start?.world.has(w.o)).map((w) => w.said),
+        }
+      })
+      const frames = now.frames - before.frames
+      const timers = now.timers - before.timers
+      const running = [
+        ...(frames > 0
+          ? [
+              `${plural(frames, 'frame callback')} in 1 s` +
+                (now.ticking ? " (the engine's frame loop hasn't stopped)" : " (a frame loop of a scene's own: the engine's has stopped)"),
+            ]
+          : []),
+        ...(timers > 0 ? [`${plural(timers, 'timer callback')} in 1 s`] : []),
+      ]
+      const leftOn = [
+        ...(now.intervals > 0 ? [`${plural(now.intervals, 'interval')} (setInterval)`] : []),
+        ...(now.listeners.length > 0 ? [`${plural(now.listeners.length, 'listener')}: ${now.listeners.join(', ')}`] : []),
+        ...(now.elements.length > 0 ? [`${plural(now.elements.length, 'element')}: ${now.elements.join(', ')}`] : []),
+        ...(now.world.length > 0
+          ? [`${plural(now.world.length, 'object')} in the 3D world outside every scene: ${now.world.join(', ')}`]
+          : []),
+      ]
+      left.ok = left.ok && now.recorded && running.length === 0 && leftOn.length === 0
+      left.lines.push(
+        `Still running on slide ${slide + 1} (no scene), after every scene: ${running.join(', ') || 'nothing'}` +
+          (running.length > 0
+            ? " — something keeps running after its scene is put away; a scene's motion runs in the engine's frame loop, through its channels or a feature (docs/course-scenes.md, \"Freed and counted\")"
+            : ''),
+        now.recorded
+          ? `Left on the page by the scenes: ${leftOn.join('; ') || 'nothing'}` +
+              (leftOn.length > 0
+                ? ' — a scene is put away by taking its root out of the 3D world and freeing what it holds; what it put anywhere else stays (docs/course-scenes.md, "Freed and counted")'
+                : '')
+          : "Left on the page by the scenes: not checked, as the page as the first slide started wasn't recorded",
+      )
+    }
+    left.lines.push(
+      `Text drawn into a WebGL texture: ${
+        textures.length > 0
+          ? `${plural(textures.length, 'canvas', 'canvases')} (${textures.join(', ')}) — text is never drawn in the 3D scene: put it on the slide, or in a label anchored to the scene (lysark-design.md §4.2)`
+          : 'none'
+      }`,
+    )
+
     const ok =
       consoleErrors.length === 0 &&
       secondThree.length === 0 &&
@@ -364,7 +603,8 @@ export async function checkOffline(file) {
       requests.length === 0 &&
       [...compared.values()].every((problems) => problems.length === 0) &&
       katexFaces >= MIN_KATEX_FACES &&
-      gpu.ok
+      gpu.ok &&
+      left.ok
     const lines = [
       `slides stepped: ${slideCount} (forward + backward)`,
       `console errors: ${consoleErrors.length}`,
@@ -377,6 +617,7 @@ export async function checkOffline(file) {
         : []),
       ...[...compared].flatMap(([name, problems]) => problems.map((problem) => `  ${name}: ${problem}`)),
       ...gpu.lines,
+      ...left.lines,
       ...(secondThree.length > 0
         ? ['three.js: two copies in the file, the engine\'s and another; a course scene that imports three must get the engine\'s (docs/course-scenes.md)']
         : []),

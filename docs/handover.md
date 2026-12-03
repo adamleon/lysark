@@ -440,6 +440,19 @@ scene makes; size limits for a course scene's files; type-checking course code.
   test course's `parts` scene has one of every kind, drawn, in `every-scene`. Decided on the
   way: a render target a scene keeps outside its graph isn't freed (the check fails on it), and a
   hook for one is a proposal for when a lecture needs it.
+- Part 3, its second half, what else a scene leaves ([course-scenes.md](course-scenes.md),
+  "Freed and counted"): `lysark check` wraps the page's frame callbacks, timers, the window's and
+  document's listeners, 2D text drawing and WebGL texture uploads (`watchPage`), notes the page
+  just before the first slide (by wrapping `engine.start`), and on the last slide without a scene,
+  once the overlay has swapped and the frame loop stopped, fails on anything run in a second or
+  added since; and on any canvas with text uploaded as a texture. Measured first on the demo,
+  the test course's lectures and a copy of the course's lecture: all clean. Two things the first
+  measurement found and the check now leaves out: the browser automation's own window listeners
+  (only those added from the lecture file's code count) and the slide's own content element. The
+  failing test course's `leaky` scene leaves one of each; scripts/check-left-behind.mjs, in
+  engine CI, requires the check to name each. Decided on the way: a scene's own frame loop or
+  timer fails the check, as the engine has no way to stop it; a frame hook for scenes is a
+  proposal for when a lecture needs to move something beyond its channels.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**

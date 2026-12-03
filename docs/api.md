@@ -75,6 +75,13 @@ materials, textures in uniform arrays and structs, and those an object holds its
 ([course-scenes.md](course-scenes.md), "Freed and counted"). A minor tag: it frees more, and
 keeps the CPU data as it did.
 
+From engine v2.22.0 `lysark check` fails a lecture whose scene leaves something behind when the
+deck leaves it: a frame loop or a timer of its own still running, an interval, a listener on the
+window or the document, an element in the page, an object in the 3D world outside its root; or
+whose scene draws text into a texture (same section). A minor tag: the API is unchanged, and
+these break rules the engine already had (a slide without a scene does no work, lysark-design.md
+§3; no text in the 3D scene, §4.2), which the check now holds a course's scenes to.
+
 `THREE` is the engine's own three.js. Code that takes three.js from the API draws with the
 three.js the engine was tested with, and its objects are the ones the engine's renderer knows;
 a course doesn't install three.js itself. Robotics takes it from the API too.

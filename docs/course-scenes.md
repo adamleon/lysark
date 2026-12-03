@@ -176,6 +176,33 @@ kind, each drawn, and a slide in the `every-scene` lecture, which engine CI chec
 ways: without the instanced mesh's buffers freed, the check fails on "2 buffers"; without the
 point light's shadow depth deleted, on "2 textures", one for each time the check shows the scene.
 
+**What else a scene leaves.** The engine puts a scene away by taking its root out of the 3D world
+and sweeping what the root holds; what the scene's code starts, or puts anywhere else, stays. So
+`lysark check` also watches the page from just before the first slide. On the same slide without
+a scene, once the engine's frame loop has stopped there (lysark-design.md §3), nothing may run for
+a second, no frame callback and no timer, and the page may have no interval, no listener on the
+window or the document, no element in its body or the stage's layers, and no object in the 3D
+world that it didn't have as the first slide started. And on any slide, no canvas with text drawn
+in it (`fillText`, `strokeText`) may become a WebGL texture: text is never drawn in the 3D
+scene (lysark-design.md §4.2); it goes on the slide, or in a label anchored to the scene. The
+check says what it found: "Left on the page by the scenes: 1 listener: window keydown — …".
+
+A scene's motion runs through its channels, which the engine's frame loop steps and which stop
+with it. A frame loop or a timer of the scene's own has nothing to stop it when the deck leaves
+the scene, so the check fails it. A scene that needs to move by itself beyond its channels (a fan
+that turns, say) has no way yet to do it in the engine's loop; a frame hook for scenes is a
+proposal for when a lecture needs one.
+
+Measured first on the demo, the test course's lectures and the course's lecture: nothing runs and
+nothing is left on any of them. What the check can't see: an element put deeper in the page than
+the body and the stage's layers, a listener on any other element, one added with `once` that
+never fires, and text that reaches a texture other than from a canvas drawn with `fillText` or
+`strokeText` (an image file, or a canvas made into an image first). The browser automation's
+own listeners are left out by where they come from: only the lecture file's code counts. Engine
+CI's test course for failures has a scene, `leaky` (test/failing-course/lysark/scenes/leaky.ts),
+that leaves one of each kind the check sees, and `scripts/check-left-behind.mjs` requires the
+check to name each, with the GPU line still clean.
+
 ## In the builds
 
 - **The lecture file** imports only the scenes its slides run, the engine's from the engine and
@@ -200,8 +227,5 @@ lecture's scene files nor a scene of the engine's or the course's".
 
 ## Still to come in step 17
 
-- `lysark check` counting what else a scene can leave behind or break: a frame loop of its own
-  on a slide without a scene, timers and listeners, objects outside its root, text drawn into a
-  texture.
 - Size limits for the files (models, meshes) a course's scene brings with it.
 - Type-checking a course's scene code, with declarations for `lysark/api`.

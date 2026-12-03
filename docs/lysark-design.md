@@ -131,7 +131,8 @@ Full evidence and the framework comparison table are in `docs/archive/lysark-des
 - **Suspend (leaving a scene):** serialize dynamic state — joint positions and velocities, widget
   values — to a plain object; free all GPU resources; detach the graph from the renderer. Never
   keep two scenes' GPU resources alive simultaneously (`renderer.info` asserts this in tests, and
-  `lysark check` counts every WebGL object left on a slide without a scene: v2 step 17).
+  `lysark check` counts every WebGL object left on a slide without a scene, and what else a scene's
+  code leaves running or added there: v2 step 17).
   (M4 deviation from the original "camera pose" item: camera pose is deliberately *not*
   serialized — boundary re-entry resolves the destination slide's camera spec against the scene's
   default framing instead, which is deterministic where restoring a presenter-orbited pose would
@@ -168,6 +169,9 @@ Two positioning modes per overlay element:
   computed per frame by projecting a named 3D node (e.g. `robot.link6`) to screen space, plus an
   optional screen-space pixel offset. CSS2DRenderer-style; implemented in the overlay layer, not
   with WebGL text. Occlusion hiding via raycast is optional and off by default.
+
+Text is never drawn in the WebGL scene: `lysark check` fails a lecture in which a canvas with
+text drawn in it becomes a texture (v2 step 17, [course-scenes.md](course-scenes.md)).
 
 ### 4.3 State model
 

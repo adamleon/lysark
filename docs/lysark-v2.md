@@ -725,8 +725,13 @@ extension stays 0.4.4.
   holds on the GPU, and `lysark check` counts every WebGL object left on a slide without a scene,
   which found a three.js 0.185 leak (a point light's shadow depth) the engine now frees; the test
   course's `parts` scene has one of every kind: [course-scenes.md](course-scenes.md), "Freed and
-  counted". The rest of step 17 (what else a scene can leave behind, its files' size limits,
-  type-checking) follows, each its own part.
+  counted".
+- 17, its third part, second half (2026-12-03): `lysark check` fails a scene that leaves
+  something running or added when the deck leaves it (a frame loop or timer of its own, an
+  interval, a window or document listener, an element in the page, an object in the 3D world),
+  and text drawn into a texture; engine CI checks it on the failing test course's `leaky` scene:
+  [course-scenes.md](course-scenes.md), "Freed and counted". The rest of step 17 (its files' size
+  limits, type-checking) follows, each its own part.
 
 ## 7. Postponed
 
