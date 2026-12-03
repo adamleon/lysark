@@ -38,6 +38,7 @@ describe('deckModuleCode', () => {
           { name: 'joint2', min: -1.9, max: 1.9 },
           { name: 'joint3', min: -2.4, max: 2.4 },
         ],
+        channels: [],
         anchors: ['base', 'end_effector'],
       },
     })

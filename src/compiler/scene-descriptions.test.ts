@@ -21,6 +21,7 @@ describe('readSceneDescription', () => {
         { name: 'joint1', min: -1, max: 1 },
         { name: 'joint2', min: -2, max: 0.5 },
       ],
+      channels: [],
       anchors: ['base', 'tool'],
       parents: ['base', 'tool'],
     })
@@ -29,11 +30,20 @@ describe('readSceneDescription', () => {
     expect(readSceneDescription('a/empty.yaml', 'joints:\nanchors:\n')).toMatchObject({ joints: [], anchors: [], parents: [] })
   })
 
+  it("reads the scene's other channels, which a slide can name besides its joints", () => {
+    expect(readSceneDescription('a/duo.yaml', `${ARM}channels: [ghost_joint1, ghost_joint2]\n`).channels).toEqual(['ghost_joint1', 'ghost_joint2'])
+    expect(readSceneDescription('a/duo.yaml', `${ARM}channels:\n`).channels).toEqual([])
+    expect(problem(`${ARM}channels: ghost\n`)).toBe("scenes/arm.yaml, line 5: 'channels' is a list of names: channels: [ghost_joint_1, ghost_joint_2]")
+    expect(problem(`${ARM}channels: [ghost-1]\n`)).toBe("scenes/arm.yaml, line 5: a channel's name is a word of letters, digits and _ (got 'ghost-1')")
+    expect(problem(`${ARM}channels: [joint2]\n`)).toBe("scenes/arm.yaml, line 5: 'joint2' is one of the joints already: 'channels' are the scene's other channels")
+    expect(problem(`${ARM}channels: [a, b, a]\n`)).toBe("scenes/arm.yaml, line 5: the channel 'a' is named twice")
+  })
+
   it('names the file, the line and what to do', () => {
     expect(problem(ARM, 'scenes/Arm.yaml')).toMatch(/^scenes\/Arm\.yaml: a scene's name, its file's name, is lower-case/)
     expect(problem('- joints\n')).toBe("scenes/arm.yaml, line 1: a scene's description is a YAML mapping with 'joints' and 'anchors'")
     expect(problem('joints: {}\nanchor: [a]\n')).toBe(
-      "scenes/arm.yaml, line 2: 'anchor' isn't part of a scene's description. Did you mean 'anchors'? They are: joints, anchors, parents",
+      "scenes/arm.yaml, line 2: 'anchor' isn't part of a scene's description. Did you mean 'anchors'? They are: joints, channels, anchors, parents",
     )
     expect(problem('joints: [a, b]\n')).toMatch(/^scenes\/arm\.yaml, line 1: 'joints' is the scene's joints by name/)
     expect(problem('joints:\n  j1: 3\n')).toMatch(/^scenes\/arm\.yaml, line 2: the joint 'j1' needs its limits/)

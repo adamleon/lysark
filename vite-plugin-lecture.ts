@@ -98,8 +98,8 @@ export function deckModuleCode(engineRoot: string, lectureDir: string): string {
   // what each scene's description says it has, which lysark check compares with the scene as it runs
   const described = Object.fromEntries(
     used.map((name) => {
-      const { path, joints, anchors } = sceneDescription(name)!
-      return [name, { path, joints, anchors }]
+      const { path, joints, channels, anchors } = sceneDescription(name)!
+      return [name, { path, joints, channels, anchors }]
     }),
   )
   const entries = used.map((name, i) => `${JSON.stringify(name)}: scene${i}`)

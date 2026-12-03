@@ -29,9 +29,11 @@ engine's `idle:`, then the modules' (robotics' `trajectory:`). An entry says:
 
 - its `name`, and whether only a slide with a scene may have it (`sceneOnly`);
 - `parse(raw, ctx)`: it reads what the slide wrote and gives what the compiled slide carries
-  under its name, or an error. `ctx` gives the slide's number, the line a key is on, and the
-  slide's scene's poses by name (a trajectory's ends may be poses). With `nested`, its own keys
-  get their lines too (`trajectory.from`);
+  under its name, or an error. `ctx` gives the slide's number, the line a key is on, the
+  slide's scene's poses by name (a trajectory's ends may be poses), and, from engine v2.21.0,
+  `channel(name, key)`, which checks a channel the value names against the scene at that key's
+  line, and `hasChannel(name)` (docs/scene-files.md, "Channel names are checked too"). With
+  `nested`, its own keys get their lines too (`trajectory.from`);
 - what the editor asks, for a key that moves the robot (`src/editor/slide-motion.ts`): `moves`,
   the note the joint sliders show when the slide can't be posed ("this slide moves the robot
   itself (idle:)"); `drives`, the joints it sets, which a saved pose leaves to it; and

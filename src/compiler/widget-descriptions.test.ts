@@ -59,6 +59,8 @@ describe("a widget's description", () => {
 })
 
 describe("a described widget's checker", () => {
+  /** a slide whose scene has every channel */
+  const none = { channel: () => undefined }
   const gauge = describedChecker(
     read(
       'params:\n' +
@@ -71,18 +73,28 @@ describe("a described widget's checker", () => {
   )
 
   it('gives the type, then the parameters in the order of the description, with defaults', () => {
-    const spec = gauge.check({ step: 2, source: 'joint1', type: 'gauge' }, 1)
+    const spec = gauge.check({ step: 2, source: 'joint1', type: 'gauge' }, 1, none)
     expect(spec).toEqual({ type: 'gauge', source: 'joint1', title: 'Gauge', step: 2 })
     expect(Object.keys(spec)).toEqual(['type', 'source', 'title', 'step'])
   })
 
+  it("checks a channel parameter's name against the slide's scene, without its field, under the parameter's key", () => {
+    const named: string[][] = []
+    const checking = { channel: (name: string, key: string) => void named.push([name, key]) }
+    gauge.check({ type: 'gauge', source: 'joint1' }, 1, checking)
+    expect(named).toEqual([['joint1', 'source']])
+    const plot = describedChecker(read('params:\n  bind: { type: channel, fields: [setpoint], required: true }\n'))
+    plot.check({ type: 'plot', bind: 'joint2.setpoint' }, 1, checking)
+    expect(named[1]).toEqual(['joint2', 'bind'])
+  })
+
   it('refuses what the description does not allow, in words that say why', () => {
-    expect(() => gauge.check({ type: 'gauge' }, 3)).toThrow("slides: widget on slide 3 is missing 'source'")
-    expect(() => gauge.check({ type: 'gauge', source: 'j1', colour: 'red' }, 3)).toThrow("slides: slide 3 gauge widget has unknown key 'colour'")
-    expect(() => gauge.check({ type: 'gauge', source: 'j1.error' }, 3)).toThrow("slides: slide 3 gauge source takes no field ('.error')")
-    expect(() => gauge.check({ type: 'gauge', source: 'j1', title: 5 }, 3)).toThrow('slides: slide 3 gauge title must be text')
-    expect(() => gauge.check({ type: 'gauge', source: 'j1', scale: [0] }, 3)).toThrow('slides: slide 3 gauge scale must be [min, max]')
-    expect(() => gauge.check({ type: 'gauge', source: 'j1', speed: 0.5 }, 3)).toThrow('slides: slide 3 gauge speed must be a number of m/s, at least 1')
-    expect(() => gauge.check({ type: 'gauge', source: 'j1', step: 'x' }, 3)).toThrow('slides: slide 3 gauge step must be a number')
+    expect(() => gauge.check({ type: 'gauge' }, 3, none)).toThrow("slides: widget on slide 3 is missing 'source'")
+    expect(() => gauge.check({ type: 'gauge', source: 'j1', colour: 'red' }, 3, none)).toThrow("slides: slide 3 gauge widget has unknown key 'colour'")
+    expect(() => gauge.check({ type: 'gauge', source: 'j1.error' }, 3, none)).toThrow("slides: slide 3 gauge source takes no field ('.error')")
+    expect(() => gauge.check({ type: 'gauge', source: 'j1', title: 5 }, 3, none)).toThrow('slides: slide 3 gauge title must be text')
+    expect(() => gauge.check({ type: 'gauge', source: 'j1', scale: [0] }, 3, none)).toThrow('slides: slide 3 gauge scale must be [min, max]')
+    expect(() => gauge.check({ type: 'gauge', source: 'j1', speed: 0.5 }, 3, none)).toThrow('slides: slide 3 gauge speed must be a number of m/s, at least 1')
+    expect(() => gauge.check({ type: 'gauge', source: 'j1', step: 'x' }, 3, none)).toThrow('slides: slide 3 gauge step must be a number')
   })
 })

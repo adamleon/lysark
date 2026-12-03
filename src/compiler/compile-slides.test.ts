@@ -187,7 +187,7 @@ describe('compileSlides — plot widgets (M5)', () => {
   })
 
   it('accepts an explicit window and a bare-channel bind', () => {
-    const src = '---\nscene: arm\nwidgets:\n  - type: plot\n    bind: swing\n    window: 8\n---\nx'
+    const src = '---\nscene: pendulum\nwidgets:\n  - type: plot\n    bind: swing\n    window: 8\n---\nx'
     const [slide] = compileSlides(src)
     expect(slide.widgets[0]).toMatchObject({ type: 'plot', bind: 'swing', window: 8 })
   })
@@ -369,11 +369,11 @@ describe('compileSlides — scene-less guard covers M5 keys', () => {
 describe('compileSlides — trajectory playback + curve widget', () => {
   it('compiles an auto trajectory over multiple joints, defaulting control and dwell', () => {
     const src =
-      '---\nscene: arm\ntrajectory:\n  profile: cubic\n  duration: 1.2\n  from: { j1: -0.9, j2: 0.1 }\n  to: { j1: 0.9, j2: 0.3 }\n---\nBody'
+      '---\nscene: arm\ntrajectory:\n  profile: cubic\n  duration: 1.2\n  from: { joint1: -0.9, joint2: 0.1 }\n  to: { joint1: 0.9, joint2: 0.3 }\n---\nBody'
     const [slide] = compileSlides(src)
     expect(slide.trajectory).toEqual({
-      from: { j1: -0.9, j2: 0.1 },
-      to: { j1: 0.9, j2: 0.3 },
+      from: { joint1: -0.9, joint2: 0.1 },
+      to: { joint1: 0.9, joint2: 0.3 },
       control: 'auto',
       space: 'joint',
       trace: [],
@@ -385,7 +385,7 @@ describe('compileSlides — trajectory playback + curve widget', () => {
 
   it('compiles a task-space (Lin) trajectory with trace paths', () => {
     const src =
-      '---\nscene: arm\ntrajectory:\n  control: slider\n  space: task\n  trace: [joint, task]\n  from: { j1: 0 }\n  to: { j1: 1 }\n---\nBody'
+      '---\nscene: arm\ntrajectory:\n  control: slider\n  space: task\n  trace: [joint, task]\n  from: { joint1: 0 }\n  to: { joint1: 1 }\n---\nBody'
     const [slide] = compileSlides(src)
     expect(slide.trajectory?.space).toBe('task')
     expect(slide.trajectory?.trace).toEqual(['joint', 'task'])
@@ -393,40 +393,40 @@ describe('compileSlides — trajectory playback + curve widget', () => {
 
   it('rejects a bad space or trace entry', () => {
     expect(() =>
-      compileSlides('---\nscene: arm\ntrajectory:\n  space: cartesian\n  profile: cubic\n  duration: 1\n  from: { j1: 0 }\n  to: { j1: 1 }\n---\nx'),
+      compileSlides('---\nscene: arm\ntrajectory:\n  space: cartesian\n  profile: cubic\n  duration: 1\n  from: { joint1: 0 }\n  to: { joint1: 1 }\n---\nx'),
     ).toThrow(/space must be/)
     expect(() =>
-      compileSlides('---\nscene: arm\ntrajectory:\n  trace: [joint, elbow]\n  profile: cubic\n  duration: 1\n  from: { j1: 0 }\n  to: { j1: 1 }\n---\nx'),
+      compileSlides('---\nscene: arm\ntrajectory:\n  trace: [joint, elbow]\n  profile: cubic\n  duration: 1\n  from: { joint1: 0 }\n  to: { joint1: 1 }\n---\nx'),
     ).toThrow(/trace must be/)
   })
 
   it('compiles a slider trajectory without a profile or duration', () => {
     const src =
-      '---\nscene: arm\ntrajectory:\n  control: slider\n  from: { j1: 0 }\n  to: { j1: 1 }\n---\nBody'
+      '---\nscene: arm\ntrajectory:\n  control: slider\n  from: { joint1: 0 }\n  to: { joint1: 1 }\n---\nBody'
     const [slide] = compileSlides(src)
     expect(slide.trajectory?.control).toBe('slider')
-    expect(slide.trajectory?.from).toEqual({ j1: 0 })
+    expect(slide.trajectory?.from).toEqual({ joint1: 0 })
   })
 
   it('rejects auto trajectory missing profile, mismatched poses, and bad control', () => {
     expect(() =>
-      compileSlides('---\nscene: arm\ntrajectory:\n  from: { j1: 0 }\n  to: { j1: 1 }\n---\nx'),
+      compileSlides('---\nscene: arm\ntrajectory:\n  from: { joint1: 0 }\n  to: { joint1: 1 }\n---\nx'),
     ).toThrow(/needs a 'profile'/)
     expect(() =>
-      compileSlides('---\nscene: arm\ntrajectory:\n  control: slider\n  from: { j1: 0, j2: 0 }\n  to: { j1: 1 }\n---\nx'),
+      compileSlides('---\nscene: arm\ntrajectory:\n  control: slider\n  from: { joint1: 0, joint2: 0 }\n  to: { joint1: 1 }\n---\nx'),
     ).toThrow(/in 'from' but not 'to'/)
     expect(() =>
-      compileSlides('---\nscene: arm\ntrajectory:\n  control: manual\n  from: { j1: 0 }\n  to: { j1: 1 }\n---\nx'),
+      compileSlides('---\nscene: arm\ntrajectory:\n  control: manual\n  from: { joint1: 0 }\n  to: { joint1: 1 }\n---\nx'),
     ).toThrow(/control must be/)
   })
 
   it('rejects trajectory ends whose other end has a name only through Object.prototype', () => {
-    // 'constructor' in { j1: 1 } is true, so these passed and the deck read Object as a joint value
+    // 'constructor' in { joint1: 1 } is true, so these passed and the deck read Object as a joint value
     expect(() =>
-      compileSlides('---\nscene: arm\ntrajectory:\n  control: slider\n  from: { j1: 0, constructor: 0 }\n  to: { j1: 1, valueOf: 1 }\n---\nx'),
+      compileSlides('---\nscene: arm\ntrajectory:\n  control: slider\n  from: { joint1: 0, constructor: 0 }\n  to: { joint1: 1, valueOf: 1 }\n---\nx'),
     ).toThrow("slides: slide 1 trajectory joint 'constructor' is in 'from' but not 'to'")
     expect(() =>
-      compileSlides('---\nscene: arm\ntrajectory:\n  control: slider\n  from: { j1: 0 }\n  to: { j1: 1, toString: 1 }\n---\nx'),
+      compileSlides('---\nscene: arm\ntrajectory:\n  control: slider\n  from: { joint1: 0 }\n  to: { joint1: 1, toString: 1 }\n---\nx'),
     ).toThrow("slides: slide 1 trajectory joint 'toString' is in 'to' but not 'from'")
   })
 
@@ -438,7 +438,7 @@ describe('compileSlides — trajectory playback + curve widget', () => {
 
   it('compiles a compare profile for the two-robot slide', () => {
     const src =
-      '---\nscene: arm\ntrajectory:\n  profile: cubic\n  compare: quintic\n  duration: 1.4\n  from: { j1: 0 }\n  to: { j1: 1 }\n---\nBody'
+      '---\nscene: agilus-duo\ntrajectory:\n  profile: cubic\n  compare: quintic\n  duration: 1.4\n  from: { joint_1: 0 }\n  to: { joint_1: 1 }\n---\nBody'
     const [slide] = compileSlides(src)
     expect(slide.trajectory?.profile).toBe('cubic')
     expect(slide.trajectory?.compare).toBe('quintic')
@@ -446,7 +446,7 @@ describe('compileSlides — trajectory playback + curve widget', () => {
 
   it('rejects an unknown compare profile', () => {
     expect(() =>
-      compileSlides('---\nscene: arm\ntrajectory:\n  profile: cubic\n  compare: sine\n  duration: 1\n  from: { j1: 0 }\n  to: { j1: 1 }\n---\nx'),
+      compileSlides('---\nscene: arm\ntrajectory:\n  profile: cubic\n  compare: sine\n  duration: 1\n  from: { joint1: 0 }\n  to: { joint1: 1 }\n---\nx'),
     ).toThrow(/compare must be one of/)
   })
 
@@ -464,7 +464,7 @@ describe('compileSlides — trajectory playback + curve widget', () => {
 
   it('compiles a time-controlled trajectory (transport-driven)', () => {
     const src =
-      '---\nscene: arm\ntrajectory:\n  control: time\n  profile: cubic\n  compare: quintic\n  duration: 1.4\n  from: { j1: 0 }\n  to: { j1: 1 }\n---\nBody'
+      '---\nscene: agilus-duo\ntrajectory:\n  control: time\n  profile: cubic\n  compare: quintic\n  duration: 1.4\n  from: { joint_1: 0 }\n  to: { joint_1: 1 }\n---\nBody'
     const [slide] = compileSlides(src)
     expect(slide.trajectory?.control).toBe('time')
     expect(slide.trajectory?.compare).toBe('quintic')
@@ -472,7 +472,7 @@ describe('compileSlides — trajectory playback + curve widget', () => {
 
   it('rejects a time trajectory missing profile/duration', () => {
     expect(() =>
-      compileSlides('---\nscene: arm\ntrajectory:\n  control: time\n  from: { j1: 0 }\n  to: { j1: 1 }\n---\nx'),
+      compileSlides('---\nscene: arm\ntrajectory:\n  control: time\n  from: { joint1: 0 }\n  to: { joint1: 1 }\n---\nx'),
     ).toThrow(/time trajectory needs a 'profile'/)
   })
 
@@ -512,6 +512,68 @@ describe('compileSlides — trajectory playback + curve widget', () => {
     expect(() =>
       compileSlides('---\nscene: arm\nwidgets:\n  - type: curve\n    profile: cubic\n    show: [s, jerk]\n---\nx'),
     ).toThrow(/curve 'show'/)
+  })
+})
+
+describe('compileSlides — channel names (docs/scene-catalogue.md)', () => {
+  const ARM = 'joint1, joint2, joint3'
+  /** the error compileSlides gives for this lecture text, or 'no error' */
+  const problem = (src: string, files: Record<string, string> = {}) => {
+    try {
+      compileLecture(src, files)
+    } catch (err) {
+      return (err as Error).message
+    }
+    return 'no error'
+  }
+
+  it("refuses a joint the slide's scene hasn't, at its line, with the closest name and the scene's channels", () => {
+    expect(problem('---\nscene: arm\njoints:\n  joint1: 0.2\n  jiont2: 0.1\n---\nx')).toBe(
+      `slides.md, line 5: slide 1's joints: names the channel 'jiont2', which the scene 'arm' doesn't have. Did you mean 'joint2'? Its channels are: ${ARM}.`,
+    )
+    // a scene file names itself and the scene it is built on
+    expect(problem('---\nscene: celle\njoints:\n  joint7: 0\n---\nx', { 'scenes/celle.yaml': 'base: arm\n' })).toMatch(
+      /^slides\.md, line 4: slide 1's joints: names the channel 'joint7', which the scene 'celle' \(scenes\/celle\.yaml, built on 'arm'\) doesn't have\./,
+    )
+  })
+
+  it("refuses a name every JavaScript object has, which the slide's joints would have dropped without a word", () => {
+    expect(problem('---\nscene: arm\njoints:\n  __proto__: 0.5\n---\nx')).toMatch(/^slides\.md, line 4: slide 1's joints: names the channel '__proto__'/)
+    expect(problem('---\nscene: arm\nidle:\n  __proto__: { amp: 0.3, freq: 0.5 }\n---\nx')).toMatch(/^slides\.md, line 4: slide 1's idle: names the channel '__proto__'/)
+    expect(problem('---\nscene: arm\njoints:\n  constructor: 0.5\n---\nx')).toMatch(/names the channel 'constructor'/)
+  })
+
+  it("refuses idle's, a slider's, a plot's and an anchored vector's channels the scene hasn't, each at its own line", () => {
+    expect(problem('---\nscene: arm\nidle:\n  joint1: { amp: 0.3, freq: 0.5 }\n  joint9: { amp: 0.3, freq: 0.5 }\n---\nx')).toMatch(
+      /^slides\.md, line 5: slide 1's idle: names the channel 'joint9', which the scene 'arm' doesn't have/,
+    )
+    expect(problem('---\nscene: arm\nwidgets:\n  - type: plot\n    bind: joint1\n  - type: slider\n    range: [0, 1]\n    bind: swing\n---\nx')).toMatch(
+      /^slides\.md, line 8: slide 1's slider widget's bind: names the channel 'swing', which the scene 'arm' doesn't have/,
+    )
+    // a plot's field isn't part of the name; the name before it is checked
+    expect(problem('---\nscene: arm\nwidgets:\n  - type: plot\n    bind: joint2.setpoint\n---\nx')).toBe('no error')
+    expect(problem('---\nscene: arm\nwidgets:\n  - type: plot\n    bind: joint4.error\n---\nx')).toMatch(
+      /^slides\.md, line 5: slide 1's plot widget's bind: names the channel 'joint4', which the scene 'arm' doesn't have/,
+    )
+    expect(problem('---\nscene: arm\nanchored:\n  - anchor: base\n    vector: { symbol: q, joints: [joint1, joint5] }\n---\nx')).toMatch(
+      /^slides\.md, line 5: slide 1's anchored: vector's joints: names the channel 'joint5', which the scene 'arm' doesn't have/,
+    )
+  })
+
+  it("refuses a trajectory's joint the scene hasn't, and a comparison on a scene without a second robot", () => {
+    expect(problem('---\nscene: arm\ntrajectory:\n  control: slider\n  from: { joint1: 0, joint_2: 0 }\n  to: { joint1: 1, joint_2: 1 }\n---\nx')).toMatch(
+      /^slides\.md, line 5: slide 1's trajectory: names the channel 'joint_2', which the scene 'arm' doesn't have\. Did you mean 'joint2'\?/,
+    )
+    expect(problem('---\nscene: arm\ntrajectory:\n  profile: cubic\n  compare: quintic\n  duration: 1\n  from: { joint1: 0 }\n  to: { joint1: 1 }\n---\nx')).toBe(
+      "slides.md, line 5: slide 1's trajectory compares two robots, but its scene has no second robot: no channel 'ghost_joint1' " +
+        "to move as the other robot's joint1. The scene agilus-duo has two robots.",
+    )
+  })
+
+  it("takes the scene's other channels, as agilus-duo's ghost joints, and leaves a scene without a description to its own error", () => {
+    expect(problem('---\nscene: agilus-duo\njoints:\n  joint_1: 0.2\n  ghost_joint_1: -0.2\nidle:\n  ghost_joint_2: { amp: 0.1, freq: 0.2 }\n---\nx')).toBe('no error')
+    expect(problem('---\nscene: agilus\njoints:\n  ghost_joint_1: 0\n---\nx')).toMatch(/names the channel 'ghost_joint_1', which the scene 'agilus' doesn't have/)
+    expect(problem('---\nscene: nowhere\njoints:\n  anything: 0\n---\nx')).not.toMatch(/channel/)
   })
 })
 

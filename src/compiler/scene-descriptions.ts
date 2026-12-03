@@ -4,11 +4,12 @@ import { closest } from './closest'
 /**
  * A scene's description (docs/scene-catalogue.md): the `.yaml` beside each
  * scene's code (`src/robotics/scenes/arm.yaml` beside `arm.ts`), which says what
- * a lecture can name in the scene: its joints, in order, with their limits, and
- * its anchors. The compiler and the editor check a lecture's scene files against
- * it (a list pose's joints and limits, an object's name and parent), and
- * `lysark check` checks it against the scene as it runs. Like the rest
- * of the compiler, this is given the text and never reads a file.
+ * a lecture can name in the scene: its joints, in order, with their limits, its
+ * other channels, and its anchors. The compiler and the editor check a lecture's
+ * scene files and slides against it (a list pose's joints and limits, an
+ * object's name and parent, the channels and anchors a slide names), and
+ * `lysark check` checks it against the scene as it runs. Like the rest of the
+ * compiler, this is given the text and never reads a file.
  */
 export interface JointInfo {
   name: string
@@ -23,13 +24,18 @@ export interface SceneDescription {
   path: string
   /** the joints, in order: a pose written as a list sets them in this order */
   joints: JointInfo[]
+  /**
+   * the scene's channels besides its joints, which a slide can name too (`joints:`, `bind:`,
+   * `idle:`) but a pose doesn't set and the editor doesn't pose: agilus-duo's ghost joints
+   */
+  channels: string[]
   /** the points slides can look at and label by name */
   anchors: string[]
   /** the anchors an object in a scene file can hang on (all of them unless the description says) */
   parents: string[]
 }
 
-const KEYS = ['joints', 'anchors', 'parents']
+const KEYS = ['joints', 'channels', 'anchors', 'parents']
 const LIMIT_KEYS = ['min', 'max']
 /** a scene's name: what a slide writes in `scene:` */
 const NAME = /^[a-z][a-z0-9-]*$/
@@ -92,15 +98,23 @@ export function readSceneDescription(path: string, text: string): SceneDescripti
     }
   }
 
-  const names = (key: 'anchors' | 'parents'): string[] | undefined => {
+  const names = (key: 'channels' | 'anchors' | 'parents'): string[] | undefined => {
     const pair = pairs.get(key)
     if (!pair || (isScalar(pair.value) && pair.value.value === null)) return undefined
-    if (!isSeq(pair.value)) return fail(pair.value ?? pair.key, `'${key}' is a list of names: ${key}: [base, tool0]`)
+    const example = key === 'channels' ? 'channels: [ghost_joint_1, ghost_joint_2]' : `${key}: [base, tool0]`
+    if (!isSeq(pair.value)) return fail(pair.value ?? pair.key, `'${key}' is a list of names: ${example}`)
+    const what = key === 'channels' ? "a channel's" : "an anchor's"
     return pair.value.items.map((item) => {
       const value = isScalar(item) ? item.value : undefined
-      if (typeof value !== 'string' || !PART.test(value)) fail(item, `an anchor's name is a word of letters, digits and _ (got '${String(value)}')`)
+      if (typeof value !== 'string' || !PART.test(value)) fail(item, `${what} name is a word of letters, digits and _ (got '${String(value)}')`)
       return value as string
     })
+  }
+  const channels = names('channels') ?? []
+  for (const [i, channel] of channels.entries()) {
+    const node = (pairs.get('channels')!.value as { items: Node[] }).items[i]
+    if (joints.some((j) => j.name === channel)) fail(node, `'${channel}' is one of the joints already: 'channels' are the scene's other channels`)
+    if (channels.indexOf(channel) !== i) fail(node, `the channel '${channel}' is named twice`)
   }
   const anchors = names('anchors') ?? []
   const parents = names('parents') ?? anchors
@@ -110,7 +124,7 @@ export function readSceneDescription(path: string, text: string): SceneDescripti
       fail(node, `'${parent}' in parents isn't one of the scene's anchors (${anchors.join(', ') || 'none'})`)
     }
   }
-  return { name, path, joints, anchors, parents }
+  return { name, path, joints, channels, anchors, parents }
 }
 
 /** the descriptions among `files` (by path, from the engine's or course's folder), checked, by name */

@@ -70,10 +70,10 @@ function findThreeLut() {
  * joints the scene hasn't, or hold them to limits it doesn't, or hang an
  * object on an anchor it hasn't. An anchor counts only as a three.js object: a
  * robot's is a link looked up by name, undefined when the URDF has no such
- * link, and a label or camera on it only warns. A scene
- * may have channels its description doesn't name (agilus-duo's ghost joints
- * follow a trajectory, not a slide), and the lecture's objects in it are
- * anchors its description can't know.
+ * link, and a label or camera on it only warns. Every channel of the scene is
+ * one its description names, a joint or another channel (agilus-duo's ghost
+ * joints), since the build checks the channels slides name against it; the
+ * lecture's objects in the scene are anchors its description can't know.
  */
 function compareWithDescription() {
   const { sceneManager, described, objects } = window.__lysark
@@ -82,7 +82,7 @@ function compareWithDescription() {
   if (name === undefined || !scene) return null
   const description = described?.[name]
   if (!description) return { name, problems: ['the lecture file carries no description of it'] }
-  const { path, joints, anchors } = description
+  const { path, joints, channels = [], anchors } = description
   const problems = []
   const list = (names) => `${names.length === 1 ? '' : 's'} ${names.join(', ')}`
   const has = Object.keys(scene.anchors).filter((anchor) => scene.anchors[anchor]?.isObject3D === true)
@@ -99,6 +99,12 @@ function compareWithDescription() {
       problems.push(`the joint ${joint.name} goes from ${channel.min} to ${channel.max} in the scene, from ${joint.min} to ${joint.max} in ${path}`)
     }
   }
+  // own keys only: a channel named like one of Object's members must not find it
+  const absent = channels.filter((other) => !Object.hasOwn(scene.channels, other))
+  if (absent.length > 0) problems.push(`${path} names the channel${list(absent)}, which the scene hasn't`)
+  const named = [...joints.map((joint) => joint.name), ...channels]
+  const unnamedChannels = Object.keys(scene.channels).filter((other) => !named.includes(other))
+  if (unnamedChannels.length > 0) problems.push(`the scene has the channel${list(unnamedChannels)}, which ${path} doesn't name`)
   return { name, problems }
 }
 

@@ -9,7 +9,17 @@ import type { WidgetSpec } from '../engine/slide-types'
 export interface WidgetChecker {
   type: string
   /** reads one widget, whose `type` is this one's: the spec the slide carries, or an error */
-  check(raw: Record<string, unknown>, slideNo: number): WidgetSpec
+  check(raw: Record<string, unknown>, slideNo: number, ctx: WidgetCheckContext): WidgetSpec
+}
+
+/** what a checker gets besides the widget */
+export interface WidgetCheckContext {
+  /**
+   * checks a channel the widget names under its `key` ('bind') against the slide's scene
+   * (docs/scene-catalogue.md): one the scene doesn't have is an error at that key's line. A slide
+   * without a scene, or a scene without a description, has nothing to check against
+   */
+  channel(name: string, key: string): void
 }
 
 let moduleCheckers: WidgetChecker[] = []

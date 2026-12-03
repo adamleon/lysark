@@ -36,9 +36,9 @@ The file's name is the type slides write (`type: plot`). Each parameter has a ty
   `default`.
 - `range`: `[min, max]`.
 - `channel`: the name of a channel of the scene. A field may follow it (`joint2.error`) if the
-  description lists the field in `fields`. A channel isn't checked against the scene's
-  description, because some scenes have channels their description doesn't list (agilus-duo's
-  ghost joints).
+  description lists the field in `fields`. From engine v2.21.0 the name before the field must
+  be one of the slide's scene's channels, as its description lists them (docs/scene-files.md,
+  "Channel names are checked too"); the check is the compiler's, after the parameters' own.
 
 `required: true` means a slide must give the parameter. Otherwise a slide may leave it out, and
 then it takes its `default` if it has one.
@@ -59,7 +59,9 @@ mean 'number'?"
 ## Code: slider and robotics' six
 
 A check written as code is a `WidgetChecker` (`src/compiler/widget-checkers.ts`): the type and
-a function from what the slide wrote to the spec. The slider's is code because its `pid` is a
+a function from what the slide wrote to the spec. The function also gets `channel(name, key)`,
+which checks a channel the widget names under its `key` against the slide's scene (the slider
+checks its `bind:` so). The slider's is code because its `pid` is a
 mapping of gains, which the slide engine applies to the channel. Robotics' six are code in its
 compile half (`src/robotics/compile.ts`), because their parameters come from the trajectory
 (profile names, which curves to draw).

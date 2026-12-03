@@ -3,7 +3,7 @@ import katex from 'katex'
 import { isMap, isScalar, isSeq, LineCounter, parseDocument, parse as parseYaml, type Pair } from 'yaml'
 import { mergeCameraSpec } from '../engine/camera-merge'
 import { layoutNamed, layoutNames } from '../engine/layouts'
-import { sceneJoints, sceneNames } from '../scenes/catalogue'
+import { sceneChannels, sceneJoints, sceneNames } from '../scenes/catalogue'
 import type { SceneObject } from '../engine/object-types'
 import { closest } from './closest'
 import { extensionOf, MEDIA_ATTR, MEDIA_EXTENSIONS, mediaKindOf, mediaType, type MediaKind } from './media-types'
@@ -312,11 +312,20 @@ function named<T>(
   return (kind === 'view' ? found.camera : found.joints) as T
 }
 
-/** each widget by its type's checker (widget-checkers.ts) */
-function validateWidgets(raw: unknown, slideNo: number, checkers: WidgetChecker[]): WidgetSpec[] {
+/**
+ * each widget by its type's checker (widget-checkers.ts); `channel` checks a
+ * channel the widget names under its `key` against the slide's scene, given the
+ * widget's number and type for the error
+ */
+function validateWidgets(
+  raw: unknown,
+  slideNo: number,
+  checkers: WidgetChecker[],
+  channel: (name: string, n: number, key: string, type: string) => void,
+): WidgetSpec[] {
   if (raw === undefined) return []
   if (!Array.isArray(raw)) throw new Error(`slides: slide ${slideNo} 'widgets' must be a list`)
-  return (raw as unknown[]).map((entry) => {
+  return (raw as unknown[]).map((entry, n) => {
     if (!isMapping(entry)) {
       throw new Error(`slides: slide ${slideNo} each widget must be a mapping`)
     }
@@ -326,7 +335,7 @@ function validateWidgets(raw: unknown, slideNo: number, checkers: WidgetChecker[
         `slides: unknown widget type '${String(entry.type)}' on slide ${slideNo} (supports: ${checkers.map((c) => c.type).join(', ')})`,
       )
     }
-    return checker.check(entry, slideNo)
+    return checker.check(entry, slideNo, { channel: (name, key) => channel(name, n, key, checker.type) })
   })
 }
 
@@ -344,7 +353,17 @@ function needsBind(w: Record<string, unknown>, slideNo: number): void {
  * (robotics' six, src/robotics/compile.ts), in the order the unknown type's
  * error lists them.
  */
-const ENGINE_WIDGETS: WidgetChecker[] = [{ type: 'slider', check: (w, slideNo) => (needsBind(w, slideNo), validateSlider(w, slideNo)) }]
+const ENGINE_WIDGETS: WidgetChecker[] = [
+  {
+    type: 'slider',
+    check: (w, slideNo, { channel }) => {
+      needsBind(w, slideNo)
+      const spec = validateSlider(w, slideNo)
+      channel(w.bind as string, 'bind')
+      return spec
+    },
+  },
+]
 
 function validateSlider(w: Record<string, unknown>, slideNo: number): WidgetSpec {
   for (const key of Object.keys(w)) {
@@ -490,7 +509,12 @@ const ENGINE_KEYS: SlideKey[] = [
   {
     name: 'idle',
     sceneOnly: true,
-    parse: (raw, { slideNo }) => validateIdle(raw, slideNo),
+    parse: (raw, { slideNo, channel }) => {
+      const idle = validateIdle(raw, slideNo)
+      // the names as written: `__proto__` is an own key of raw, which copying it into idle drops
+      if (isMapping(raw)) for (const name of Object.keys(raw)) channel(name, `idle.${name}`)
+      return idle
+    },
     moves: () => 'this slide moves the robot itself (idle:)',
   },
 ]
@@ -733,9 +757,13 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
   const keyNames = [...BUILT_IN_KEYS, ...keys.map((key) => key.name)]
   const sceneOnly = [...SCENE_ONLY_BUILT_INS, ...keys.filter((key) => key.sceneOnly).map((key) => key.name)]
   const raw = splitSlides(source, [
-    // the lines of a camera's lookAt and an anchored entry's anchor, for an anchor the scene doesn't have
+    // the lines of a camera's lookAt and an anchored entry's anchor, for an anchor the scene doesn't
+    // have, and of the channels joints:, idle: and a widget's bind: name, for a channel it doesn't have
     'camera',
     'anchored',
+    'joints',
+    'idle',
+    'widgets',
     ...keys.filter((key) => key.nested).map((key) => key.name),
   ])
   const out: CompiledSlide[] = []
@@ -783,6 +811,21 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
     // `scene: X` is the lecture's scenes/X.yaml if it has one, otherwise the engine scene X
     const sceneFile = typeof frontmatter.scene === 'string' ? scenes.get(frontmatter.scene) : undefined
     const scene = sceneFile ? sceneFile.base : (frontmatter.scene as string | undefined)
+    // the scene the slide names, as said in its errors: with a scene file, that isn't the engine scene that runs
+    const sceneSaid = () =>
+      sceneFile && frontmatter.scene !== scene ? `the scene '${frontmatter.scene as string}' (${sceneFile.path}, built on '${scene}')` : `the scene '${scene}'`
+    // a channel the slide names is one its scene has: a joint or another channel of its description
+    // (docs/scene-catalogue.md). An unknown scene has none to check against, and the build says so itself
+    const channels = scene === undefined ? undefined : sceneChannels(scene)
+    const isChannel = (name: string, key: string, where = `${key.split('.')[0]}:`) => {
+      if (!channels || channels.includes(name)) return
+      const guess = closest(name, channels)
+      throw new Error(
+        `slides.md, line ${lineOf(key)}: slide ${slideNo}'s ${where} names the channel '${name}', which ${sceneSaid()} doesn't have. ` +
+          (guess ? `Did you mean '${guess}'? ` : '') +
+          `Its channels are: ${channels.join(', ')}.`,
+      )
+    }
 
     if (!inDeck || scene !== currentScene) {
       // scene-run boundary (§3): targets never leak across it (§4.3, §4.1)
@@ -814,7 +857,9 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
     }
     if (scene !== undefined) lastSlideOf.set(scene, slideNo)
 
-    const widgets = validateWidgets(frontmatter.widgets, slideNo, widgetCheckers)
+    const widgets = validateWidgets(frontmatter.widgets, slideNo, widgetCheckers, (name, n, key, type) =>
+      isChannel(name, `widgets.${n}.${key}`, `${type} widget's ${key}:`),
+    )
 
     let effective: SlideTargets = {}
     let anchored: AnchoredSpec[] = []
@@ -834,17 +879,21 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
       const isAnchor = (name: string, does: string, line: number) => {
         const problem = known && anchorProblem(name, known)
         if (!problem) return
-        const written = frontmatter.scene as string
-        const which = sceneFile && written !== scene ? `the scene '${written}' (${sceneFile.path}, built on '${scene}')` : `the scene '${scene}'`
-        throw new Error(`slides.md, line ${line}: slide ${slideNo} ${does} the anchor '${name}', which ${which} doesn't have. ${problem}`)
+        throw new Error(`slides.md, line ${line}: slide ${slideNo} ${does} the anchor '${name}', which ${sceneSaid()} doesn't have. ${problem}`)
       }
-      // a named pose sets the joints it lists, as a `joints:` block does (docs/scene-files.md)
-      Object.assign(
-        joints,
-        typeof frontmatter.joints === 'string'
-          ? named<Record<string, number>>('pose', frontmatter.joints, frontmatter.scene as string, sceneFile, scenes, slideNo, lineOf('joints'))
-          : validateJoints(frontmatter.joints, slideNo),
-      )
+      if (typeof frontmatter.joints === 'string') {
+        // a named pose sets the joints it lists, as a `joints:` block does (docs/scene-files.md);
+        // its scene file checked them against the scene's joints
+        Object.assign(
+          joints,
+          named<Record<string, number>>('pose', frontmatter.joints, frontmatter.scene as string, sceneFile, scenes, slideNo, lineOf('joints')),
+        )
+      } else {
+        // a block's names before they are copied: `__proto__` is an own key of it, which copying drops
+        const block = validateJoints(frontmatter.joints, slideNo)
+        for (const name of Object.keys(block)) isChannel(name, `joints.${name}`)
+        Object.assign(joints, block)
+      }
       if (typeof frontmatter.camera === 'string') {
         // a named view is the whole camera: it replaces what the slide carried (docs/scene-files.md)
         camera = structuredClone(
@@ -859,13 +908,18 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
       effective = { joints: { ...joints } }
       if (camera) effective.camera = structuredClone(camera)
       anchored = validateAnchored(frontmatter.anchored, slideNo)
-      anchored.forEach((entry, n) => isAnchor(entry.anchor, 'labels', lineOf(`anchored.${n}.anchor`)))
+      anchored.forEach((entry, n) => {
+        isAnchor(entry.anchor, 'labels', lineOf(`anchored.${n}.anchor`))
+        if (entry.kind === 'vector') for (const name of entry.channels) isChannel(name, `anchored.${n}.vector`, "anchored: vector's joints:")
+      })
     }
     // the keys after the built-in ones, each on the slides it may be on
     const ctx: SlideKeyContext = {
       slideNo,
       lineOf,
       pose: (name, line) => named<Record<string, number>>('pose', name, frontmatter.scene as string, sceneFile, scenes, slideNo, line),
+      channel: (name, key) => isChannel(name, key),
+      hasChannel: (name) => !channels || channels.includes(name),
     }
     for (const key of keys) {
       if (frontmatter[key.name] === undefined || (key.sceneOnly && scene === undefined)) continue

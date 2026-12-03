@@ -16,6 +16,14 @@ export interface SlideKeyContext {
   lineOf(key: string): number
   /** a pose of the slide's scene by name, as the joints it sets (docs/scene-files.md); an unknown one is an error at `line` */
   pose(name: string, line: number): Record<string, number>
+  /**
+   * checks a channel the value names against the slide's scene (docs/scene-catalogue.md): one
+   * the scene doesn't have is an error at the line of `key` ('idle.joint_1', as lineOf takes
+   * it), naming the key it is under. A scene without a description has nothing to check against
+   */
+  channel(name: string, key: string): void
+  /** whether the slide's scene has this channel; true for a scene without a description, as channel passes it */
+  hasChannel(name: string): boolean
 }
 
 export interface SlideKey {

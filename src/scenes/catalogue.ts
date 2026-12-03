@@ -32,6 +32,15 @@ export function sceneJoints(name: string): JointInfo[] {
   return scenes.get(name)?.joints ?? []
 }
 
+/**
+ * every channel a slide can name in a scene (docs/scene-catalogue.md): its joints, then its
+ * other channels; undefined for a scene there isn't, which the build reports itself
+ */
+export function sceneChannels(name: string): string[] | undefined {
+  const scene = scenes.get(name)
+  return scene && [...scene.joints.map((joint) => joint.name), ...scene.channels]
+}
+
 /** where a scene's code is, from the engine's folder: beside its description, as .ts */
 export function sceneModulePath(name: string): string | undefined {
   return scenes.get(name)?.path.replace(/\.ya?ml$/i, '.ts')

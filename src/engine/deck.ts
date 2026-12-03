@@ -25,7 +25,7 @@ export interface Deck {
    * what the description of each scene the deck runs says it has (docs/scene-catalogue.md):
    * lysark check compares it with the scene as it runs
    */
-  described?: Record<string, { path: string; joints: { name: string; min: number; max: number }[]; anchors: string[] }>
+  described?: Record<string, { path: string; joints: { name: string; min: number; max: number }[]; channels: string[]; anchors: string[] }>
   /**
    * the builders of the engine's described widgets the slides use, by type
    * (docs/widgets.md): plot's only in a deck with a plot (vite-plugin-lecture.ts)

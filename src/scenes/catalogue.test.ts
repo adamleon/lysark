@@ -49,7 +49,7 @@ describe('the scene catalogue', () => {
 
   it('is what it was last given', () => {
     try {
-      useScenes([{ name: 'only', path: 'x/only.yaml', joints: [], anchors: ['a'], parents: ['a'] }])
+      useScenes([{ name: 'only', path: 'x/only.yaml', joints: [], channels: [], anchors: ['a'], parents: ['a'] }])
       expect(sceneNames()).toEqual(['only'])
       expect(sceneModulePath('only')).toBe('x/only.ts')
     } finally {

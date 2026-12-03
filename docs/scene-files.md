@@ -784,8 +784,33 @@ at an object in `scenes/celle-b.yaml` when both build on `agilus`, and so can a 
 `scene: agilus`, as the object is in the scene on all of them. Another scene's objects don't
 count. Letter case must match (`xA` isn't `xa`), and a name every JavaScript object has
 (`constructor`, `__proto__`, `toString`) is no anchor. A `scene:` that is neither a scene file nor
-an engine scene is its own error, which the build gives instead (`uses unknown scene`). A slide's
-channel names (`joints:`, a slider's `bind:`, `idle:`) aren't checked against the scene yet.
+an engine scene is its own error, which the build gives instead (`uses unknown scene`).
+
+### Channel names are checked too
+
+From engine v2.21.0 (a proposal from v2.13.1, the author's yes). Every channel a slide names must
+be one its scene has: a joint of the scene, or one of its other channels (agilus-duo's
+`ghost_joint_1` … `ghost_joint_6`; [scene-catalogue.md](scene-catalogue.md)). That is a name in
+the slide's `joints:` block, under `idle:`, in a slider's or a plot's `bind:` (the name before a
+field: `joint2` in `joint2.setpoint`), in an anchored vector's `joints:`, and in a trajectory's
+`from:` and `to:`. Before, a misspelled one only warned in the browser's console, which the panel
+doesn't show, and the joint just didn't move. Now it stops the build at its own line, with the
+closest name and the scene's channels:
+
+- `slides.md, line 7: slide 2's joints: names the channel 'jiont_2', which the scene 'agilus'
+  doesn't have. Did you mean 'joint_2'? Its channels are: joint_1, joint_2, joint_3, joint_4,
+  joint_5, joint_6.`
+- `slides.md, line 12: slide 4's slider widget's bind: names the channel 'swing', which the scene
+  'arm' doesn't have. …`
+- A trajectory that compares two profiles (`compare:`) moves the other robot too, so its scene
+  must have one: `slides.md, line 9: slide 5's trajectory compares two robots, but its scene has
+  no second robot: no channel 'ghost_joint_1' to move as the other robot's joint_1. The scene
+  agilus-duo has two robots.`
+
+As with anchors, letter case must match, and a name every JavaScript object has (`__proto__`,
+`constructor`) is no channel: `__proto__` in `joints:` or `idle:` used to vanish without a word.
+A named pose's joints were checked already, in its scene file. A scene without a description has
+nothing to check against, and is its own error.
 
 ## How it works
 

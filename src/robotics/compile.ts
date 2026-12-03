@@ -227,7 +227,7 @@ function validateTrajectory(raw: unknown, slideNo: number): TrajectorySpec | und
 }
 
 /** `trajectory:`: its `from:` and `to:` may name poses of the scene, as the joints they set */
-function parseTrajectory(raw: unknown, { slideNo, lineOf, pose }: SlideKeyContext): TrajectorySpec | undefined {
+function parseTrajectory(raw: unknown, { slideNo, lineOf, pose, channel, hasChannel }: SlideKeyContext): TrajectorySpec | undefined {
   if (isMapping(raw)) {
     raw = { ...raw }
     const poseNames: Partial<Record<'from' | 'to', string>> = {}
@@ -253,7 +253,19 @@ function parseTrajectory(raw: unknown, { slideNo, lineOf, pose }: SlideKeyContex
       }
     }
   }
-  return validateTrajectory(raw, slideNo)
+  const spec = validateTrajectory(raw, slideNo)
+  if (!spec) return undefined
+  // the joints it moves are the scene's (docs/scene-catalogue.md); both ends name the same ones
+  for (const name of Object.keys(spec.from)) channel(name, 'trajectory.from')
+  // a comparison moves the other robot's joints too, ghost_<joint> (agilus-duo)
+  const lone = spec.compare !== undefined ? Object.keys(spec.from).find((name) => !hasChannel(`ghost_${name}`)) : undefined
+  if (lone !== undefined) {
+    throw new Error(
+      `slides.md, line ${lineOf('trajectory.compare')}: slide ${slideNo}'s trajectory compares two robots, but its scene has no ` +
+        `second robot: no channel 'ghost_${lone}' to move as the other robot's ${lone}. The scene agilus-duo has two robots.`,
+    )
+  }
+  return spec
 }
 
 const robotics: CompileModule = {

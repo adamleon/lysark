@@ -215,7 +215,7 @@ export function describedChecker(description: WidgetDescription): WidgetChecker 
   const keys = ['type', ...params.map((p) => p.name)]
   return {
     type,
-    check(raw, slideNo) {
+    check(raw, slideNo, { channel }) {
       for (const param of params) {
         const value = raw[param.name]
         const missing = param.type === 'channel' || param.type === 'text' ? typeof value !== 'string' || value.length === 0 : value === undefined
@@ -234,6 +234,10 @@ export function describedChecker(description: WidgetDescription): WidgetChecker 
         const wrong = problem(param, value)
         if (wrong) throw new Error(`slides: slide ${slideNo} ${type} ${param.name} ${wrong}`)
         spec[param.name] = value
+      }
+      // then each channel's name, without the field after it ('joint2.setpoint'), is one the slide's scene has
+      for (const param of params) {
+        if (param.type === 'channel' && typeof spec[param.name] === 'string') channel((spec[param.name] as string).split('.')[0], param.name)
       }
       return spec as unknown as WidgetSpec
     },
