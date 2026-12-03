@@ -202,6 +202,9 @@ The banner shows the newer of the two, and the other again when the newer goes:
   it happens again: the deck's frame loop reports an error once per message on each slide
   (`src/engine/frame-loop.ts`, which forgets what it reported as a slide is entered), so an error
   thrown on every frame is said once each time the slide is entered, not once a page as before.
+  The slide left isn't heard again under the next one's number: its widgets stop as its text
+  starts to fade out, so from the moment the next slide is entered nothing of it runs
+  ([features.md](features.md)).
 - Text that loads the panel afresh starts with an empty banner.
 
 VS Code hears of every error as before, as a non-fatal `error` message that its status bar shows
@@ -221,10 +224,11 @@ is, and the extension and the engine can be released in either order.
   one small change inside the first slide's frontmatter; and no file asked for outside the
   lecture folder. From engine v2.14.1 its stand-in host answers two models as over 32 MB, one
   without its size (extension 0.4.0) and one with it (0.4.1), and the banner must give each its
-  words, with and without `limits: off`. Its section 2i makes every frame of a slide with a scene
-  throw, and requires the banner to say `An error on slide N:` and the error while the panel
-  shows it, VS Code told once, the error gone on another slide, and said and told again on coming
-  back.
+  words, with and without `limits: off`. Its section 2i gives a slide with a scene a widget that
+  throws in every frame, and requires the banner to say `An error on slide N:` and the error
+  while the panel shows it, VS Code told once, the error gone on another slide and not said
+  again there once the slide's text has faded out (still told once), and said and told again on
+  coming back.
 - **The real extension in VS Code for the web** (2026-10-19), `node scripts/check-extension.mjs
   <editor dir> …`, with isolation on as in github.dev. With this engine: both images (lecture
   folder and `assets/`), the files sent again on saving a scene file, V and Scene Actions… writing

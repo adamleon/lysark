@@ -58,7 +58,13 @@ a boundary it is the first slide in that scene again, after the scene's saved st
 the sweep's last setpoints, has been restored.
 
 A frame (`src/main.ts`) runs in this order: `frame` for each feature, the motion step,
-`afterMotion` for each, the render, then `afterRender` for each.
+`afterMotion` for each, the render, then `afterRender` for each, and last the slide's widgets
+(each one's `onFrame`, `src/overlay/overlay.ts`). A slide's widgets stop with its features: the
+slide engine shows a slide's text right after entering it, the text before fades out for 160 ms,
+and its widgets don't tick while it does (as its video stops, [media.md](media.md)); the new
+slide's widgets tick once its text is in. So from the moment a slide is entered the frames do
+nothing of the slide before, and the frame loop, which forgets the errors it said as a slide is
+entered (`src/engine/frame-loop.ts`), says only this slide's.
 
 ## Still
 

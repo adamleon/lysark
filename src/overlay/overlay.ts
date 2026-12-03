@@ -64,7 +64,7 @@ export class Overlay {
     }
     if (this.content) {
       this.content.classList.remove('shown')
-      // what plays stops as the slide fades, not after
+      // what plays stops as the slide fades, not after, and so do its widgets (tick)
       this.media?.detach(this.content)
       this.pendingSwap = window.setTimeout(swap, FADE_MS)
     } else {
@@ -72,8 +72,16 @@ export class Overlay {
     }
   }
 
-  /** advance live widgets (plots) — called once per frame by the run loop */
+  /**
+   * advance live widgets (plots) — called once per frame by the run loop. Not
+   * while a slide fades out: its widgets stop as it starts to, as its video
+   * does, and the next slide's tick once its text is in. The slide engine
+   * shows a slide right after entering it, so from then on the frames do
+   * nothing of the slide before, and an error its widgets throw isn't said
+   * again under the next slide (src/main.ts, src/engine/frame-loop.ts)
+   */
   tick(t: number): void {
+    if (this.pendingSwap !== null) return
     for (const w of this.live) w.onFrame?.(t)
   }
 

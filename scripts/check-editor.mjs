@@ -1486,8 +1486,9 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
 
     // 2i. a slide whose every frame throws (docs/editor-host.md, "The banner"): the banner says the
     //     error with the slide's number while the panel shows that slide, and VS Code is told once;
-    //     another slide takes it away, and coming back says it again (the frame loop forgets what
-    //     it said as a slide is entered, src/engine/frame-loop.ts)
+    //     another slide takes it away and says nothing of it, also not while the slide's text fades
+    //     out (its widgets stop as it starts to, src/overlay/overlay.ts), and coming back says it
+    //     again (the frame loop forgets what it said as a slide is entered, src/engine/frame-loop.ts)
     {
       const withScene = await inPanel((w) => w.__lysark.engine.opts.slides.map((s) => !!s.scene))
       const throwing = withScene.indexOf(true)
@@ -1505,14 +1506,24 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
         const said = `An error on slide ${throwing + 1}:\nError: ${FRAME_THROWN}`
         await toRuntime({ type: 'lysark:goto', slide: other })
         if (!(await at(other))) return fail(`the panel never settled on slide ${other + 1}`)
-        // the overlay's tick, the last step of each frame (src/main.ts), throws on that slide once it is entered
+        // a widget on that slide that throws in every frame, as a plot that reads what isn't there
+        // does: the overlay builds it with the slide's text each time the slide is shown, ticks it in
+        // the last step of each frame (src/main.ts), and stops it as the text starts to fade out
         await inPanel(
           (w, [k, thrown]) => {
             const L = w.__lysark
-            const tick = L.overlay.tick
-            L.overlay.tick = function (t) {
-              if (L.engine.currentIndex === k && !L.engine.entering) throw new w.Error(thrown)
-              return tick.call(this, t)
+            const build = L.overlay.build
+            L.overlay.build = function (slide, chunks, ctx) {
+              const built = build.call(this, slide, chunks, ctx)
+              if (slide === L.engine.opts.slides[k]) {
+                built.live.push({
+                  el: w.document.createElement('div'),
+                  onFrame() {
+                    throw new w.Error(thrown)
+                  },
+                })
+              }
+              return built
             }
           },
           [throwing, FRAME_THROWN],
@@ -1526,14 +1537,21 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
         if (once !== 1) return fail(`VS Code was told slide ${throwing + 1}'s error ${once} times while the panel showed it, expected once`)
         await toRuntime({ type: 'lysark:goto', slide: other })
         if (!(await at(other))) return fail(`the panel never settled on slide ${other + 1} again`)
-        if (!(await waitFor(async () => !(await showing()).includes(FRAME_THROWN), 20, 250))) {
-          return fail(`on slide ${other + 1} the banner still says slide ${throwing + 1}'s error: ${JSON.stringify(await showing())}`)
+        // the slide's text fades out for 160 ms once the other is entered: its widget is not heard then
+        await page.waitForTimeout(500)
+        const left = await showing()
+        if (left.includes(FRAME_THROWN)) {
+          return fail(`on slide ${other + 1} the banner still says, or says again, slide ${throwing + 1}'s error: ${JSON.stringify(left)}`)
+        }
+        const still = await told()
+        if (still !== 1) {
+          return fail(`VS Code was told slide ${throwing + 1}'s error ${still} times by the time the panel showed slide ${other + 1}, expected once`)
         }
         await toRuntime({ type: 'lysark:goto', slide: throwing })
         const again = await waitFor(async () => (await showing()) === said)
         const twice = await told()
         await inPanel((w) => {
-          delete w.__lysark.overlay.tick // the Overlay's own again
+          delete w.__lysark.overlay.build // the Overlay's own again
         })
         if (!again || twice !== 2) {
           return fail(
@@ -1545,7 +1563,7 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
         if (!(await at(other))) return fail(`the panel never settled on slide ${other + 1} after the error check`)
         lines.push(
           `a slide whose every frame throws: the banner said "${said.replace('\n', ' ')}" while the panel showed slide ${throwing + 1}, ` +
-            'VS Code was told once; another slide took it away, and coming back said it again',
+            'VS Code was told once; another slide took it away and said nothing of it as the text faded, and coming back said it again',
         )
       } else {
         lines.push('(the lecture has one slide, or none with a scene, so the banner for an error in every frame was not checked)')

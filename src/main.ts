@@ -117,8 +117,10 @@ const engine = new SlideEngine({
   overlay,
   overlayCtx: { createWidget: (spec) => widgets.build(spec) },
   enterSlide: (slide, binding, boundary) => {
-    // the frames now do this slide's work: an error they throw is said again,
-    // also one the slide before said (the editor panel says each slide's)
+    // from here the frames do this slide's work (the slide before's features
+    // stop now, and its widgets as its text starts to fade, overlay.show just
+    // after): an error they throw is said again, also one the slide before
+    // said (the editor panel says each slide's)
     loop.forgetReported()
     features.enter(slide, binding, boundary)
   },
