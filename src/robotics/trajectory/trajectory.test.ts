@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { describe, expect, it, vi } from 'vitest'
-import { PidChannel } from '../../engine/motion-system'
+import { Features } from '../../engine/features'
+import { MotionSystem, PidChannel } from '../../engine/motion-system'
 import { PID } from '../../engine/pid'
 import type { SceneInstance } from '../../engine/scene-types'
 import type { CompiledSlide } from '../../engine/slide-types'
@@ -9,7 +10,7 @@ import { createIkSolver } from '../ik'
 import { armChain } from '../ik-test-chain'
 import { PROFILES } from '../time-scaling'
 import { createTrajectory } from './feature'
-import { advanceTime, pingPong } from './playback'
+import { advanceTime, inDwell, pingPong } from './playback'
 import { computeJointSamples, jointLabel } from './samples'
 
 vi.mock('../../theme', () => ({ themeColor: () => '#808080' }))
@@ -37,6 +38,8 @@ describe('playback timing', () => {
     const back = pingPong(cubic, 2.5, 1, 0.5) // halfway back
     expect(back.s).toBeCloseTo(0.5)
     expect(back.v).toBeLessThan(0)
+    expect([0.2, 1, 1.7, 2.5].map((c) => inDwell(c, 1, 0.5))).toEqual([true, false, true, false])
+    expect([0, 0.5, 1].map((c) => inDwell(c, 1, 0))).toEqual([false, false, false]) // no dwell: never
   })
 
   it('advanceTime runs u from 0 to 1 and back, dwelling at each end', () => {
@@ -130,6 +133,40 @@ describe('the trajectory feature', () => {
     expect(c.state.time).toBeCloseTo(0.1)
   })
 
+  it('is moving while it plays, and not while easing, in a dwell, on the path widget or paused', () => {
+    const channels = () => ({ joint1: channel(-1), joint2: channel(0.2) })
+    const auto = setup(spec(), channels())
+    expect(auto.feature.moving!()).toBe(false)
+    auto.feature.frame!(0, 0) // armed, in the dwell at q₀
+    expect(auto.feature.moving!()).toBe(false)
+    auto.feature.frame!(1000, 0) // half way through the leg
+    expect(auto.feature.moving!()).toBe(true)
+    auto.feature.frame!(1700, 0) // in the dwell at q_f
+    expect(auto.feature.moving!()).toBe(false)
+    auto.feature.frame!(2500, 0) // half way back
+    expect(auto.feature.moving!()).toBe(true)
+    auto.feature.stop!()
+    expect(auto.feature.moving!()).toBe(false)
+
+    const easing = setup(spec(), { joint1: channel(0), joint2: channel(0.2) })
+    easing.feature.frame!(100, 0) // not at q₀ yet
+    expect(easing.feature.moving!()).toBe(false)
+
+    const slid = setup(spec({ control: 'slider' }), channels())
+    slid.state.s = 0.5
+    slid.feature.frame!(0, 0)
+    expect(slid.feature.moving!()).toBe(false)
+
+    const timed = setup(spec({ control: 'time', dwell: 0 }), channels())
+    timed.feature.frame!(0, 0) // armed at q₀
+    expect(timed.feature.moving!()).toBe(false)
+    timed.feature.frame!(100, 0)
+    expect(timed.feature.moving!()).toBe(true)
+    timed.state.running = false // the transport paused
+    timed.feature.frame!(200, 0)
+    expect(timed.feature.moving!()).toBe(false)
+  })
+
   it('releases the joints and takes the traces away when the slide is left', () => {
     const channels = { joint1: channel(-1), joint2: channel(0.2) }
     const { feature, world, state } = setup(spec(), channels)
@@ -156,5 +193,56 @@ describe('the trajectory feature', () => {
     feature.start!({ slide: slide(), scene, boundary: false, now: 0 })
     feature.frame!(0, 0)
     expect(channels.joint1.playback).toBeNull()
+  })
+})
+
+describe("a trajectory slide's labels", () => {
+  /**
+   * A slide's 6 s at 60 frames a second, as src/main.ts runs them: the trajectory, the motion,
+   * a camera that arrives after 0.3 s, and the labels. When (ms) the labels are first told the
+   * view is still, and when the motion first settled, as the PDF export waits for it; null for never.
+   */
+  function run(trajectory: TrajectorySpec, paused = false) {
+    let now = 0
+    const motion = new MotionSystem()
+    const channels = { joint1: motion.add('joint1', channel(-1)), joint2: motion.add('joint2', channel(0.2)) }
+    const features = new Features({ wake: () => undefined, now: () => now })
+    const { feature, state } = createTrajectory(new THREE.Group())
+    let still: number | null = null
+    features.add({ name: 'camera', settling: () => now < 300 })
+    features.add({ name: 'anchored', afterRender: (at, view) => void (view && still === null && (still = at)) })
+    features.add(feature)
+    features.enter(slide(trajectory), { channels } as unknown as SceneInstance, false)
+    if (paused) state.running = false
+    let settled: number | null = null
+    for (; now <= 6000; now += 1000 / 60) {
+      features.frame(now, 1 / 60)
+      motion.step(1 / 60)
+      if (motion.settled() && settled === null) settled = now
+      features.afterRender(now, motion.settled())
+    }
+    return { still, settled }
+  }
+
+  it('show once the camera has arrived when the playback never rests, as on an idle slide', () => {
+    for (const control of ['auto', 'time'] as const) {
+      const { still, settled } = run(spec({ control, dwell: 0 }))
+      expect(settled, control).toBeNull() // the motion never settles, and the PDF export waits its longest
+      expect(still, control).toBeGreaterThanOrEqual(300)
+      expect(still, control).toBeLessThan(350)
+    }
+  })
+
+  it('show once the motion settles, as before, when it rests in a dwell or paused', () => {
+    for (const { trajectory, paused } of [
+      { trajectory: spec({ dwell: 0.5 }), paused: false },
+      { trajectory: spec({ control: 'time', dwell: 0.5 }), paused: false },
+      { trajectory: spec({ control: 'time', dwell: 0 }), paused: true },
+      { trajectory: spec({ control: 'slider' }), paused: false },
+    ]) {
+      const { still, settled } = run(trajectory, paused)
+      expect(settled, trajectory.control).not.toBeNull()
+      expect(still, trajectory.control).toBe(settled)
+    }
   })
 })

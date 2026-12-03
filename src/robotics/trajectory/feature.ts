@@ -8,7 +8,7 @@ import type { IkSolver } from '../ik'
 import type { RobotScene } from '../robot-scene'
 import { PROFILES, type ProfileName, type TimeScaling } from '../time-scaling'
 import type { JointSeries } from '../widgets/joints-graph'
-import { advanceTime, pingPong, type TimeClock } from './playback'
+import { advanceTime, inDwell, pingPong, type TimeClock } from './playback'
 import { computeJointSamples } from './samples'
 import { createTraces } from './traces'
 
@@ -25,6 +25,13 @@ import { createTraces } from './traces'
  * On entering a slide the robot eases to q₀ under its PID first, and the
  * playback starts once it is there (or after 3 s). Leaving the slide releases
  * the joints and takes the traces away.
+ *
+ * It is `moving` while its playback moves the joints, between its dwells: the
+ * motion doesn't settle then, so the labels show once the camera has arrived,
+ * as on an idle slide. A trajectory without a dwell (`dwell: 0`) never rests,
+ * and the motion never settles on it. In a dwell, on the path widget and while
+ * the transport is paused it rests, and the labels wait for the motion to
+ * settle, as everywhere else.
  */
 
 /** what the trajectory's widgets read and drive (./widgets.ts) */
@@ -79,6 +86,7 @@ export function createTrajectory(world: THREE.Object3D): { feature: Feature; sta
   let spec: TrajectorySpec | null = null
   let tracks: TrajTrack[] = []
   let armed = false // engaged only after PID has eased the robot(s) to q₀
+  let moves = false // the playback moves the joints this frame: not resting in a dwell or paused
   let armStart = 0
   let t0 = 0
   let lastNow = 0
@@ -140,6 +148,7 @@ export function createTrajectory(world: THREE.Object3D): { feature: Feature; sta
     spec = null
     tracks = []
     armed = false
+    moves = false
     ik = null
     state.samples = null
     traces.clear()
@@ -160,6 +169,7 @@ export function createTrajectory(world: THREE.Object3D): { feature: Feature; sta
     const taskMode = spec.space === 'task' && ik !== null
     if (spec.control === 'slider') {
       // manual scrub: hold at fraction s; the path widget sets it
+      moves = false
       if (taskMode) applyTaskIk(state.s)
       else for (const t of tracks) applyTrack(t, state.s, 0)
       return
@@ -169,7 +179,10 @@ export function createTrajectory(world: THREE.Object3D): { feature: Feature; sta
       // profile, so the two robots (and the graph marker) stay in lockstep
       const dt = Math.min(Math.max((now - lastNow) / 1000, 0), 0.1)
       lastNow = now
+      const dwelling = state.dwell > 0
       if (state.running) advanceTime(state, dt, spec.duration, spec.dwell)
+      // it rests while paused, in a dwell, and at an end (where a dwell starts)
+      moves = state.running && !dwelling && state.time > 0 && state.time < 1
       const tReal = state.time * spec.duration
       if (taskMode) {
         // Lin: one profile maps u→s, then the tool follows the straight line via IK
@@ -187,6 +200,7 @@ export function createTrajectory(world: THREE.Object3D): { feature: Feature; sta
     const { duration, dwell } = spec
     const cycle = 2 * (dwell + duration)
     const c = ((now - t0) / 1000) % cycle
+    moves = !inDwell(c, duration, dwell)
     tracks.forEach((track, i) => {
       const { s, v } = pingPong(track.prof, c, duration, dwell)
       if (i === 0) state.s = s
@@ -194,5 +208,5 @@ export function createTrajectory(world: THREE.Object3D): { feature: Feature; sta
     })
   }
 
-  return { feature: { name: 'trajectory', start, stop, frame }, state }
+  return { feature: { name: 'trajectory', start, stop, frame, moving: () => moves }, state }
 }

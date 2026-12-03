@@ -39,7 +39,7 @@ export interface Feature {
   afterMotion?(now: number, dt: number): void
   /** every frame, after the render; `still` says whether the view has come to rest */
   afterRender?(now: number, still: boolean): void
-  /** moves channels on purpose all the time (idle), so the motion never settles */
+  /** moves channels on purpose (idle all the time, a trajectory as it plays), so the motion doesn't settle meanwhile */
   moving?(): boolean
   /** still on its way somewhere (a camera flight): wants frames, and the view isn't still */
   settling?(): boolean
@@ -92,8 +92,8 @@ export class Features {
 
   /**
    * After the render. The view is still once the motion has `settled`; while a
-   * feature moves channels all the time it never does, and then the view is
-   * still once no feature is settling (the camera has arrived).
+   * feature moves channels on purpose it doesn't, and then the view is still
+   * once no feature is settling (the camera has arrived).
    */
   afterRender(now: number, settled: boolean): void {
     const still = this.list.some((f) => f.moving?.() === true) ? !this.settling() : settled

@@ -386,9 +386,10 @@ function frame(now: number, dt: number): void {
   if (sceneVisible) sceneLayer.render()
 
   // anchored labels: project after render() so matrices are fresh. Reveal on
-  // settle — but an idle slide's joints sweep forever and never settle, so on
-  // idle slides fall back to camera-settle (spec §4: "camera settle + anchored
-  // fade-in"); the label just tracks the still-moving node (§4.2, §5).
+  // settle — but an idle slide's joints sweep forever and never settle, nor do
+  // a trajectory's as it plays, so there fall back to camera-settle (spec §4:
+  // "camera settle + anchored fade-in"); the label just tracks the still-moving
+  // node (§4.2, §5).
   features.afterRender(now, settled)
   busyMark.update(sceneManager.busy || mediaJoins > 0, now)
   // live plots sample here; t origin is arbitrary (window scrolls relatively)

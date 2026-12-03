@@ -30,6 +30,11 @@ export function advanceTime(clock: TimeClock, dt: number, duration: number, dwel
   }
 }
 
+/** whether `c` falls in one of pingPong's dwells, where it holds an end and the joints rest */
+export function inDwell(c: number, duration: number, dwell: number): boolean {
+  return c < dwell || (c >= dwell + duration && c < 2 * dwell + duration)
+}
+
 /** ping-pong s(t) for one profile: hold q₀, forward leg, hold q_f, reverse leg */
 export function pingPong(prof: TimeScaling, c: number, duration: number, dwell: number): { s: number; v: number } {
   if (c < dwell) return { s: 0, v: 0 }

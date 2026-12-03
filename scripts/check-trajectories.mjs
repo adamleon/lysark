@@ -13,6 +13,8 @@
 //   slide doesn't set, also when a slide without a scene came between;
 // - a trajectory plays: the joints get their playback once eased to the start,
 //   a profile moves them by itself, and the path slider moves them;
+// - a profile's anchored label shows, with a dwell (the motion settles in it)
+//   and without one (it never settles: once the camera has arrived);
 // - the toggle swaps which robot of agilus-duo is the ghost;
 // - leaving a trajectory's slide for one without a scene frees its playback
 //   and traces;
@@ -155,6 +157,21 @@ try {
   const moves = (xs) => new Set(xs.map((x) => x?.toFixed(3))).size > 2
   let xs = await run()
   check(moves(xs), 'profile: joint_1 moves by itself', xs)
+  /** whether the shown slide's anchored label shows within 4 s */
+  const revealed = () =>
+    page
+      .waitForFunction(() => document.querySelector('.anchor-label.revealed') !== null, null, { timeout: 4000 })
+      .then(() => true)
+      .catch(() => false)
+  check(await revealed(), 'profile: the anchored label shows, as the motion settles in the dwell')
+
+  // without a dwell the motion never settles; the label shows once the camera has arrived
+  await show('no-dwell')
+  check(await playing(), 'no-dwell: joint_1 gets its playback')
+  xs = await run()
+  const settled = await page.evaluate(() => window.__lysark.motion.settled())
+  check(moves(xs) && !settled, "no-dwell: joint_1 moves by itself, and the motion isn't settled", [xs, settled])
+  check(await revealed(), 'no-dwell: the anchored label shows all the same')
 
   // a slide without a scene frees the playback and the traces
   await show('between')

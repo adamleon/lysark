@@ -17,7 +17,7 @@ A feature (`src/engine/features.ts`) does its work at a few fixed points. Each p
 | `frame(now, dt)` | each frame, before the motion is stepped: setpoints and playback set here are what the motion reads this frame |
 | `afterMotion(now, dt)` | after the motion, before the render: the camera follows joints that have moved |
 | `afterRender(now, still)` | after the render, so the scene's positions are fresh: the labels are placed here |
-| `moving()` | the feature moves channels all the time (idle), so the motion never settles |
+| `moving()` | the feature moves channels on purpose (idle all the time, a trajectory as it plays), so the motion doesn't settle meanwhile |
 | `settling()` | the feature hasn't arrived yet (the camera in flight): the loop keeps going |
 
 The engine's three features:
@@ -63,8 +63,15 @@ A frame (`src/main.ts`) runs in this order: `frame` for each feature, the motion
 ## Still
 
 The labels wait until the view is still. Normally that is once the motion has settled. While a
-feature moves channels all the time (idle), the motion never settles, so the view counts as
-still once no feature is settling, which means once the camera has arrived.
+feature moves channels on purpose, the motion doesn't settle, so the view counts as still once
+no feature is settling, which means once the camera has arrived. Idle moves its channels all
+the time. A trajectory moves its joints while it plays (`auto`, or `time` while the transport
+runs), and rests in its dwells, on the path widget (`slider`) and while the transport is paused.
+So the labels of a trajectory with a dwell show as before, as the motion settles in its first
+dwell; only if the camera is still flying then do they show as it arrives, where before they
+waited for the next dwell. One with `dwell: 0` never rests: its labels show once the camera has
+arrived, where before they never showed. The PDF export waits for the motion to settle, or 4 s at most, and this doesn't change
+that: `moving()` only decides when the labels show.
 
 ## Widgets by type
 
@@ -112,7 +119,8 @@ compile half) (docs/robotics.md).
   lecture run by the slide engine, the scene manager and the features, across a scene boundary
   and back (`idle.test.ts`),
   the slide engine entering a slide once, before its widgets (`slide-engine.test.ts`), the
-  widget builders (`widgets.test.ts`), and the trajectory's timing, samples and playback
+  widget builders (`widgets.test.ts`), and the trajectory's timing, samples and playback, and
+  when its slide's labels show, with and without a dwell, over 6 s of frames
   (`src/robotics/trajectory/trajectory.test.ts`).
 - The check lecture `test/course/lectures/trajectories`: a slide for each kind of trajectory
   and each robotics widget. `scripts/check-trajectories.mjs` steps through it in a browser and

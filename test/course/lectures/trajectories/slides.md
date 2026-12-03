@@ -6,8 +6,8 @@ id: title
 Engine CI builds this lecture, runs `lysark check` on it, and runs `scripts/check-trajectories.mjs`,
 which looks at what each slide's trajectory, idle and widgets do as the lecture runs. Every way a
 trajectory can run is here: a slider in joint space and in task space with both traces, a time
-profile on its own, and two profiles compared on agilus-duo, with each of the six robotics
-widgets.
+profile on its own, with a dwell and without one, and two profiles compared on agilus-duo, with
+each of the six robotics widgets.
 
 ---
 id: idle
@@ -101,6 +101,28 @@ anchored:
     content: "$x_e$"
 ---
 ## A cubic profile, on its own
+
+---
+id: no-dwell
+scene: agilus
+layout: graph
+camera:
+  lookAt: [-1.1, 0.55, 0]
+  offset: [0.6, 1.5, 3.2]
+trajectory:
+  profile: cubic
+  duration: 1.4
+  dwell: 0
+  from: { joint_1: -1.5, joint_2: -0.5, joint_3: 1.3, joint_4: 0.0, joint_5: 0.7, joint_6: 0.0 }
+  to:   { joint_1:  1.5, joint_2: -1.6, joint_3: 0.4, joint_4: 0.0, joint_5: 1.3, joint_6: 0.0 }
+anchored:
+  - anchor: tool0
+    offset: [24, -16]
+    content: "$x_e$"
+---
+## A profile without a dwell
+
+It never rests, so the motion never settles: the label shows once the camera has arrived.
 
 ---
 id: between
