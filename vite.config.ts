@@ -82,8 +82,9 @@ export default defineConfig(({ command, mode }) => {
     base: './',
     publicDir: false,
     cacheDir: join(COURSE_ROOT, 'node_modules', '.vite'),
-    // the scene catalogue first: the other plugins compile slides, which asks it (vite-plugin-scenes.ts)
-    // and `lysark/api` is this engine's own src/api.ts wherever the importer is (vite-plugin-api.ts)
+    // the scene catalogue before the plugins that compile slides, which ask it (vite-plugin-scenes.ts);
+    // `lysark/api` is this engine's own src/api.ts wherever the importer is (vite-plugin-api.ts, which
+    // only sets config, so its place doesn't matter)
     plugins: editor
       ? [
           apiPlugin({ engineRoot: ENGINE_ROOT }),

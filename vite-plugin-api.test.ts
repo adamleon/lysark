@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createServer, type Plugin } from 'vite'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { apiPlugin } from './vite-plugin-api'
 
 /** writes the files under `root` */
@@ -51,7 +51,28 @@ async function ids(engineRoot: string, courseRoot: string, plugins: Plugin[]): P
 }
 
 describe('lysark/api in the dev server (vite-plugin-api.ts)', () => {
-  const tmp = mkdtempSync(join(tmpdir(), 'lysark-api-'))
+  // made before the tests run, not as the file is read, so a run that skips them leaves nothing
+  let tmp: string
+  // the usual case: the course installed the engine (npm install github:…#tag copies it)
+  let installedCourse: string
+  let installedEngine: string
+  // the engine's own checkout run on a course that has its own installed engine (lysark-v2.md section 4)
+  let checkout: string
+  let otherCourse: string
+
+  beforeAll(() => {
+    tmp = mkdtempSync(join(tmpdir(), 'lysark-api-'))
+    installedCourse = join(tmp, 'installed')
+    installedEngine = join(installedCourse, 'node_modules', 'lysark')
+    files(installedCourse, COURSE_FILES)
+    files(installedEngine, ENGINE_FILES)
+    checkout = join(tmp, 'engine')
+    otherCourse = join(tmp, 'other')
+    files(checkout, ENGINE_FILES)
+    files(otherCourse, COURSE_FILES)
+    files(join(otherCourse, 'node_modules', 'lysark'), ENGINE_FILES)
+  })
+
   // the case without the plugin pre-bundles the course's copy, and that holds its files for a
   // moment after the server has closed
   afterAll(async () => {
@@ -64,19 +85,6 @@ describe('lysark/api in the dev server (vite-plugin-api.ts)', () => {
       }
     }
   }, 15_000)
-
-  // the usual case: the course installed the engine (npm install github:…#tag copies it)
-  const installedCourse = join(tmp, 'installed')
-  const installedEngine = join(installedCourse, 'node_modules', 'lysark')
-  files(installedCourse, COURSE_FILES)
-  files(installedEngine, ENGINE_FILES)
-
-  // the engine's own checkout run on a course that has its own installed engine (lysark-v2.md section 4)
-  const checkout = join(tmp, 'engine')
-  const otherCourse = join(tmp, 'other')
-  files(checkout, ENGINE_FILES)
-  files(otherCourse, COURSE_FILES)
-  files(join(otherCourse, 'node_modules', 'lysark'), ENGINE_FILES)
 
   it('gives the course the engine’s own copy when the engine is installed in the course', async () => {
     const { course, engine } = await ids(installedEngine, installedCourse, [apiPlugin({ engineRoot: installedEngine })])

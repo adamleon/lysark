@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as three from 'three'
+import ts from 'typescript'
 import * as api from './api'
 import apiText from './api.ts?raw'
 
@@ -46,28 +47,26 @@ const TYPES = [
 ]
 
 /**
- * the names api.ts exports, as values and as types only, from its text (types
- * leave nothing at run time to list), and every `export` that isn't one of the
- * two forms read here (`export * as X from`, `export [type] { ... } from`): one
- * such as `export type * from` or an `export interface` would add names this
- * can't list, so api.ts is to use these two forms only
+ * the names api.ts exports, as values and as types only, read with
+ * TypeScript's parser (types leave nothing at run time to list), and every
+ * statement that isn't one of the two forms read here (`export * as X from`,
+ * `export [type] { ... } from`), wherever it sits on its line: one such as
+ * `export type * from` or an `export interface` would add names this can't
+ * list, so api.ts holds these two forms and nothing else
  */
 function exported(text: string): { values: string[]; types: string[]; unread: string[] } {
   const values: string[] = []
   const types: string[] = []
-  const read = new Set<number>()
-  for (const m of text.matchAll(/^export \* as (\w+) from '[^']+'/gm)) {
-    values.push(m[1])
-    read.add(m.index)
+  const unread: string[] = []
+  const file = ts.createSourceFile('api.ts', text, ts.ScriptTarget.Latest)
+  for (const statement of file.statements) {
+    const reexport = ts.isExportDeclaration(statement) && statement.moduleSpecifier ? statement : undefined
+    const clause = reexport?.exportClause
+    if (reexport && clause && ts.isNamespaceExport(clause) && !reexport.isTypeOnly) values.push(clause.name.text)
+    else if (reexport && clause && ts.isNamedExports(clause)) {
+      for (const element of clause.elements) (reexport.isTypeOnly || element.isTypeOnly ? types : values).push(element.name.text)
+    } else unread.push(statement.getText(file))
   }
-  for (const m of text.matchAll(/^export (type )?\{([^}]*)\} from '[^']+'/gm)) {
-    read.add(m.index)
-    for (const raw of m[2].split(',').map((s) => s.trim()).filter(Boolean)) {
-      const name = raw.replace(/^type /, '').split(/\s+as\s+/).pop()!
-      ;(m[1] || raw.startsWith('type ') ? types : values).push(name)
-    }
-  }
-  const unread = [...text.matchAll(/^export\b.*$/gm)].filter((m) => !read.has(m.index)).map((m) => m[0])
   return { values: values.sort(), types: types.sort(), unread }
 }
 
@@ -84,6 +83,10 @@ describe('lysark/api', () => {
     expect(exported(text)).toEqual({ values: ['T', 'a'], types: ['B', 'C', 'E'], unread: [] })
     for (const other of ["export type * from './x'", "export * from './x'", 'export interface X {}', 'export type X = number', 'export const x = 1']) {
       expect(exported(`${other}\n`).unread, other).toEqual([other])
+      // not at the start of its line: indented, after a comment, or second on a line
+      expect(exported(`  ${other}\n`).unread, other).toEqual([other])
+      expect(exported(`/* a note */ ${other}\n`).unread, other).toEqual([other])
+      expect(exported(`export { a } from './a'; ${other}\n`), other).toEqual({ values: ['a'], types: [], unread: [other] })
     }
   })
 

@@ -37,9 +37,10 @@ its shape is promised with that value anyway, and naming it lets code write it d
 
 `src/api.test.ts` pins these names, so adding, removing or renaming one fails it until the list
 is changed too, and the list's change is the reminder of which tag the release needs. It reads
-the names from `api.ts`'s text, which therefore uses only two forms, `export * as X from` and
-`export [type] { … } from`; any other `export` there (`export type * from`, an
-`export interface`) fails the test, since it could add names the test can't list.
+the names from `api.ts` with TypeScript's parser, and `api.ts` therefore holds only two forms,
+`export * as X from` and `export [type] { … } from`; any other statement there
+(`export type * from`, an `export interface`), wherever it sits on its line, fails the test,
+since it could add names the test can't list.
 
 `THREE` is the engine's own three.js. Code that takes three.js from the API draws with the
 three.js the engine was tested with, and its objects are the ones the engine's renderer knows;
@@ -83,8 +84,10 @@ The step's other tests: `stays-out.test.ts` now follows re-exports (`export … 
 name `lysark/api`, and reads the statements with TypeScript's parser rather than a pattern, so
 a compile half that took a value from the API would be seen to bring three.js along. The
 compile half takes types only from it, and its values from the internal door. (Taking a value
-from `lysark/api` by name there also fails at once in Node: the build's config loader leaves the
-name to Node, which can't load `src/api.ts`.) The boundary test also fails on an
+from `lysark/api` by name there also fails at once in Node: the build's config loader resolves
+the name itself, to this engine's `src/api.ts`, and leaves that file to Node, which can't run
+it: Node 20 doesn't load `.ts`, and Node 24 strips the types but can't resolve the file's
+extensionless imports, such as `./engine/pid`.) The boundary test also fails on an
 `import.meta.glob` in robotics' code, which could reach any engine file unseen.
 
 ## The versioning rule

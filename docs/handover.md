@@ -233,8 +233,10 @@ agent trying to refute it, found nothing wrong in the runtime or the compiler's 
   pre-bundling, and a test runs a dev server on a stand-in engine to show one copy;
 - the tests of the API's name, its pinned names and the stays-out rule didn't test all they
   claimed; each now fails when its rule is broken (checked by breaking it);
-- a scene that failed to build for a slide passed over on the way to another was put in the
-  panel's banner as the next slide's error; the slide engine now only says so in the console;
+- a scene that fails to build for a slide passed over on the way to another is put in the
+  panel's banner as the next slide's error, and the failed change of scene leaves the next slide
+  shown wrong; a first fix in the slide engine only hid it, and was dropped on review; the fix
+  is a proposal below (a failed change of scene), as it is unreachable until course scenes;
 - docs: the type-check proposal's sizes (35 MB, not 28), the channel-name proposal put back in
   the list below (it went with the anchor bullet), and three wrong pointers.
 
@@ -913,6 +915,24 @@ Proposals (not built):
   a word today (since v2.13.2 the runtime warns about every other such name). Today a wrong name
   only warns in the browser's console, which the panel doesn't show. It turns a warning into a
   build error, so it is the author's call.
+- From the review of the panel's errors (2026-12-03), a failed change of scene. When the scene of
+  a slide fails to build, `SceneManager.doTransition` (src/engine/scene-manager.ts) has already
+  put the old scene's last picture over the canvas and put the old scene away, and nothing
+  undoes either: the picture stays over the canvas (over a scene built later too, until the page
+  reloads), and a next slide without a scene isn't counted as crossing a boundary, so the old
+  scene's frame stays behind its text and the debug panel keeps the old scene's sliders. When a
+  faster navigation overtook the failing one, the editor panel also names the failure after the
+  slide the deck went on to (`errorSlide`, src/editor/panel-banner.ts). Fix: the scene manager
+  removes the picture, hides the canvas and makes the next transition a boundary when a scene
+  fails to come in, then rethrows; the slide engine marks an overtaken navigation's failure with
+  its slide, so the banner leaves it out and VS Code still hears of it. Unreachable today: the
+  engine's scenes build at once, a lecture's models load without ever failing (`activate`
+  catches it), and the objects added after them are checked by the compiler first, so nothing
+  fails after a wait long enough for a second key; a scene whose build waits and can fail (the
+  API's `SceneModule.build` may return a promise, step 17's course scenes) makes it reachable,
+  so it belongs in step 17 at the latest. A first fix that only
+  caught the overtaken navigation's failure in the slide engine was dropped: the next slide
+  stayed broken and nothing said why.
 - From the trajectory fixes (2026-12-03): none of robotics' six widgets checks that its `label`
   is text, so `label: 2024` compiles to a number and a mapping shows "[object Object]"; the
   described `plot` widget checks it (`type: text`). Fix: require a string in
@@ -1096,7 +1116,7 @@ keep it green.
 
 See [step-1-split.md](step-1-split.md) for the full `lysark` command.
 
-- `npm run dev` — preview the demo · `npm test` — vitest (**825**) · `npm run typecheck`
+- `npm run dev` — preview the demo · `npm test` — vitest (**824**) · `npm run typecheck`
   (src/ for the page, then `tsconfig.node.json`: the root plugins, `vite.config.ts` and the root
   tests, with Node's types) (a worktree under `.claude/worktrees/` adds its own copy of the tests to the count; leave it
   out with `npx vitest run --exclude ".claude/**"`)
