@@ -131,7 +131,7 @@ export interface TrajectorySpec {
   dwell: number
 }
 
-declare module '../engine/slide-types' {
+declare module '../api' {
   interface WidgetSpecs {
     curve: CurveWidgetSpec
     path: PathWidgetSpec

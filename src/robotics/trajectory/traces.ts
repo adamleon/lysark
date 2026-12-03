@@ -1,6 +1,5 @@
-import * as THREE from 'three'
+import { sceneColor, THREE } from '../../api'
 import type { TrajectorySpec } from '../types'
-import { sceneColor } from '../../scene/scene-color'
 import type { IkSolver } from '../ik'
 
 /**

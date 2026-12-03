@@ -1,7 +1,5 @@
-import { isFiniteNumber, isMapping } from '../compiler/checks'
-import type { CompileModule } from '../compiler/modules'
-import type { SlideKeyContext } from '../compiler/slide-keys'
-import type { WidgetSpec } from '../engine/slide-types'
+import type { WidgetSpec } from '../api'
+import { type CompileModule, isFiniteNumber, isMapping, type SlideKeyContext } from '../api-internal'
 import type { TrajectorySpec } from './types'
 import { PROFILES, type ProfileName } from './time-scaling'
 

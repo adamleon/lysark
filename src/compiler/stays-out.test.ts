@@ -32,11 +32,15 @@ function resolveImport(from: string, rel: string): string | undefined {
   return [base, `${base}.ts`, `${base}.js`].find((path) => SOURCES.has(path))
 }
 
-/** each module's value imports (not type-only): packages by name, src files by path */
+/**
+ * each module's value imports (not type-only): packages by name, src files by
+ * path. A re-export counts as an import: `lysark/api` (src/api.ts) hands out
+ * three.js and the engine's parts that way (docs/api.md)
+ */
 function importsOf(path: string): { packages: string[]; files: string[] } {
   const packages: string[] = []
   const files: string[] = []
-  for (const m of SOURCES.get(path)!.matchAll(/^import\s+(type\s+)?(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/gm)) {
+  for (const m of SOURCES.get(path)!.matchAll(/^(?:import|export)\s+(type\s+)?(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/gm)) {
     const [, typeOnly, spec] = m
     // a stylesheet (katex/dist/katex.min.css) is CSS, not the package's code
     if (typeOnly || /\.css(\?|$)/.test(spec)) continue
@@ -87,7 +91,7 @@ describe('the compiler stays out of the lecture file', () => {
     const compileSide = [...SOURCES.keys()].filter((path) => path === 'compiler/compile-slides.ts' || /^[^/]+\/compile\.ts$/.test(path))
     expect(compileSide).toContain('robotics/compile.ts')
     expect(compileSide.map((path) => leadsTo(path, PAGE_PACKAGES)?.join(' -> ') ?? null)).toEqual(compileSide.map(() => null))
-    expect(leadsTo('robotics/ik.ts', PAGE_PACKAGES)).toEqual(['robotics/ik.ts', 'three'])
+    expect(leadsTo('robotics/ik.ts', PAGE_PACKAGES)).toEqual(['robotics/ik.ts', 'api.ts', 'three'])
   })
 
   it('finds the way when there is one', () => {

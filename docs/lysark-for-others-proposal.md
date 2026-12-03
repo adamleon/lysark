@@ -316,6 +316,9 @@ same, `lysark check`, and the editor checks in Chromium and Firefox.
     the stage's lights and the pendulum's parts on tokens; a check lecture in engine CI.*
 16. **The public API** (a day or more): `lysark/api`, the versioning rule, and how course code is
     type-checked.
+    *Built 2026-12-03 (docs/api.md): `lysark/api` and the internal door, robotics through them,
+    the names pinned, the versioning rule. How course code is type-checked is proposed there
+    (declarations for the API, `typescript` and `@types/three` in the course), for the author.*
 17. **Course scenes** (several days), with `lysark check` freeing and counting everything a
     course scene can create, and the model size limits for course scene assets.
 18. **Course widgets, then course and lecture scripts** (several days each).

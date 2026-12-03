@@ -1160,9 +1160,11 @@ and step 14's registries ([registries.md](registries.md)) on 2026-12-02, release
 v2.18.0 (the author's yes, 2026-12-02: "tag it and go for step 15"); robotics is now a module
 and general code doesn't import it. The author's questions from 2026-11-30 are answered (YAML
 theme, one course setting file, yes to the media `blob:`). Step 15's named looks
-([looks.md](looks.md)) are built on 2026-12-02 and not tagged. Next: step 16, the public API,
-after the author has seen the looks; the proposals steps 12 to 15 raised wait for the author's
-call. A media limit above 100 MB waits
+([looks.md](looks.md)) are built on 2026-12-02, the proposals steps 13 and 14 raised on
+2026-12-03, and step 16's public API ([api.md](api.md)) on 2026-12-03; none of it is tagged yet.
+Next: step 17, course scenes, which rests on the rule that a course repo may hold code (still
+"proposed" in lysark-v2.md section 8), and on the author's choice of how course code is
+type-checked (api.md). A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of

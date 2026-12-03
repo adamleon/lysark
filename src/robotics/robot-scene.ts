@@ -1,4 +1,4 @@
-import type { SceneInstance } from '../engine/scene-types'
+import type { SceneInstance } from '../api'
 import type { IkSolver } from './ik'
 
 /**

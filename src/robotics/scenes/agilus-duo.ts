@@ -1,10 +1,5 @@
-import * as THREE from 'three'
-import { sceneColor } from '../../scene/scene-color'
-import { PID } from '../../engine/pid'
-import { PidChannel } from '../../engine/motion-system'
-import type { GainDefaults, SceneInstance, SceneModule } from '../../engine/scene-types'
+import { buildStage, disposeSceneGraph, type GainDefaults, PID, PidChannel, sceneColor, type SceneInstance, type SceneModule, THREE } from '../../api'
 import { parseAgilusRobot, type AgilusRobot } from './agilus'
-import { buildStage, disposeSceneGraph } from '../../scenes/stage'
 
 /**
  * Two overlaid KUKA agilus robots for the time-scaling comparison slide: robot 0

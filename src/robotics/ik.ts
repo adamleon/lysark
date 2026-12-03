@@ -1,4 +1,4 @@
-import * as THREE from 'three'
+import { THREE } from '../api'
 
 /**
  * Numeric position-only inverse kinematics for the Lin/MoveL demo (spec: task-

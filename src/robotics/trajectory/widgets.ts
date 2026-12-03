@@ -1,5 +1,4 @@
-import type { WidgetBuilders } from '../../overlay/widgets'
-import { createSlider } from '../../overlay/widgets/slider'
+import { createSlider, type WidgetBuilders } from '../../api'
 import type { RobotScene } from '../robot-scene'
 import { createCompare } from '../widgets/compare-curve'
 import { createCurve } from '../widgets/curve'

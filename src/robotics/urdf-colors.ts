@@ -1,4 +1,4 @@
-import * as THREE from 'three'
+import { THREE } from '../api'
 
 /**
  * Reads a URDF's material colours as the sRGB they are written in. A URDF's

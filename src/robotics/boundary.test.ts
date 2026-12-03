@@ -40,8 +40,41 @@ function crossings(): string[] {
   return [...found].sort()
 }
 
+/**
+ * Robotics' side of the line (docs/api.md): its code reaches the engine only
+ * through the public door, src/api.ts (`lysark/api`), and the internal one,
+ * src/api-internal.ts, for its compile and editor halves; course code will have
+ * the public door alone. Its tests may build the engine's parts directly (a
+ * motion system, the features) to run robotics as the page does.
+ */
+const DOORS = ['api.ts', 'api-internal.ts']
+
+/** 'robotics/x.ts -> engine/y.ts' for each relative import (or type merge) from robotics' code to the engine past the doors */
+function reaches(): string[] {
+  const found = new Set<string>()
+  for (const { path, text } of SOURCES) {
+    if (!path.startsWith('robotics/') || /\.test\.ts$/.test(path)) continue
+    const dir = path.split('/').slice(0, -1).join('/')
+    for (const m of text.matchAll(/(?:\bfrom|\bimport|\bdeclare module)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
+      const target = joinPath(dir, m[1].replace(/\?.*$/, ''))
+      const file = /\.[a-z]+$/i.test(target) ? target : `${target}.ts`
+      if (!file.startsWith('robotics/') && !DOORS.includes(file)) found.add(`${path} -> ${file}`)
+    }
+  }
+  return [...found].sort()
+}
+
 describe('the robotics line', () => {
   it('general code imports robotics only where the list says', () => {
     expect(crossings()).toEqual([...ALLOWED].sort())
+  })
+
+  it('robotics reaches the engine only through its doors', () => {
+    expect(reaches()).toEqual([])
+  })
+
+  it('sees robotics’ imports of the doors (the scan above reads them)', () => {
+    const arm = SOURCES.find((s) => s.path === 'robotics/scenes/arm.ts')!
+    expect(arm.text).toMatch(/from '\.\.\/\.\.\/api'/)
   })
 })

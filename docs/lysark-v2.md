@@ -684,6 +684,11 @@ author's yes (2026-12-02): steps 12 to 14, robotics as a module; the extension s
   counts the shader programs a scene leaves. The 3D view reads its colours so three.js can, and
   the scenes' lights and the pendulum's parts take theirs from tokens. A check lecture for the
   looks runs in engine CI: [looks.md](looks.md). Not tagged.
+- 16 (2026-12-03): the public API. `lysark/api` (`src/api.ts`, an `exports` entry) is the door
+  for code outside the engine core, with the engine's own three.js; robotics reaches the engine
+  only through it and an internal door for its compile and editor halves, and a test holds it
+  to that. The exported names are pinned by a test, and the versioning rule is written down.
+  How course code is type-checked is a proposal for the author: [api.md](api.md).
 
 ## 7. Postponed
 

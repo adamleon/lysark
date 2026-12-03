@@ -1,5 +1,5 @@
-import type * as THREE from 'three'
-import type { EditorModule, ToolDrag } from '../editor/modules'
+import type { THREE } from '../api'
+import type { EditorModule, ToolDrag } from '../api-internal'
 import type { IkSolver } from './ik'
 
 /**

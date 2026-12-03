@@ -95,9 +95,16 @@ export default defineConfig(({ command, mode }) => {
             ? [viteSingleFile({ removeViteModuleLoader: true, useRecommendedBuildConfig: true })]
             : []),
         ],
+    resolve: {
+      alias: [
+        // `lysark/api` (docs/api.md) is this engine's own src/api.ts wherever the importer
+        // sits, so a course's code and the engine share one copy of every engine module
+        { find: /^lysark\/api$/, replacement: join(ENGINE_ROOT, 'src', 'api.ts') },
+        ...(editor ? [{ find: 'virtual:lysark-deck', replacement: join(ENGINE_ROOT, 'src', 'editor', 'deck-from-source.ts') }] : []),
+      ],
+    },
     ...(editor
       ? {
-          resolve: { alias: { 'virtual:lysark-deck': join(ENGINE_ROOT, 'src', 'editor', 'deck-from-source.ts') } },
           // the scene meshes make one large chunk; it loads once, from the course site
           build: { rollupOptions: { input: join(ENGINE_ROOT, 'editor.html') }, chunkSizeWarningLimit: 8000 },
         }

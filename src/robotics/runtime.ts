@@ -1,4 +1,4 @@
-import type { EngineModule } from '../engine/modules'
+import type { EngineModule } from '../api'
 import { createTrajectory } from './trajectory/feature'
 import { addTrajectoryWidgets } from './trajectory/widgets'
 

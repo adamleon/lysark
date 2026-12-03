@@ -1,4 +1,4 @@
-import { inLanguage } from '../course/language.js'
+import { inLanguage } from '../api'
 
 /**
  * The robotics widgets' own words, in the course's language (lysark/course.yaml,

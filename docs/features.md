@@ -89,7 +89,8 @@ console says so, and `lysark check` fails on that.
 
 ## Modules
 
-A module (`src/engine/modules.ts`) has a name and an `install(host)` function. The host gives it
+A module (`src/engine/modules.ts`, in `lysark/api` as `EngineModule`, [api.md](api.md)) has a
+name and an `install(host)` function. The host gives it
 the features, the widget builders, the 3D world (for things a feature draws in it) and the loop's
 wake. Robotics is the first module (`src/robotics/runtime.ts`). It adds the trajectory feature
 (`src/robotics/trajectory/`) and the widgets that read it: `curve`, `path`, `toggle`,

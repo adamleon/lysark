@@ -1,5 +1,5 @@
 import uPlot from 'uplot'
-import { themeColor, themeFont } from '../../theme'
+import { themeColor, themeFont } from '../../api'
 import { words } from '../words'
 
 /**

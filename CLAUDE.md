@@ -55,5 +55,8 @@ Section numbers refer to docs/lysark-design.md.
   `src/theme.ts` when they draw, never at import time, or the print theme breaks (lysark-v2.md
   step 2). New code adds a token rather than a colour literal; the scenes' lights and materials
   read theirs with `sceneColor()` from `src/scene/scene-color.ts`.
+- `lysark/api` (`src/api.ts`) is versioned by the engine's tags: removing, renaming or changing
+  an export is a major tag, adding one a minor tag (docs/api.md). Robotics reaches the engine
+  only through it and `src/api-internal.ts`.
 - The slide compiler never reads files; it reports what it needs and the caller reads them, so it
   can also run in the browser (lysark-v2.md section 5, design rules).

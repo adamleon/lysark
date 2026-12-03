@@ -1,4 +1,4 @@
-import * as THREE from 'three'
+import { buildStage, disposeSceneGraph, type GainDefaults, PID, PidChannel, type SceneInstance, type SceneModule, THREE } from '../../api'
 import URDFLoader from 'urdf-loader'
 import { ColladaLoader } from 'three/addons/loaders/ColladaLoader.js'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -10,11 +10,7 @@ import link3Dae from '../assets/agilus/link_3.dae?raw'
 import link4Dae from '../assets/agilus/link_4.dae?raw'
 import link5Dae from '../assets/agilus/link_5.dae?raw'
 import link6Dae from '../assets/agilus/link_6.dae?raw'
-import { PID } from '../../engine/pid'
-import { PidChannel } from '../../engine/motion-system'
-import type { GainDefaults, SceneInstance, SceneModule } from '../../engine/scene-types'
 import { createIkSolver, type IkSolver } from '../ik'
-import { buildStage, disposeSceneGraph } from '../../scenes/stage'
 
 // visual meshes are Collada XML text (imported ?raw), keyed by basename so the
 // URDF's `../meshes/.../link_1.dae` references resolve from memory — no fetch,

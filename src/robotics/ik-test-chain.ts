@@ -1,4 +1,4 @@
-import * as THREE from 'three'
+import { THREE } from '../api'
 
 /**
  * For tests only: a robot shaped like src/assets/arm.urdf (a turn about z at

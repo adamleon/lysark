@@ -1,6 +1,6 @@
 import uPlot from 'uplot'
 import { PROFILES, type ProfileName, type TimeScaling } from '../time-scaling'
-import { themeColor, themeFont } from '../../theme'
+import { themeColor, themeFont } from '../../api'
 import { words } from '../words'
 
 /**
