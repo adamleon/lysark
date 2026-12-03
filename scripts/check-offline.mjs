@@ -27,6 +27,61 @@ const SHADOW_PROGRAMS = ['MeshDepthMaterial', 'MeshDistanceMaterial']
  */
 const SECOND_THREE = /Multiple instances of Three\.js being imported/
 /**
+ * Runs in the page before its own scripts: counts the WebGL objects alive in
+ * the page, of each kind, by wrapping the context's create and delete calls.
+ * three.js's own counts (renderer.info) know only the geometries and textures
+ * it made for materials; this sees every buffer, texture, framebuffer,
+ * renderbuffer, program, shader, vertex array, query, sampler, transform
+ * feedback and sync object, whoever made it (a course scene's render target,
+ * say, or three.js for an object the sweep doesn't know).
+ */
+function countGlObjects() {
+  const kinds = [
+    ['Buffer', 'buffers'],
+    ['Texture', 'textures'],
+    ['Framebuffer', 'framebuffers'],
+    ['Renderbuffer', 'renderbuffers'],
+    ['Program', 'programs'],
+    ['Shader', 'shaders'],
+    ['VertexArray', 'vertex arrays'],
+    ['Query', 'queries'],
+    ['Sampler', 'samplers'],
+    ['TransformFeedback', 'transform feedbacks'],
+  ]
+  const live = new Map(kinds.map(([, name]) => [name, new Set()]))
+  live.set('sync objects', new Set())
+  const wrap = (proto, create, remove, set) => {
+    const make = proto[create]
+    const free = proto[remove]
+    if (typeof make !== 'function' || typeof free !== 'function') return
+    proto[create] = function (...args) {
+      const object = make.apply(this, args)
+      if (object) set.add(object)
+      return object
+    }
+    proto[remove] = function (object, ...rest) {
+      set.delete(object)
+      return free.call(this, object, ...rest)
+    }
+  }
+  for (const context of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
+    if (!context) continue
+    for (const [kind, name] of kinds) wrap(context.prototype, `create${kind}`, `delete${kind}`, live.get(name))
+    wrap(context.prototype, 'fenceSync', 'deleteSync', live.get('sync objects'))
+  }
+  window.__lysarkGlObjects = () => Object.fromEntries([...live].map(([name, set]) => [name, set.size]))
+}
+
+/** a count of WebGL objects, as a line says it: "1 texture, 2 framebuffers" (the kinds are countGlObjects') */
+function glObjects(counts) {
+  const one = { queries: 'query' }
+  const said = Object.entries(counts)
+    .filter(([, n]) => n > 0)
+    .map(([kind, n]) => `${n} ${n === 1 ? (one[kind] ?? kind.replace(/s$/, '').replace(/s objects$/, ' object')) : kind}`)
+  return said.length > 0 ? said.join(', ') : 'none'
+}
+
+/**
  * Runs in the page before its own scripts: when the deck exposes
  * window.__lysark (src/main.ts, before the first frame is drawn), notes how
  * many geometries and textures three.js holds on the GPU, and its shader
@@ -43,7 +98,7 @@ function recordGpuAtStart() {
       const info = next?.sceneLayer?.renderer?.info
       if (info?.memory && !window.__lysarkGpuAtStart) {
         const programs = (info.programs ?? []).map((program) => program.type)
-        window.__lysarkGpuAtStart = { geometries: info.memory.geometries, textures: info.memory.textures, programs }
+        window.__lysarkGpuAtStart = { geometries: info.memory.geometries, textures: info.memory.textures, programs, gl: window.__lysarkGlObjects?.() }
       }
     },
   })
@@ -150,6 +205,7 @@ export async function checkOffline(file) {
       requests.push(`${req.method()} ${url}`)
     })
 
+    await page.addInitScript(countGlObjects)
     await page.addInitScript(recordGpuAtStart)
     try {
       await page.goto(fileUrl, { waitUntil: 'load' })
@@ -242,8 +298,10 @@ export async function checkOffline(file) {
 
     // GPU memory (lysark-design.md §4.1): every scene has now been shown and put
     // away; on a slide without a scene, three.js must hold no more geometries
-    // or textures than before the first scene, or src/scene/dispose.ts left one
-    let gpu = { ok: true, line: 'GPU memory: not checked (no slide without a scene)' }
+    // or textures than before the first scene, or src/scene/dispose.ts left one;
+    // and the page no more WebGL objects of any kind, whoever made them
+    // (docs/course-scenes.md, "Freed and counted")
+    let gpu = { ok: true, lines: ['GPU memory: not checked (no slide without a scene)'] }
     if (sceneless.length > 0) {
       const slide = sceneless[sceneless.length - 1]
       await page.evaluate((n) => window.__lysark.engine.goTo(n, 'forward'), slide)
@@ -254,7 +312,12 @@ export async function checkOffline(file) {
         const lut = window.__lysarkThreeLut
         return {
           start: window.__lysarkGpuAtStart,
-          now: { geometries: memory.geometries, textures: memory.textures, programs: (programs ?? []).map((program) => program.type) },
+          now: {
+            geometries: memory.geometries,
+            textures: memory.textures,
+            programs: (programs ?? []).map((program) => program.type),
+            gl: window.__lysarkGlObjects?.(),
+          },
           lut: lut !== undefined && renderer.properties.has(lut) ? 1 : 0,
         }
       })
@@ -269,15 +332,27 @@ export async function checkOffline(file) {
       const programsLeft = left.filter((type) => !SHADOW_PROGRAMS.includes(type))
       const memorySame = start !== undefined && now.geometries === start.geometries && now.textures === start.textures + lut
       const was = start ? `${start.geometries} geometries, ${start.textures} textures, ${start.programs.length} shader programs` : 'not recorded'
+      // the WebGL objects alive now that weren't before the first scene, of each kind, but for
+      // three.js's own lighting table and the shadow map's programs, which the line above names
+      const allowed = { textures: lut, programs: shadows }
+      const glLeft = Object.fromEntries(
+        Object.entries(now.gl ?? {}).map(([kind, n]) => [kind, Math.max(0, n - (start?.gl?.[kind] ?? 0) - (allowed[kind] ?? 0))]),
+      )
+      const glSame = start?.gl !== undefined && now.gl !== undefined && Object.values(glLeft).every((n) => n === 0)
       gpu = {
-        ok: memorySame && programsLeft.length === 0,
-        line:
+        ok: memorySame && programsLeft.length === 0 && glSame,
+        lines: [
           `GPU memory on slide ${slide + 1} (no scene), after every scene: ${now.geometries} geometries, ${now.textures} textures, ` +
-          `${now.programs.length} shader programs (before the first scene: ${was}` +
-          `${lut ? "; three.js's own lighting table since: 1 texture" : ''}` +
-          `${shadows ? `; the shadow map's own programs since: ${shadows}` : ''})` +
-          `${memorySame ? '' : ' — a scene left GPU memory behind'}` +
-          `${programsLeft.length ? ` — scenes left shader programs behind: ${programsLeft.join(', ')}` : ''}`,
+            `${now.programs.length} shader programs (before the first scene: ${was}` +
+            `${lut ? "; three.js's own lighting table since: 1 texture" : ''}` +
+            `${shadows ? `; the shadow map's own programs since: ${shadows}` : ''})` +
+            `${memorySame ? '' : ' — a scene left GPU memory behind'}` +
+            `${programsLeft.length ? ` — scenes left shader programs behind: ${programsLeft.join(', ')}` : ''}`,
+          now.gl === undefined
+            ? 'WebGL objects: not counted (the page made no WebGL context the check could see)'
+            : `WebGL objects left behind by the scenes, of every kind: ${glObjects(glLeft)}` +
+              `${glSame ? '' : ' — something a scene made is still on the GPU, which the sweep (src/scene/dispose.ts) did not free (docs/course-scenes.md, "Freed and counted")'}`,
+        ],
       }
     }
 
@@ -300,7 +375,7 @@ export async function checkOffline(file) {
         ? [`scenes as described: ${[...compared].map(([name, problems]) => `${name} ${problems.length === 0 ? 'yes' : 'no'}`).join(', ')}`]
         : []),
       ...[...compared].flatMap(([name, problems]) => problems.map((problem) => `  ${name}: ${problem}`)),
-      gpu.line,
+      ...gpu.lines,
       ...(secondThree.length > 0
         ? ['three.js: two copies in the file, the engine\'s and another; a course scene that imports three must get the engine\'s (docs/course-scenes.md)']
         : []),

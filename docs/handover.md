@@ -415,6 +415,20 @@ scene makes; size limits for a course scene's files; type-checking course code.
   `test/failing-course`, whose `broken` scene waits 400 ms and fails; its broken slide has a
   joint, a camera, a label, a slider and a plot, all left out without another error. The engine's
   camera, labels, idle, trajectory and widgets already did nothing without a scene.
+- Part 3, its first half, freed and counted ([course-scenes.md](course-scenes.md), "Freed and
+  counted"): `disposeSceneGraph` frees what every kind of three.js object holds (sprites;
+  instanced meshes' buffers, by their `dispose` event, not `dispose()`, which drops the morph
+  texture's CPU data; skinned meshes' bone textures; batched meshes' and lights' textures, as
+  textures an object holds itself; shadow materials; uniform arrays and structs), keeping the CPU
+  data. `lysark check` counts every WebGL object by wrapping the context's create and delete
+  calls (`countGlObjects`), and fails when a slide without a scene has more than before the first
+  scene, but for three's lighting table and the shadow map's programs; measured on the demo and
+  every test course lecture first, which matched exactly. The count found a three.js 0.185 bug:
+  a point light's shadow depth (a `CubeDepthTexture`) is never deleted, a texture each time the
+  scene is shown; `freePointShadowDepths` deletes it through the renderer before the sweep. The
+  test course's `parts` scene has one of every kind, drawn, in `every-scene`. Decided on the
+  way: a render target a scene keeps outside its graph isn't freed (the check fails on it), and a
+  hook for one is a proposal for when a lecture needs it.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**

@@ -3,8 +3,10 @@
 Step 17 of [lysark-for-others-proposal.md](lysark-for-others-proposal.md), its first part, built
 2026-12-03: a course can have 3D scenes of its own, beside the engine's, and its lectures use them
 as they use the engine's. Its second part, the same day: a scene that fails doesn't stop the deck
-(below, "A scene that fails"). Writing lectures still needs nothing installed; writing a scene
-needs a clone of the course with Node, as `lysark dev` does.
+(below, "A scene that fails"). Its third part: the deck frees what any of a course scene's objects
+holds on the GPU, and `lysark check` counts every WebGL object left (below, "Freed and
+counted"). Writing lectures still needs nothing installed; writing a scene needs a clone of the
+course with Node, as `lysark dev` does.
 
 ## Where they are
 
@@ -129,6 +131,48 @@ no picture and no label of the scene before, nothing else failing, the next slid
 failing at once, another scene after it shown as usual, a faster key past the failing slide, and
 `lysark check` and the PDF export stopping on it.
 
+## Freed and counted
+
+The deck holds one scene's GPU resources at a time (lysark-design.md §4.1). When it leaves a scene,
+the engine's sweep (`disposeSceneGraph`, src/scene/dispose.ts) frees what the scene's objects hold
+on the GPU and keeps the rest, so the scene comes back at once. A course's scene can have any of
+three.js's objects, so the sweep frees what each kind holds:
+
+- meshes (instanced, skinned and batched ones too), lines, points and sprites: their geometries
+  and materials, and the materials a mesh's shadow draws with (`customDepthMaterial`,
+  `customDistanceMaterial`);
+- every texture a material holds, under whatever name, and a shader's in its uniforms, also in an
+  array or a struct;
+- the textures an object holds itself (an instanced mesh's morph texture, a batched mesh's
+  matrices and colours, a spot light's `map`) and a skeleton's bones;
+- an instanced mesh's matrices and colours, and each light's shadow map;
+- a point light's shadow depth, which three.js 0.185 never frees itself (it makes the texture
+  outside its own bookkeeping): the scene manager deletes it just before the sweep.
+
+**`lysark check` counts every WebGL object in the page**, of every kind (buffers, textures,
+framebuffers, renderbuffers, programs, shaders, vertex arrays, queries, samplers, transform
+feedbacks, sync objects), by wrapping the WebGL context's create and delete calls. On a slide
+without a scene, once every scene has been shown and put away, each count must be what it was
+before the first scene, but for three.js's own lighting table (a texture) and the programs its
+shadow map keeps. three.js's own counts, which the check compared before, know only the
+geometries and textures it made for materials: an instanced mesh's buffers, or the point light's
+shadow depth, left behind showed only in the new count. The check says what is left: "WebGL
+objects left behind by the scenes, of every kind: 2 buffers — something a scene made is still on
+the GPU, which the sweep did not free".
+
+What isn't in the scene's graph, the sweep can't find: a render target a scene keeps for a picture
+of its own, say. The check fails on it. A scene that needs one would need a hook to free it when
+the deck leaves the scene; that is a proposal for when a lecture needs it. One leftover the check
+can't tell apart: the shadow map keeps a program for each kind of object it draws, by the
+material types `MeshDepthMaterial` and `MeshDistanceMaterial`, so a scene's own depth material of
+those types, left behind, would pass as one of them. The sweep frees those
+(src/scene/dispose.test.ts).
+
+The test course's second scene, `parts` (test/course/lysark/scenes/parts.ts), has one of every
+kind, each drawn, and a slide in the `every-scene` lecture, which engine CI checks. Tried both
+ways: without the instanced mesh's buffers freed, the check fails on "2 buffers"; without the
+point light's shadow depth deleted, on "2 textures", one for each time the check shows the scene.
+
 ## In the builds
 
 - **The lecture file** imports only the scenes its slides run, the engine's from the engine and
@@ -137,11 +181,11 @@ failing at once, another scene after it shown as usual, a faster key past the fa
   the engine's: course CI publishes it as before.
 - **`lysark dev`** starts afresh when a description in `lysark/scenes/` changes, comes or goes, or
   a scene's `.ts` comes or goes; a change in a scene's code loads the page again.
-- **Engine CI** builds the test course's `every-scene` lecture, which now has a slide for `cart`,
-  with the engine installed as a course installs it, and `lysark check` compares `cart` with its
-  description and counts what it leaves on the GPU. `lysark dev` is checked on that lecture too,
-  so the course's scene code is served in dev, and the editor runtime built in the test course is
-  checked to have `cart`.
+- **Engine CI** builds the test course's `every-scene` lecture, which has a slide for `cart` and
+  one for `parts`, with the engine installed as a course installs it, and `lysark check`
+  compares each with its description and counts what they leave on the GPU. `lysark dev` is
+  checked on that lecture too, so the course's scene code is served in dev, and the editor runtime
+  built in the test course is checked to have `cart`.
 
 ## Messages
 
@@ -153,7 +197,8 @@ lecture's scene files nor a scene of the engine's or the course's".
 
 ## Still to come in step 17
 
-- `lysark check` freeing and counting everything a course scene can make, not only what the
-  engine's scenes make.
+- `lysark check` counting what else a scene can leave behind or break: a frame loop of its own
+  on a slide without a scene, timers and listeners, objects outside its root, text drawn into a
+  texture.
 - Size limits for the files (models, meshes) a course's scene brings with it.
 - Type-checking a course's scene code, with declarations for `lysark/api`.

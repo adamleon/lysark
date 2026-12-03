@@ -1,0 +1,5 @@
+# The test course's second scene, one of every kind of object a course scene can have (parts.ts
+# beside it, docs/course-scenes.md, "Freed and counted"): what slides can name in it.
+joints:
+  bend: { min: -0.8, max: 0.8 }
+anchors: [tip]

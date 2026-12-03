@@ -68,6 +68,12 @@ that throws, leaves its slide shown without the scene, with a note saying why
 build that returns a promise must settle within them (one that returns its scene at once is
 never timed). A minor tag: the types are unchanged, and a scene that worked works as it did.
 
+From engine v2.22.0 `disposeSceneGraph` frees what every kind of three.js object holds on the
+GPU, not only meshes, lines and points: sprites, instanced, skinned and batched meshes, shadow
+materials, textures in uniform arrays and structs, and those an object holds itself
+([course-scenes.md](course-scenes.md), "Freed and counted"). A minor tag: it frees more, and
+keeps the CPU data as it did.
+
 `THREE` is the engine's own three.js. Code that takes three.js from the API draws with the
 three.js the engine was tested with, and its objects are the ones the engine's renderer knows;
 a course doesn't install three.js itself. Robotics takes it from the API too.

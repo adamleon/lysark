@@ -719,8 +719,13 @@ extension stays 0.4.4.
   saying why, rather than the scene before's picture over an empty view; it isn't tried again
   until the page loads again; `lysark check` and the PDF export stop on it; engine CI checks it
   on a course of its own, `test/failing-course`: [course-scenes.md](course-scenes.md), "A scene
-  that fails". The rest of step 17 (freeing and counting what a course scene makes, its files'
-  size limits, type-checking) follows, each its own part.
+  that fails".
+- 17, its third part, first half (2026-12-03): the sweep frees what every kind of three.js object
+  holds on the GPU, and `lysark check` counts every WebGL object left on a slide without a scene,
+  which found a three.js 0.185 leak (a point light's shadow depth) the engine now frees; the test
+  course's `parts` scene has one of every kind: [course-scenes.md](course-scenes.md), "Freed and
+  counted". The rest of step 17 (what else a scene can leave behind, its files' size limits,
+  type-checking) follows, each its own part.
 
 ## 7. Postponed
 

@@ -99,6 +99,23 @@ anchored:
 ## cart, the test course's own
 
 ---
+id: parts
+scene: parts
+joints:
+  bend: 0.5
+camera:
+  lookAt: tip
+anchored:
+  - anchor: tip
+    offset: [16, -16]
+    content: tip
+---
+## parts, one of every kind of object
+
+Each holds something on the GPU, which the sweep frees when the deck leaves the scene
+(docs/course-scenes.md, "Freed and counted").
+
+---
 id: end
 ---
 ## Without a scene

@@ -130,7 +130,8 @@ Full evidence and the framework comparison table are in `docs/archive/lysark-des
   build the new one, fade the snapshot out.
 - **Suspend (leaving a scene):** serialize dynamic state — joint positions and velocities, widget
   values — to a plain object; free all GPU resources; detach the graph from the renderer. Never
-  keep two scenes' GPU resources alive simultaneously (`renderer.info` asserts this in tests).
+  keep two scenes' GPU resources alive simultaneously (`renderer.info` asserts this in tests, and
+  `lysark check` counts every WebGL object left on a slide without a scene: v2 step 17).
   (M4 deviation from the original "camera pose" item: camera pose is deliberately *not*
   serialized — boundary re-entry resolves the destination slide's camera spec against the scene's
   default framing instead, which is deterministic where restoring a presenter-orbited pose would

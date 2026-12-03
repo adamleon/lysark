@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { sceneColor } from '../scene/scene-color'
 import type { SceneLayer } from '../scene/scene-layer'
-import { disposeSceneGraph } from '../scene/dispose'
+import { disposeSceneGraph, freePointShadowDepths } from '../scene/dispose'
 import { addObjects } from '../scene/objects'
 import type { ModelLoader, SceneObject } from './object-types'
 import type { MotionSystem } from './motion-system'
@@ -209,7 +209,9 @@ export class SceneManager {
       this.motion.remove(`${id}.${name}`)
     }
     this.layer.hide(instance.root)
-    // GPU-only sweep; the CPU graph is retained for near-instant re-entry (§4.1)
+    // GPU-only sweep; the CPU graph is retained for near-instant re-entry (§4.1),
+    // and first what three.js itself never frees (a point light's shadow depth)
+    freePointShadowDepths(instance.root, this.layer.renderer)
     disposeSceneGraph(instance.root)
     this.activeInstance = null
     this.activeId = undefined

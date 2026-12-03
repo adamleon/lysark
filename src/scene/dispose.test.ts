@@ -1,7 +1,7 @@
 import * as THREE from 'three'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { SceneObject } from '../engine/object-types'
-import { disposeSceneGraph } from './dispose'
+import { disposeSceneGraph, freePointShadowDepths } from './dispose'
 import { binaryStl, glb, glbEdits } from './model-test-files.js'
 import { parseModel } from './models'
 import { buildObject } from './objects'
@@ -133,5 +133,108 @@ describe('disposeSceneGraph', () => {
     disposeSceneGraph(root)
     expect([...count.values()]).toEqual([1, 1, 1, 1, 1, 1])
     expect(light.shadow.map).toBeNull()
+  })
+
+  it("deletes a point light's shadow depth texture, which three.js 0.185 never does, before the sweep", () => {
+    const bulb = new THREE.PointLight()
+    bulb.castShadow = true
+    bulb.shadow.map = new THREE.WebGLCubeRenderTarget(1)
+    // three types a render target's depth texture as a flat one; a point light's is a cube
+    ;(bulb.shadow.map as { depthTexture: unknown }).depthTexture = new THREE.CubeDepthTexture(1)
+    const lamp = new THREE.DirectionalLight()
+    lamp.castShadow = true
+    lamp.shadow.map = new THREE.WebGLRenderTarget(1, 1)
+    lamp.shadow.map.depthTexture = new THREE.DepthTexture(1, 1)
+    const root = new THREE.Group()
+    root.add(bulb, lamp)
+    // what the renderer knows of each texture, as three keeps it
+    const gl = { cube: {} as WebGLTexture, flat: {} as WebGLTexture }
+    const known = new Map<unknown, { __webglTexture: WebGLTexture }>([
+      [bulb.shadow.map.depthTexture, { __webglTexture: gl.cube }],
+      [lamp.shadow.map.depthTexture, { __webglTexture: gl.flat }],
+    ])
+    const deleteTexture = vi.fn()
+    const renderer = {
+      properties: { has: (object: unknown) => known.has(object), get: (object: unknown) => known.get(object) },
+      getContext: () => ({ deleteTexture }),
+    } as unknown as THREE.WebGLRenderer
+
+    freePointShadowDepths(root, renderer)
+    // the cube's only: three frees a flat depth texture itself
+    expect(deleteTexture.mock.calls).toEqual([[gl.cube]])
+    // a light that hasn't drawn its shadow yet, and a scene without lights, have none
+    expect(() => freePointShadowDepths(new THREE.Group().add(new THREE.PointLight()), renderer)).not.toThrow()
+  })
+
+  it("frees what a course scene's other objects hold, each once, and keeps their CPU data (docs/course-scenes.md)", () => {
+    const texture = () => new THREE.DataTexture(new Uint8Array(4), 1, 1)
+    const root = new THREE.Group()
+
+    // a sprite: its geometry (three's own, shared by every sprite) and material
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture() }))
+    // an instanced mesh with colours and a morph texture, and a mesh whose shadow has its own materials
+    const instanced = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(), 2)
+    instanced.setColorAt(0, new THREE.Color(1, 0, 0))
+    instanced.morphTexture = texture()
+    const shadowed = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial())
+    const depthMaterial = new THREE.MeshDepthMaterial({ alphaMap: texture() })
+    shadowed.customDepthMaterial = depthMaterial
+    shadowed.customDistanceMaterial = new THREE.MeshDistanceMaterial()
+    // a skinned mesh, whose bones three keeps as a texture once it has drawn it
+    const bone = new THREE.Bone()
+    const skinned = new THREE.SkinnedMesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial())
+    skinned.add(bone)
+    skinned.bind(new THREE.Skeleton([bone]))
+    skinned.skeleton.computeBoneTexture()
+    // a batched mesh, which holds its matrices (and colours) as textures
+    const batched = new THREE.BatchedMesh(1, 24, 36, new THREE.MeshStandardMaterial())
+    batched.setColorAt(batched.addInstance(batched.addGeometry(new THREE.BoxGeometry())), new THREE.Color(0, 1, 0))
+    // a spot light that throws a picture, and a shader whose uniforms hold textures in an array and a struct
+    const spot = new THREE.SpotLight()
+    spot.map = texture()
+    const shader = new THREE.ShaderMaterial({
+      uniforms: {
+        maps: { value: [texture(), texture()] },
+        layer: { value: { map: texture(), tint: new THREE.Color() } },
+        layers: { value: [{ map: texture() }] },
+      },
+    })
+    root.add(sprite, instanced, shadowed, skinned, batched, spot, new THREE.Mesh(new THREE.BufferGeometry(), shader))
+
+    const uniforms = shader.uniforms as Record<string, { value: unknown }>
+    const [maps, layer, layers] = [uniforms.maps.value, uniforms.layer.value, uniforms.layers.value] as [
+      THREE.Texture[],
+      { map: THREE.Texture },
+      Array<{ map: THREE.Texture }>,
+    ]
+    const boneTexture = skinned.skeleton.boneTexture!
+    const batchedTextures = Object.values(batched).filter((value) => (value as THREE.Texture | null)?.isTexture) as THREE.Texture[]
+    expect(batchedTextures.length).toBe(3) // matrices, indirect, colours
+    const count = disposals(
+      sprite.geometry,
+      sprite.material,
+      sprite.material.map!,
+      instanced.morphTexture,
+      depthMaterial,
+      depthMaterial.alphaMap!,
+      shadowed.customDistanceMaterial,
+      boneTexture,
+      ...batchedTextures,
+      spot.map,
+      ...maps,
+      layer.map,
+      layers[0].map,
+    )
+    const instanceBuffers = vi.fn()
+    instanced.addEventListener('dispose', instanceBuffers)
+
+    disposeSceneGraph(root)
+    expect([...count.values()].every((n) => n === 1)).toBe(true)
+    expect(instanceBuffers).toHaveBeenCalledOnce()
+    // the CPU data stays, for three to upload again when the scene comes back
+    expect(instanced.morphTexture).not.toBeNull()
+    expect(instanced.instanceColor).not.toBeNull()
+    expect(skinned.skeleton.boneTexture).toBe(boneTexture)
+    expect(Object.values(batched).filter((value) => (value as THREE.Texture | null)?.isTexture)).toEqual(batchedTextures)
   })
 })

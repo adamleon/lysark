@@ -81,6 +81,16 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
         anchors: ['cart', 'stop'],
         parents: ['cart'],
       },
+      {
+        name: 'parts',
+        path: 'lysark/scenes/parts.yaml',
+        course: true,
+        joints: [{ name: 'bend', min: -0.8, max: 0.8 }],
+        channels: [],
+        anchors: ['tip'],
+        // no parents: in its description, so every anchor is one
+        parents: ['tip'],
+      },
     ])
     // a course without the folder has none, and so has the engine, which is the course without one
     expect(courseScenes(join(TEST_COURSE, 'lectures'))).toEqual([])
@@ -157,6 +167,7 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
       ['pendulum', 'src/scenes/pendulum.yaml'],
       ['arm', 'lysark/scenes/arm.yaml'],
       ['cart', 'lysark/scenes/cart.yaml'],
+      ['parts', 'lysark/scenes/parts.yaml'],
     ])
     expect(replaced).toEqual(['arm'])
 
@@ -189,7 +200,7 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
       const load = plugin.load as (id: string) => string
       expect(load(`\0${SCENES_MODULE}`)).toContain(`import scene4 from ${JSON.stringify(slash(join(TEST_COURSE, 'lysark', 'scenes', 'cart.ts')))}`)
       expect(load(`\0${SCENES_MODULE}`)).toContain(`"cart": scene4`)
-      expect(sceneNames()).toEqual(['agilus', 'agilus-duo', 'arm', 'cart', 'pendulum'])
+      expect(sceneNames()).toEqual(['agilus', 'agilus-duo', 'arm', 'cart', 'parts', 'pendulum'])
       const engine = { engineRoot: '/engine', courseRoot: '/course' }
       expect(sceneCodePath(sceneDescription('cart')!, engine)).toBe('/course/lysark/scenes/cart.ts')
       expect(sceneCodePath(sceneDescription('arm')!, engine)).toBe('/engine/src/robotics/scenes/arm.ts')
