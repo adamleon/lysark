@@ -29,7 +29,12 @@ The engine's three features:
 - **anchored** (`src/features/anchored.ts`): the labels on a slide's anchors. They show once the
   view is still.
 - **idle** (`src/features/idle.ts`): `idle:` sweeps its channels' setpoints around the pose the
-  slide set. It is moving while it runs.
+  slide set. It is moving while it runs. Leaving the slide puts back the setpoints the sweep
+  started from, so the next slide's pose doesn't depend on how long the idle slide showed, and the
+  idle slide sweeps around its own pose when it is shown again. A joint the next slide sets (its
+  own joints, carried ones, or the scene's defaults, `slideJoints` in `src/engine/slide-engine.ts`)
+  keeps that slide's target. Why this happens at the next slide's start rather than at stop is
+  under the order, below.
 
 ## The order
 
@@ -43,6 +48,14 @@ shown. Idle therefore sweeps around this slide's pose, and a trajectory's widget
 trajectory already running. It happens on every slide, with a scene or without, so nothing the
 slide before left behind stays. A slide shown again, a reveal step, or a navigation that a
 faster one overtook doesn't enter anything.
+
+So a feature's `stop` runs after the next slide's joints are set, and, when the next slide is in
+another scene or none, after the scene was put away (its state saved for when it comes back). A
+feature that hands back what it changed has to allow for both, as idle does: its `stop` only notes
+the setpoints each channel it swept is owed, and the next `start` with that channel's scene gives
+them back, except to a channel that slide sets. Within a scene that is the very next slide. Across
+a boundary it is the first slide in that scene again, after the scene's saved state, which has
+the sweep's last setpoints, has been restored.
 
 A frame (`src/main.ts`) runs in this order: `frame` for each feature, the motion step,
 `afterMotion` for each, the render, then `afterRender` for each.
@@ -95,13 +108,16 @@ compile half) (docs/robotics.md).
 
 ## Checks
 
-- Unit tests: the hook's order and the still rule (`features.test.ts`), idle (`idle.test.ts`),
+- Unit tests: the hook's order and the still rule (`features.test.ts`), idle on its own and in a
+  lecture run by the slide engine, the scene manager and the features, across a scene boundary
+  and back (`idle.test.ts`),
   the slide engine entering a slide once, before its widgets (`slide-engine.test.ts`), the
   widget builders (`widgets.test.ts`), and the trajectory's timing, samples and playback
   (`src/robotics/trajectory/trajectory.test.ts`).
 - The check lecture `test/course/lectures/trajectories`: a slide for each kind of trajectory
   and each robotics widget. `scripts/check-trajectories.mjs` steps through it in a browser and
-  checks the widgets, the traces, idle, the playback, the path slider and the toggle. Engine CI
+  checks the widgets, the traces, idle and that leaving it puts its setpoints back (the slide
+  `after-idle`), the playback, the path slider and the toggle. Engine CI
   builds it, checks it and runs the probe.
 
 ## What comes later

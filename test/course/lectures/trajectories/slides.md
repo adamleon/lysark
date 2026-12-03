@@ -15,6 +15,8 @@ scene: agilus
 camera:
   lookAt: tool0
   offset: [1.5, 0.7, 1.5]
+joints:
+  joint_4: -0.3
 idle:
   joint_1: { amp: 0.5, freq: 0.07 }
   joint_4: { amp: 0.7, freq: 0.09, phase: 3.0 }
@@ -24,6 +26,17 @@ anchored:
     content: "$x_e$"
 ---
 ## Idle
+
+---
+id: after-idle
+scene: agilus
+joints:
+  joint_4: 0.3
+---
+## After idle
+
+Idle swept joint_1 and joint_4 around -0.3. This slide sets joint_4 to 0.3, which it keeps, and
+neither it nor the scene sets joint_1, so leaving idle puts joint_1 back where idle found it.
 
 ---
 id: joint-space

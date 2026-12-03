@@ -546,8 +546,8 @@ From engine v2.8.0.
   A joint you moved is written to two decimals, inside its limits. One you didn't keeps the value
   the slide gives it (or the scene's), or the limit if that value is outside it. A joint that
   neither the slide nor the scene sets is written where the robot holds it, to two decimals (after
-  an `idle:` slide, wherever the idle left it). The panel then says which other slides change with
-  the save.
+  an `idle:` slide, where the idle found it: leaving that slide puts its setpoints back,
+  docs/features.md). The panel then says which other slides change with the save.
 
   A save that would leave the slides with an error is refused, and the panel says why. For
   example, joints can't be added to a mapping pose that is one end of a trajectory, since both ends

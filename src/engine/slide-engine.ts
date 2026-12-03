@@ -178,8 +178,7 @@ export class SlideEngine {
     }
 
     // joints: scene defaults ⊕ cumulative declared targets (spec §4.3)
-    const joints = { ...scene.defaults.joints, ...slide.effective.joints }
-    for (const [name, value] of Object.entries(joints)) {
+    for (const [name, value] of Object.entries(slideJoints(slide, scene))) {
       const channel = channelNamed(scene.channels, name)
       if (!channel) {
         console.warn(`slide '${slide.id}': unknown joint channel '${name}'`)
@@ -189,6 +188,16 @@ export class SlideEngine {
     }
     // the camera's view is merged the same way, by the camera feature (src/features/camera.ts)
   }
+}
+
+/**
+ * The joints a slide sets on its scene's channels when it is entered: the
+ * scene's defaults, then the slide's cumulative declared targets over them
+ * (spec §4.3). A joint neither names stays where it is. Idle reads it too, to
+ * put back only the setpoints the slide leaves alone (src/features/idle.ts).
+ */
+export function slideJoints(slide: CompiledSlide, scene: SceneInstance): Record<string, number> {
+  return { ...scene.defaults.joints, ...slide.effective.joints }
 }
 
 export type { WidgetSpec }

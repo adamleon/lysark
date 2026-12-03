@@ -9,7 +9,8 @@
 // - every widget the slide has is on the page (a widget whose builder gives up
 //   is left out without an error: a joints graph without samples, say);
 // - the traces: both on the two slider slides, none anywhere else;
-// - idle moves its joints' setpoints;
+// - idle moves its joints' setpoints, and leaving it puts back those the next
+//   slide doesn't set, also when a slide without a scene came between;
 // - a trajectory plays: the joints get their playback once eased to the start,
 //   a profile moves them by itself, and the path slider moves them;
 // - the toggle swaps which robot of agilus-duo is the ghost;
@@ -73,6 +74,7 @@ try {
         wanted: L.engine.current.widgets.length,
         traces: L.sceneLayer.scene.getObjectByName('trace-layer').children.length,
         joint1: joint('joint_1'),
+        joint4: joint('joint_4'),
         ghost1: joint('ghost_joint_1'),
         robot0Scale: L.sceneManager.active?.root.children[0]?.scale.x ?? null,
       }
@@ -84,6 +86,10 @@ try {
       .then(() => true)
       .catch(() => false)
 
+  // where idle will find joint_1, which no slide sets: where the scene is built with it
+  await show('after-idle')
+  const found = (await state()).joint1?.setpoint
+
   // idle: the setpoints move, the label is there
   await show('idle')
   let a = await state()
@@ -93,6 +99,23 @@ try {
   check(a.traces === 0, 'idle: no traces', a.traces)
   const labels = () => page.evaluate(() => document.querySelectorAll('.anchor-label').length)
   check((await labels()) === 1, 'idle: the anchored label is built', await labels())
+
+  // leaving idle puts joint_1 back where idle found it, and joint_4 keeps the next slide's 0.3
+  // (idle swept it around its own slide's -0.3); the same after a slide without a scene, which
+  // puts the scene away with idle's setpoints
+  await show('after-idle')
+  a = await state()
+  check(a.joint1?.setpoint === found && a.joint4?.setpoint === 0.3, 'after-idle: joint_1 is back where idle found it, joint_4 at the slide\'s 0.3', [found, a.joint1?.setpoint, a.joint4?.setpoint])
+  await show('idle')
+  await page.waitForTimeout(700)
+  await show('title')
+  await show('after-idle')
+  a = await state()
+  check(
+    a.joint1?.setpoint === found && a.joint4?.setpoint === 0.3,
+    'after-idle, by way of the title: joint_1 is back where idle found it, joint_4 at the slide\'s 0.3',
+    [found, a.joint1?.setpoint, a.joint4?.setpoint],
+  )
 
   // a slider in joint space, then in task space
   for (const id of ['joint-space', 'task-space']) {
