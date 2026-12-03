@@ -281,6 +281,22 @@ marker, which now shows time, sits near the start of a leg in either picture. Pa
   - delete the merged branch `baneplanlegging-lecture` and the worktree `modest-volhard-d22092`
     (local only; its commit is replaced on main, config and docs/typecheck.md).
 
+**The author's answers (2026-12-03, morning)** to that list, recorded in lysark-v2.md
+section 8:
+- course code: a course may hold scene, widget and script code; the author's own code stays in
+  the engine repo, written against `lysark/api` as a course's would be ("exposing api needed as
+  if users could have made it for their course"). Robotics' compile and editor halves, the two
+  files that still use the internal door, are the list of what a course can't do yet (api.md,
+  "What a course can't do yet"), and `boundary.test.ts` holds that list;
+- the type-check way was left to me: declarations for the API in the engine, `typescript` and
+  `@types/three` in a course that wants its code checked, built with step 17 (api.md);
+- yes to three.js in the versioning rule (api.md, CLAUDE.md);
+- yes to the dependency updates (below);
+- yes to holding a playing trajectory's end in the PDF: built (features.md, "In the PDF";
+  `EngineHost.printing` in the API).
+
+The choices made overnight stand (no answer), and the proposals below are still open.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
@@ -938,13 +954,11 @@ Proposals (not built):
   of slides is at minimum priority.
 - From step 3: in the panel, change slides with history.replaceState instead of a new
   `#n` entry, so browser Back in github.dev doesn't step through preview slides.
-- From the export race's fix (2026-12-03): a trajectory that plays again after its `dwell`
-  settles during the dwell, so the PDF's picture is taken 0.15 s (the settle) and 0.55 s (the
-  reveal) into it; with a dwell near 0.7 s, as the trajectories lecture's `profile` page has, it
-  lands where the next play starts, and two exports differ (the robot and the curve's marker,
-  0.3-0.9 % of the page). Fix: on a trajectory slide the export waits for playback to reach the
-  end of a play, or the trajectory feature holds its end pose while the PDF is taken. Which one
-  shows what a lecturer wants on paper is the author's call.
+- From the trajectory's hold in the PDF (2026-12-03): an `idle:` slide is still photographed
+  wherever its sweep is after the export's 4 s wait, so its page differs between exports, as a
+  looping trajectory's did. Idle could hold where its sweep started (the setpoints it found) in
+  the print theme, through the same `printing` flag (features.md, "In the PDF"). Not built: the
+  author's yes was for trajectories.
 - From step 13: a task-space comparison would copy the first robot into the ghost (one IK
   solution for both tracks); unreachable today, as agilus-duo has no IK.
 - From v2.13.1, left when the anchor check was built (2026-12-03): check a slide's channel names
@@ -1309,9 +1323,9 @@ theme, one course setting file, yes to the media `blob:`). Step 15's named looks
 2026-12-03, and step 16's public API ([api.md](api.md)) on 2026-12-03, released together as
 engine v2.19.0 (2026-12-03, on the author's "Tag and push as you feel"; the extension stays
 0.4.4, and the course stays on v2.14.1 until the author moves it).
-Next: step 17, course scenes, which rests on the rule that a course repo may hold code (still
-"proposed" in lysark-v2.md section 8), and on the author's choice of how course code is
-type-checked (api.md). A media limit above 100 MB waits
+The author answered step 16's list on 2026-12-03 (above). Next: step 17, course scenes, with
+the declarations for type-checking course code (api.md) and the fix for a failed change of
+scene (proposals below) built with it. A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of
