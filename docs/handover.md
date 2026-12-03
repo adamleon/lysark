@@ -202,6 +202,27 @@ dev dependency, which courses don't install (`--omit=dev`), and `tsconfig.node.j
 `vite-plugin-*.ts`, `vite.config.ts` and the root tests; `npm run typecheck` and engine CI run
 both configs. It found no error.
 
+**The step 13 and 14 proposals, built (2026-12-03):** each its own commit with its note, checked
+by the unit tests, the check lectures and the browser gate (engine CI's checks, check-dev and
+the demo PDF twice):
+- the anchor names slides and views use are checked by the build, with the line, the closest
+  name and the list (docs/scene-files.md, "Anchor names are checked too");
+- leaving an `idle:` slide puts back the setpoints its sweep started from, at the next slide's
+  start in that scene, except for channels that slide sets (docs/features.md, idle and "The
+  order"); the check lecture's `after-idle` slide checks it;
+- a trajectory with `dwell: 0` shows its labels once the camera has arrived: the trajectory
+  feature reports `moving()` while it plays (docs/features.md, "Still");
+- the trajectory's small bugs: the curve's and the comparison's markers show the time along the
+  leg, under `time` and `auto`; the joints graph's marker shows s under `time` too; the
+  comparison toggle starts afresh on every slide, and the scene shows the first robot solid; and
+  `compare`'s `label` is its title (docs/features.md, "The trajectory's widgets"). The task-space
+  comparison's ghost stays a proposal: it is unreachable;
+- the running deck's errors show in the panel's banner with the slide they happened on, and the
+  frame loop says each slide's errors again (docs/editor-host.md, "The banner").
+
+The choices made on the way, and the PDF changes they bring, are on the author's list for the
+morning, with step 16.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
@@ -859,33 +880,6 @@ Proposals (not built):
   of slides is at minimum priority.
 - From step 3: in the panel, change slides with history.replaceState instead of a new
   `#n` entry, so browser Back in github.dev doesn't step through preview slides.
-- From v2.13.1: check anchor names at build time. A string `lookAt` (a slide's `camera:`, a
-  named view) and each `anchored:` entry's `anchor` must name an anchor of the slide's scene:
-  the engine scene's anchors in its description (for a scene file, those of its `base`)
-  plus the scene file's object names. Otherwise the build fails with the line, the closest name
-  and the list, as an unknown view or pose does. A view is checked in its own file
-  (src/compiler/scene-files.ts), a slide against the scene it names (compile-slides.ts); the
-  compiler has all it needs (`SceneFile.base`, `SceneFile.objects`, `sceneDescription()`). Why: today
-  a misspelled anchor only warns in the browser console, which the panel doesn't show; the
-  camera just doesn't move there, or the label stays hidden. In the panel the build error would
-  show in its red box. No lecture breaks: the demo uses end_effector, grip (an object), bob and
-  tool0, and Baneplanlegging uses tool0. Like decision 8 it turns a warning into a build error,
-  so it is the author's call. The same check could cover channel names against the scene's
-  description (docs/scene-catalogue.md), once it is settled how to treat agilus-duo's `ghost_`
-  channels, which the description doesn't list. It would also catch `__proto__` as a name in `joints:` or `idle:`,
-  which the compiler drops without a word today (since v2.13.2 the runtime warns about every
-  other such name).
-- From v2.13.2: show the running deck's errors in the panel. An uncaught error in the panel's
-  page, such as a frame that throws, reaches VS Code only as an 8-second status-bar message
-  (runtime.ts's window `error` listener posts a non-fatal `lysark:error`; extension.ts shows it
-  with setStatusBarMessage), and the frame loop reports each message once a page, at most 20.
-  So an error thrown on every frame of one slide is said once, for 8 s; after that the slide
-  runs with the rest of each frame skipped (labels or plots stand still, say) and nothing on
-  screen says why, and the same message on a later slide isn't said again. Fix: the panel
-  shows a non-fatal error in its banner, with the slide it happened on, and the frame loop
-  forgets what it reported when the slide changes, so each slide's error is said once. Editor
-  runtime and engine only, no extension change; the author's call, because the banner is the
-  panel's one message line and the saves use it.
 - From the export race's fix (2026-12-03): a trajectory that plays again after its `dwell`
   settles during the dwell, so the PDF's picture is taken 0.15 s (the settle) and 0.55 s (the
   reveal) into it; with a dwell near 0.7 s, as the trajectories lecture's `profile` page has, it
@@ -893,23 +887,8 @@ Proposals (not built):
   0.3-0.9 % of the page). Fix: on a trajectory slide the export waits for playback to reach the
   end of a play, or the trajectory feature holds its end pose while the PDF is taken. Which one
   shows what a lecturer wants on paper is the author's call.
-- From step 13: `idle:` leaves its channels where it stopped (lysark-design.md §4.3 wants
-  navigation reversible). In the demo, agilus-intro idles joint_1 and joint_4, and the next slide
-  sets neither, so agilus-joint's pose and its camera depend on how long the idle slide ran; on
-  returning, idle centres on the drifted pose. Fix: idle's `stop()` (src/features/idle.ts) puts
-  back the setpoints it started from. agilus-joint's picture in the demo PDF changes.
-- From step 13: on a trajectory with `control: auto` or `time` and `dwell: 0`, anchored labels
-  never show: playback reports no error, so the motion settles on speed alone, which never
-  drops. Fix: the trajectory feature reports `moving()` while it plays, so labels show once the
-  camera has arrived, as on an idle slide. No lecture has such a slide today.
-- From step 13, smaller trajectory bugs, each its own small change:
-  - a `curve` widget's marker stays at 0 under `control: time`: the marker reads the path
-    parameter, which only `auto` and the path widget move;
-  - the comparison toggle's choice is reset only on a slide with a trajectory, so a `toggle`
-    on a slide without one starts with the choice the last trajectory slide left;
-  - `compare`'s `label` is checked and then dropped: the widget shows no title;
-  - a task-space comparison would copy the first robot into the ghost (one IK solution for both
-    tracks); unreachable today, as agilus-duo has no IK.
+- From step 13: a task-space comparison would copy the first robot into the ghost (one IK
+  solution for both tracks); unreachable today, as agilus-duo has no IK.
 
 The **framework** (M1–M7 + theme + Agilus mesh) is complete. On top of it, the
 **first real lecture** — *Baneplanlegging* (trajectory planning, AIS2105, Norwegian)
