@@ -10,7 +10,7 @@ import { addTrajectoryWidgets } from './trajectory/widgets'
 const robotics: EngineModule = {
   name: 'robotics',
   install(host) {
-    const trajectory = createTrajectory(host.world)
+    const trajectory = createTrajectory(host.world, host.printing)
     host.features.add(trajectory.feature)
     addTrajectoryWidgets(host.widgets, trajectory.state)
   },

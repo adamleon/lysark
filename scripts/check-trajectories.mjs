@@ -25,6 +25,9 @@
 //   before it was left at;
 // - leaving a trajectory's slide for one without a scene frees its playback
 //   and traces;
+// - in the PDF's print theme, a profile (with a dwell and without), a time
+//   profile and a comparison hold the end of their leg, settled, with their
+//   plots' markers at the end;
 //
 // and no console error or warning on the way (a joint a trajectory names that
 // the scene hasn't only warns), but three.js's note that the KUKA's meshes are
@@ -270,6 +273,43 @@ try {
   await show('end')
   a = await state()
   check(a.traces === 0 && a.joint1 === null, 'end: no traces, no scene', [a.traces, a.joint1])
+
+  // in the PDF's print theme a playing trajectory holds the end of its leg (docs/features.md):
+  // joint_1 at `to` (1.5), both robots of a comparison, the plots' markers at the right end, the
+  // motion settled; and it stays there, so the export's picture doesn't depend on when it is taken
+  const printed = await browser.newPage({ viewport: { width: 1280, height: 720 } })
+  printed.on('pageerror', (err) => messages.push(`pageerror (print): ${err.message}`))
+  await printed.addInitScript(() => (window.__LYSARK_THEME__ = 'print'))
+  await printed.goto(pathToFileURL(resolve(file)).href, { waitUntil: 'load' })
+  await printed.waitForFunction(() => !!window.__lysark, null, { timeout: 15000 })
+  for (const id of ['profile', 'no-dwell', 'time-markers', 'compare']) {
+    await printed.evaluate((id) => {
+      const L = window.__lysark
+      L.engine.goTo(L.engine.opts.slides.findIndex((s) => s.id === id), 'forward')
+    }, id)
+    await printed.waitForFunction(() => !window.__lysark.sceneManager.busy && !window.__lysark.engine.entering, null, { timeout: 15000 })
+    const settled = await printed
+      .waitForFunction(() => window.__lysark.motion.settled(), null, { timeout: 4000 })
+      .then(() => true)
+      .catch(() => false)
+    const seen = []
+    for (let i = 0; i < 4; i++) {
+      seen.push(
+        await printed.evaluate(() => {
+          const channels = window.__lysark.sceneManager.active?.channels ?? {}
+          const markers = [...document.querySelectorAll('.slide-content.shown .curve-marker')].map((m) =>
+            Number((parseFloat(m.style.left) / m.parentElement.clientWidth).toFixed(3)),
+          )
+          return { x: channels.joint_1?.playback?.x ?? null, ghost: channels.ghost_joint_1?.playback?.x ?? null, markers }
+        }),
+      )
+      await printed.waitForTimeout(400)
+    }
+    const held = seen.every((at) => at.x === 1.5 && (id !== 'compare' || at.ghost === 1.5) && at.markers.length > 0 && at.markers.every((m) => Math.abs(m - 1) < 0.01))
+    const same = seen.every((at) => JSON.stringify(at) === JSON.stringify(seen[0]))
+    check(settled && held && same, `print theme, ${id}: held at the end of the leg, settled, the markers at the end`, { settled, seen })
+  }
+  await printed.close()
 
   check(messages.length === 0, 'no console error or warning', messages)
 } finally {

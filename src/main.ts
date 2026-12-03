@@ -35,8 +35,8 @@ import course from 'virtual:lysark-course'
 setLanguage(course.language)
 document.documentElement.lang = course.language
 // before anything reads a colour (src/theme.ts); a course theme with base: light
-// turns on the light palette
-initTheme(course.palette)
+// turns on the light palette. The print theme is the PDF's, which the modules are told
+const printing = initTheme(course.palette) === 'print'
 
 // the box the deck is drawn in; the 3D view and the anchored labels follow its
 // size, not the window's (src/stage.ts, docs/stage.md)
@@ -109,7 +109,7 @@ const features = new Features({ wake: () => ensureTicking() })
 for (const feature of [cameraFeature, anchoredFeature, createIdle()]) features.add(feature)
 // then the modules' that come with the deck, after the engine's own: robotics' trajectories
 // and their widgets (docs/features.md)
-for (const module of deck.modules ?? []) module.install({ features, widgets, world: sceneLayer.scene, wake: () => ensureTicking() })
+for (const module of deck.modules ?? []) module.install({ features, widgets, world: sceneLayer.scene, wake: () => ensureTicking(), printing })
 
 const engine = new SlideEngine({
   slides: deck.slides,

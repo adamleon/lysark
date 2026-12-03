@@ -77,7 +77,8 @@ So the labels of a trajectory with a dwell show as before, as the motion settles
 dwell; only if the camera is still flying then do they show as it arrives, where before they
 waited for the next dwell. One with `dwell: 0` never rests: its labels show once the camera has
 arrived, where before they never showed. The PDF export waits for the motion to settle, or 4 s
-at most, and this doesn't change that: `moving()` only decides when the labels show.
+at most, and this doesn't change that: `moving()` only decides when the labels show. In the PDF
+a trajectory doesn't play at all (below, "In the PDF").
 
 ## Widgets by type
 
@@ -147,6 +148,28 @@ scene (agilus-duo) shows the first robot solid, so a slide there without a toggl
 the robot the last toggle made solid either. A toggle then shows each choice in the scene as it
 is made.
 
+## In the PDF
+
+The author's choice (2026-12-03): in the PDF a trajectory that plays (`auto`, or `time`) shows
+the end of its leg. From the slide's first frame its joints are at `to`, at rest, both robots of
+a comparison too, and s and the time are 1, so the curve's, the comparison's and the joints
+graph's markers stand at the end and the transport's slider at 1.00. It doesn't ease to `from`
+first. A `slider` trajectory is unchanged: the robot is where the path widget is, at the start.
+
+Before, a looping trajectory was photographed wherever its loop happened to be. The motion
+settles 0.15 s into a dwell, and the export takes its picture 0.55 s after that. With a dwell
+near 0.7 s, as Baneplanlegging's profile slides have, that is just as the next play starts, so
+two exports of one file differed by 0.1-0.9 % of the page. A trajectory
+without a dwell never settled, and was photographed after the export's 4 s wait, wherever it was.
+Waiting in the export for the end of a play would have worked only for a dwell long enough to
+photograph in.
+
+How the page knows: the PDF export runs the deck in the print theme (src/theme.ts), and main.ts
+tells the modules so as it installs them (`printing` on the host, src/engine/modules.ts, in
+`lysark/api`). Robotics gives it to the trajectory feature. `?theme=print` in `lysark dev`
+shows the same, as a preview of the PDF. Leaving the slide releases the joints as on screen:
+their setpoints are still `from`, so the next slide's page doesn't change.
+
 ## Checks
 
 - Unit tests: the hook's order and the still rule (`features.test.ts`), idle on its own and in a
@@ -166,7 +189,10 @@ is made.
   `auto` (`profile`: the robot is at the cubic's s of it), the markers and the comparison's title
   under `time` (`time-markers`: the curve's marker where the comparison's is, the joints graph's
   at the robot's s), and a toggle on a slide without a trajectory (`toggle-alone`). Engine CI
-  builds it, checks it and runs the probe.
+  builds it, checks it and runs the probe. In the print theme it also checks that `profile`,
+  `no-dwell`, `time-markers` and `compare` hold the end of their leg, settled, with their
+  markers at the end, and stay there (unit tests: `trajectory.test.ts`, "holds the end of the
+  leg in the PDF").
 
 ## What comes later
 

@@ -44,7 +44,8 @@ plot colours that read on white and on paper. The lecture file itself, which is 
 and what students download, keeps the dark theme.
 
 To see the print look in the preview, add `?theme=print` to the address, for example
-`http://localhost:5173/?theme=print`.
+`http://localhost:5173/?theme=print`. A trajectory that plays holds the end of its leg there, as
+in the PDF (docs/features.md, "In the PDF").
 
 ### How the colours work
 

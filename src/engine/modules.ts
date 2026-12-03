@@ -16,6 +16,12 @@ export interface EngineHost {
   world: THREE.Object3D
   /** asks for frames */
   wake(): void
+  /**
+   * the page is being made into the PDF (the print theme: `lysark pdf`, or `?theme=print` to
+   * preview it): a feature that moves on its own holds one pose that stands for its motion, so
+   * every export takes the same picture (the trajectory holds the end of its leg, docs/features.md)
+   */
+  printing: boolean
 }
 
 export interface EngineModule {

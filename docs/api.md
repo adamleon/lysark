@@ -42,6 +42,11 @@ the names from `api.ts` with TypeScript's parser, and `api.ts` therefore holds o
 (`export type * from`, an `export interface`), wherever it sits on its line, fails the test,
 since it could add names the test can't list.
 
+Since 2026-12-03 the host a module is installed with also says whether the page is being made
+into the PDF (`EngineHost.printing`), so a feature that moves on its own can hold one pose there,
+as the trajectory does (docs/features.md, "In the PDF"). A field added to a type the engine
+hands out: a minor tag.
+
 `THREE` is the engine's own three.js. Code that takes three.js from the API draws with the
 three.js the engine was tested with, and its objects are the ones the engine's renderer knows;
 a course doesn't install three.js itself. Robotics takes it from the API too.

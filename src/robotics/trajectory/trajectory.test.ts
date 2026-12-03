@@ -80,9 +80,9 @@ describe('joint samples', () => {
 })
 
 describe('the trajectory feature', () => {
-  function setup(trajectory: TrajectorySpec, channels: Record<string, PidChannel>) {
+  function setup(trajectory: TrajectorySpec, channels: Record<string, PidChannel>, printing = false) {
     const world = new THREE.Group()
-    const { feature, state } = createTrajectory(world)
+    const { feature, state } = createTrajectory(world, printing)
     const scene = { channels } as unknown as SceneInstance
     feature.start!({ slide: slide(trajectory), scene, boundary: false, now: 0 })
     return { feature, state, world }
@@ -194,6 +194,35 @@ describe('the trajectory feature', () => {
     expect(timed.feature.moving!()).toBe(false)
   })
 
+  it('holds the end of the leg in the PDF under `auto` and `time`, from the first frame, and leaves `slider` to the path widget', () => {
+    for (const control of ['auto', 'time'] as const) {
+      for (const dwell of [0, 0.5, 0.7]) {
+        // not at q₀: in the PDF it doesn't ease there first
+        const channels = { joint1: channel(0), joint2: channel(0.2), ghost_joint1: channel(0), ghost_joint2: channel(0.2) }
+        const { feature, state } = setup(spec({ control, dwell, compare: 'quintic' }), channels, true)
+        for (const now of [0, 700, 1234, 2600]) {
+          feature.frame!(now, 0)
+          const at = `${control}, dwell ${dwell}, at ${now} ms`
+          expect(channels.joint1.playback, at).toEqual({ x: 1, v: 0 })
+          expect(channels.ghost_joint1.playback, at).toEqual({ x: 1, v: 0 }) // both robots meet at the end
+          expect(state.s, at).toBe(1)
+          expect(state.time, at).toBe(1)
+          expect(feature.moving!(), at).toBe(false)
+        }
+        // and leaving the slide releases the joints as on screen: their setpoints are still q₀
+        expect(channels.joint1.setpoint).toBe(-1)
+        feature.stop!()
+        expect(channels.joint1.playback).toBeNull()
+      }
+    }
+    const slid = { joint1: channel(-1), joint2: channel(0.2) }
+    const b = setup(spec({ control: 'slider' }), slid, true)
+    b.state.s = 0.25
+    b.feature.frame!(0, 0)
+    expect(slid.joint1.playback).toEqual({ x: -0.5, v: 0 })
+    expect(b.state.time).toBe(0)
+  })
+
   it('releases the joints and takes the traces away when the slide is left', () => {
     const channels = { joint1: channel(-1), joint2: channel(0.2) }
     const { feature, world, state } = setup(spec(), channels)
@@ -229,12 +258,12 @@ describe("a trajectory slide's labels", () => {
    * a camera that arrives after 0.3 s, and the labels. When (ms) the labels are first told the
    * view is still, and when the motion first settled, as the PDF export waits for it; null for never.
    */
-  function run(trajectory: TrajectorySpec, paused = false) {
+  function run(trajectory: TrajectorySpec, paused = false, printing = false) {
     let now = 0
     const motion = new MotionSystem()
     const channels = { joint1: motion.add('joint1', channel(-1)), joint2: motion.add('joint2', channel(0.2)) }
     const features = new Features({ wake: () => undefined, now: () => now })
-    const { feature, state } = createTrajectory(new THREE.Group())
+    const { feature, state } = createTrajectory(new THREE.Group(), printing)
     let still: number | null = null
     features.add({ name: 'camera', settling: () => now < 300 })
     features.add({ name: 'anchored', afterRender: (at, view) => void (view && still === null && (still = at)) })
@@ -270,6 +299,15 @@ describe("a trajectory slide's labels", () => {
       const { still, settled } = run(trajectory, paused)
       expect(settled, trajectory.control).not.toBeNull()
       expect(still, trajectory.control).toBe(settled)
+    }
+  })
+
+  it('show in the PDF once the motion settles at the held end, also without a dwell', () => {
+    for (const control of ['auto', 'time'] as const) {
+      const { still, settled } = run(spec({ control, dwell: 0 }), false, true)
+      expect(settled, control).not.toBeNull() // so the export doesn't wait its 4 s
+      expect(settled!, control).toBeLessThan(500)
+      expect(still, control).toBe(settled)
     }
   })
 })

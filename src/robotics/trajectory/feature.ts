@@ -28,6 +28,12 @@ import { createTraces } from './traces'
  * and the motion never settles on it. In a dwell, on the path widget and while
  * the transport is paused it rests, and the labels wait for the motion to
  * settle, as everywhere else.
+ *
+ * In the PDF (`printing`, src/engine/modules.ts) `auto` and `time` hold the end
+ * of the forward leg from the slide's first frame: s and the time at 1, every
+ * track's joints at `to`, at rest. A looping playback would otherwise be
+ * photographed wherever its loop happened to be, and the picture would change
+ * from one export to the next. `slider` stays where the path widget puts it.
  */
 
 /** what the trajectory's widgets read and drive (./widgets.ts) */
@@ -82,7 +88,7 @@ function buildTrack(spec: TrajectorySpec, scene: SceneInstance, profileName: Pro
   return { prof: PROFILES[profileName], joints }
 }
 
-export function createTrajectory(world: THREE.Object3D): { feature: Feature; state: TrajectoryState } {
+export function createTrajectory(world: THREE.Object3D, printing = false): { feature: Feature; state: TrajectoryState } {
   const traces = createTraces(world)
   const state: TrajectoryState = { s: 0, solid: 0, time: 0, dir: 1, dwell: 0, running: true, samples: null }
   let spec: TrajectorySpec | null = null
@@ -165,6 +171,15 @@ export function createTrajectory(world: THREE.Object3D): { feature: Feature; sta
   // before the motion is stepped: the playback is what the integrator replays this frame
   function frame(now: number): void {
     if (!spec) return
+    if (printing && spec.control !== 'slider') {
+      // the PDF: the end of the forward leg, held, without easing to q₀ first. In task space
+      // too the joints are `to`: the tool line ends at fk(to), so no IK is needed for it
+      moves = false
+      state.time = 1
+      state.s = 1
+      for (const t of tracks) applyTrack(t, 1, 0)
+      return
+    }
     if (!armed) {
       // hold PID control until the robot(s) reach q₀ (or a 3 s fallback), so
       // entry is a smooth move, not a snap
