@@ -124,14 +124,13 @@ The build checks the file as one the lecture file must hold and the graphics car
 5 MB; nothing it asks for outside itself, and no compression, bones or GPU instancing
 ([scene-files.md](scene-files.md), "Models"); its textures PNG or JPEG, at most 2048 pixels on a
 side and 16,777,216 pixels in all, each on one of the four sets of texture coordinates three.js
-reads (`TEXCOORD_0` to `TEXCOORD_3`), or its shader wouldn't compile; its points all numbers; and
-no see-through material of the kind three.js draws from a picture of the stage behind it
-(`KHR_materials_transmission`), a picture the size of the 3D view that stays on the graphics card
-for the rest of the lecture, where neither the engine nor the scene can free it. A problem stops
-the build, naming the scene's file and the model. How the model would look on the stage isn't
-checked, as it is for a scene file's: a blended (alpha) or metallic material, or a texture on
-coordinates the mesh hasn't, passes, as the scene's code decides how the model looks and can give
-it materials of its own. Nor is its size: `loadModel` has no unit, so scale the group in the
+reads (`TEXCOORD_0` to `TEXCOORD_3`), or its shader wouldn't compile; and its points all numbers.
+A problem stops the build, naming the scene's file and the model. How the model would look on the
+stage isn't checked, as it is for a scene file's: a blended (alpha), see-through
+(`KHR_materials_transmission`) or metallic material, or a texture on coordinates the mesh hasn't,
+passes, as the scene's code decides how the model looks and can give it materials of its own. The
+picture of the stage three.js draws a see-through one from, the engine frees with the scene
+("Freed and counted", below). Nor is its size: `loadModel` has no unit, so scale the group in the
 scene's code (an STL from CAD is usually in millimetres: `0.001`), as the test course's `parts`
 scene does. A course's scene has no
 `limits: off`.
@@ -143,19 +142,20 @@ scene takes its bytes back from the `data:` URL:
 `Uint8Array.from(atob(file.slice(file.indexOf(',') + 1)), (c) => c.charCodeAt(0)).buffer`.
 three.js has no URDF loader: robotics reads its URDFs with the urdf-loader package, which
 `lysark/api` doesn't hand out, so a course that reads one adds the package to its own
-`package.json`. A loader that asks for another file by its address, a texture say, gets nothing
-in a lecture file opened from disk, and `lysark check` names the request. Some make a texture
-inside the file a `blob:` address, as GLTFLoader does, which `lysark check` fails too: FBXLoader,
-3MFLoader and KMZLoader. Such a model comes without its textures, or as a GLB, which `loadModel`
-reads.
+`package.json` (its types need the `bundler` resolution a course's type check has:
+[api.md](api.md)). A loader that asks for another file by its address, a texture say, gets nothing
+in a lecture file opened from disk, and `lysark check` names the request. Some make a texture inside
+the file a `blob:` address, as GLTFLoader does, which `lysark check` fails too: FBXLoader,
+3MFLoader, KMZLoader and USDLoader (USDZLoader). Such a model comes without its textures, or as a
+GLB, which `loadModel` reads.
 
 **What stops the build**, naming the scene's file and the one it imports, or what its code does:
 
 - a file over 5 MB, as for a scene file's model, whatever the file is: a JSON of data, and the
-  course's own code a scene imports too;
+  course's own code a scene runs too, the scene's own file among it;
 - `?url`, or a plain import of a file that isn't code. In `lysark dev` that is the dev server's
-  address, and in the lecture file (and the editor) a `data:` URL, so the scene would run one way
-  in dev and another in the lecture file; `loadModel` takes only a `data:` URL;
+  address, and in the lecture file a `data:` URL, so the scene would run one way in dev and
+  another in the lecture file; `loadModel` takes only a `data:` URL;
 - a worker (`?worker`, or `new Worker(…)` in the code, unless `Worker` is a name of the code's
   own), which loads its code from a file of its own, and a lecture file opened from disk can't
   start one;
@@ -176,18 +176,22 @@ reads.
 
 The check holds a course's scene code: the code in `lysark/scenes/`, and the course's own code it
 imports, wherever it is in the course (a helper in `lysark/`, say), whose imports are a scene's
-too. It finds them through a link as well, wherever in the course the link is: a Windows junction
-to the course, or a linked folder in `lysark/scenes/` or deeper (`lysark/scenes/models/robots`).
+too. It finds them through a link as well, any link in the course but in `node_modules` or a
+folder whose name starts with a dot: a Windows junction to the course, or a linked folder in
+`lysark/scenes/` or deeper (`lysark/scenes/models/robots`). A link to nothing, or one of a loop of
+links, is passed over.
 A package's own imports aren't checked; `lysark check` names any request one makes in the lecture
 file. And however it came to, a build that makes a file beside the lecture
 file, which the lecture file would load as it runs, stops, naming the file. The engine's own
 scenes bring their files the same way, the largest, the Agilus robot's base, under 1 MB. In
 `lysark dev`, a change to a file brought with `?inline` or `?raw` loads the page again, and the
-file is checked again as it is: one the build would refuse now fails with the build's message.
-The test course's `parts` scene brings a GLB with a texture, which `lysark check` loads on the
-`every-scene` lecture with no request and frees with the rest. Each refusal is in the plugin's tests
-(vite-plugin-scenes.test.ts), the code's and a helper's through a real build, and one through a
-junction to the course.
+file is checked again as it is: one the build would refuse now fails with the build's message,
+and one it refused before, which Vite's dev server would otherwise not know, loads the page
+again once it changes. The test course's `parts` scene brings a GLB with a texture, which
+`lysark check` loads on the `every-scene` lecture with no request and frees with the rest, and a
+text file with `?raw`, which `lysark dev` serves in engine CI's check-dev. Each refusal is in the
+plugin's tests (vite-plugin-scenes.test.ts), the code's and a helper's through a real build, one
+through a junction to the course, and `lysark dev`'s through a real dev server.
 
 ## A scene that fails
 
@@ -269,7 +273,13 @@ three.js's objects, so the sweep frees what each kind holds:
   scene's shadow loaded a textured caster's texture onto the GPU again after the sweep, for good.
   The renderer draws every caster's shadow with `renderBufferDirect` and no scene, a batched
   mesh's too, and the engine notes each such material as it is drawn with; the scene manager
-  frees them just before the sweep, and three makes them afresh (src/scene/shadow-depths.ts).
+  frees them just before the sweep, and three makes them afresh (src/scene/shadow-depths.ts);
+- the picture of the stage three.js draws a see-through material from (a `MeshPhysicalMaterial`
+  with `transmission` above 0, or a model's with `KHR_materials_transmission`): a render target
+  the size of the view, which three.js 0.185 keeps in its renderer for the rest of the page, where
+  no object of the scene's holds it. three gives the material its texture as it draws it, and the
+  engine notes the target then; the scene manager frees it just before the sweep, and three makes
+  it afresh for the next see-through draw (src/scene/transmission-targets.ts).
 
 **`lysark check` counts every WebGL object in the page**, of every kind (buffers, textures,
 framebuffers, renderbuffers, programs, shaders, vertex arrays, queries, samplers, transform
@@ -283,19 +293,15 @@ kind: 2 buffers — something a scene made is still on the GPU, which the sweep 
 
 What isn't in the scene's graph, the sweep can't find: a render target a scene keeps for a picture
 of its own, say. The check fails on it, unless the scene frees it itself as the deck leaves it
-("What else a scene leaves", below). Nor can the scene free one thing: three.js draws a
-see-through material (a `MeshPhysicalMaterial` with `transmission` above 0) from a picture of the
-stage behind it, a render target the size of the view, which it keeps for the rest of the page
-where nothing can reach it. The check fails a scene that draws one ("1 texture, 2 framebuffers,
-3 renderbuffers"), as a model a scene brings with one fails the build ("Files a scene brings",
-above): a scene shows glass some other way, with `opacity` say.
+("What else a scene leaves", below).
 
 The test course's second scene, `parts` (test/course/lysark/scenes/parts.ts), has one of every
 kind, each drawn, and a slide in the `every-scene` lecture, which engine CI checks. Tried both
 ways: without the instanced mesh's buffers freed, the check fails on "2 buffers"; without the
 point light's shadow depth deleted, on "2 textures", one for each time the check shows the scene;
-and without the shadow map's materials freed, once the model the scene brings casts a shadow, on
-"1 texture", the model's, loaded again by the next scene's shadow.
+without the shadow map's materials freed, once the model the scene brings casts a shadow, on
+"1 texture", the model's, loaded again by the next scene's shadow; and without the see-through
+bead's picture of the stage freed, on "1 texture, 2 framebuffers, 3 renderbuffers".
 
 ## What else a scene leaves
 

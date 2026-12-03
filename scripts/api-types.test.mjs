@@ -4,7 +4,7 @@ import { join, posix, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { afterAll, describe, expect, it } from 'vitest'
-import { apiTypes, typesDiffer, typesOnDisk } from './api-types.mjs'
+import { apiTypes, typesDiffer, typesOnDisk, withExtensions } from './api-types.mjs'
 
 const ENGINE = resolve(fileURLToPath(import.meta.url), '..', '..')
 const scratch = mkdtempSync(join(tmpdir(), 'lysark-api-types-'))
@@ -40,12 +40,24 @@ describe('lysark/api declarations (types/, scripts/api-types.mjs)', () => {
     expect(made.get('api.d.ts')).toContain('/// <reference path="./imports.d.ts" />')
   }, 30_000)
 
-  // what each file imports as TypeScript reads it: what the source says, and what TypeScript
-  // writes itself for a type it inferred (import("…"), in double quotes) or a global's package
-  // (/// <reference types>)
+  // what each file imports as TypeScript reads it: each import and export (`export * as THREE
+  // from 'three'` too, which is how the API hands out three.js), what TypeScript writes itself for
+  // a type it inferred (import("…"), in double quotes), and a global's package (/// <reference types>)
   const imported = (text) => {
-    const { importedFiles, typeReferenceDirectives } = ts.preProcessFile(text, true, true)
-    return [...importedFiles, ...typeReferenceDirectives].map((f) => f.fileName)
+    const file = ts.createSourceFile('x.d.ts', text, ts.ScriptTarget.Latest, true)
+    const names = file.typeReferenceDirectives.map((r) => r.fileName)
+    const visit = (node) => {
+      if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
+        names.push(node.moduleSpecifier.text)
+      } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)) {
+        names.push(node.argument.literal.text)
+      } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
+        names.push(node.moduleReference.expression.text)
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(file)
+    return names
   }
 
   it('refer to no package but three, which a course that type-checks installs as @types/three', () => {
@@ -56,6 +68,8 @@ describe('lysark/api declarations (types/, scripts/api-types.mjs)', () => {
       }
     }
     expect([...packages]).toEqual(['three'])
+    // the API's own file, which a course reads first, among them
+    expect(imported(apiTypes().get('api.d.ts'))).toContain('three')
   }, 30_000)
 
   it('name each other with .js, so a course that resolves as Node does (nodenext) reads them too', () => {
@@ -67,6 +81,37 @@ describe('lysark/api declarations (types/, scripts/api-types.mjs)', () => {
       expect(made.has(posix.join(posix.dirname(name), spec.replace(/\.js$/, '.d.ts'))), `types/${name}: ${spec}`).toBe(true)
     }
   }, 30_000)
+
+  it("are named so by what TypeScript reads, not by text that looks like an import, a folder's by its index", () => {
+    const files = new Map([
+      [
+        'api.d.ts',
+        [
+          "/** like `import('./gone')`, from './gone' */",
+          "export * from './w/';",
+          "export { a } from './w';",
+          "export type B = import('./w').B;",
+          `export declare const said: "from './gone'";`,
+          '',
+        ].join('\n'),
+      ],
+      ['w.d.ts', 'export declare const a: number;\nexport type B = number;\n'],
+      ['w/index.d.ts', 'export declare const c: number;\n'],
+    ])
+    expect(withExtensions(files).get('api.d.ts')).toBe(
+      [
+        "/** like `import('./gone')`, from './gone' */",
+        "export * from './w/index.js';",
+        "export { a } from './w.js';",
+        "export type B = import('./w.js').B;",
+        `export declare const said: "from './gone'";`,
+        '',
+      ].join('\n'),
+    )
+    expect(() => withExtensions(new Map([['api.d.ts', "export * from './gone';\n"]]))).toThrow(
+      'types/api.d.ts imports ./gone, which is none of the declarations made',
+    )
+  })
 })
 
 describe("a course's code against them (tsconfig.course.json)", () => {
@@ -119,5 +164,20 @@ describe("a course's code against them (tsconfig.course.json)", () => {
     const file = join(course, 'scene.ts')
     writeFileSync(file, "import { THREE } from 'lysark/api'\nexport const box = new THREE.BoxGeometry(1, 1, 1)\n")
     expect(courseErrors([file], { course })).toEqual([expect.stringMatching(/Cannot find type definition file for 'three'/)])
+  }, 30_000)
+
+  it("types import.meta.env with Vite's importMeta.d.ts beside three, not vite/client, which declares ?inline and ?raw again", () => {
+    const file = join(scratch, 'env.ts')
+    writeFileSync(
+      file,
+      "import { THREE } from 'lysark/api'\nimport notes from './notes.txt?raw'\nexport const dev: boolean = import.meta.env.DEV\n" +
+        'export const said: string = notes\nexport const at = new THREE.Vector3()\n',
+    )
+    expect(courseErrors([file])).toEqual([expect.stringMatching(/env\.ts: Property 'env' does not exist on type 'ImportMeta'/)])
+    expect(courseErrors([file], { own: { types: ['three', 'vite/types/importMeta.d.ts'] } })).toEqual([])
+    // the same modules declared twice, in two files the course can't change, as every .d.ts is checked
+    expect(courseErrors([file], { own: { types: ['three', 'vite/client'] } })).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^types\/imports\.d\.ts: Duplicate identifier/), expect.stringMatching(/^node_modules\/vite\/client\.d\.ts: Duplicate identifier/)]),
+    )
   }, 30_000)
 })

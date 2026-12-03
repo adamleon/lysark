@@ -376,7 +376,8 @@ function unshownTextures(json: Record<string, unknown>, used: Set<unknown>): str
  * free is refused before GLTFLoader ever sees it. `look` is where the
  * model's look comes from: with `file`, its textures' images (their type and
  * size, read from their headers) and its materials are checked too; with
- * `brought`, its textures' images only. `src` is
+ * `brought`, its textures' images, and the texture coordinates they are read
+ * through, without which their shader doesn't compile. `src` is
  * the model's path as the scene file writes it, which a message about all
  * its textures together names. With `limits` off, the file's size and its
  * textures' pixels aren't limited; everything else is checked as ever.
@@ -610,9 +611,11 @@ export function jpegSize(data: Uint8Array): { width: number; height: number } | 
  * sides and their total aren't limited; their headers are still read, so a
  * broken or mislabelled image is still refused. A model a course's scene
  * brings (`brought`) has its textures checked, as they load and fill the
- * graphics card the same, but not its materials or texture coordinates,
- * which are how the scene's code shows it, and no message suggests a
- * material: line.
+ * graphics card the same, and the texture coordinates they are read through
+ * must be ones three.js has (TEXCOORD_0 to TEXCOORD_3), or their shader
+ * doesn't compile; but not its materials' look, nor whether a mesh has the
+ * coordinates a texture reads (one it lacks reads as 0), which are how the
+ * scene's code shows it, and no message suggests a material: line.
  */
 function ownLookProblem(
   json: Json,
@@ -742,26 +745,17 @@ function ownLookProblem(
     let missing = false
     materialTextures(material, (texture) => {
       if (!isIndex(texture.index, textures.length)) missing = true
-      // KHR_texture_transform may say which, as GLTFLoader reads it
+      // KHR_texture_transform may say which, as GLTFLoader reads it: any texCoord the transform has, null
+      // too, is the texture's channel; the texture's own only above 0
       const transform = transforms ? asJson(asJson(texture.extensions)?.KHR_texture_transform) : undefined
-      read.add(transform?.texCoord ?? texture.texCoord ?? 0)
+      read.add(transform !== undefined && transform.texCoord !== undefined ? transform.texCoord : (texture.texCoord ?? 0))
     })
     if (missing) return `the model's material ${name} uses a texture the file doesn't have: export it again`
     coordinates.push(read)
     const extensions = asJson(material?.extensions) ?? {}
-    // transmission is more than a look: three.js draws it from a picture of the stage behind it, a render
-    // target the size of the canvas it keeps for the page (WebGLRenderer's transmission pass, by scene and
-    // camera), which neither the sweep nor the scene's code can reach. GLTFLoader gives the material the
-    // file's transmissionFactor, and three makes that pass for any above 0
-    const transmission = asJson(extensions.KHR_materials_transmission)
-    if (brought && transmission !== undefined && Number(transmission.transmissionFactor ?? 0) > 0) {
-      return (
-        `the model's material ${name} is see-through (KHR_materials_transmission): three.js draws it from a picture of the stage ` +
-        `behind it, which stays on the graphics card for the rest of the lecture, where neither the engine nor the scene can free it. ` +
-        `Make it opaque in the program that made it (in Blender, the Principled BSDF's Transmission at 0) and export again`
-      )
-    }
-    // what follows is how it would look on the stage, which a course's scene's code decides itself
+    // what follows is how it would look on the stage, which a course's scene's code decides itself. A
+    // see-through one (transmission) is drawn from a picture of the stage behind it, which three.js keeps
+    // and the scene manager frees (src/scene/transmission-targets.ts)
     if (brought) continue
     if (material?.alphaMode === 'BLEND') {
       return `the model's material ${name} is see-through (blended, alpha mode BLEND), which the stage draws wrong or not at all: ${MODEL_BLEND_ADVICE}`
@@ -800,13 +794,22 @@ function ownLookProblem(
       const attributes = asJson(primitive?.attributes) ?? {}
       for (const n of coordinates[index]) {
         // GLTFLoader reads TEXCOORD_0 to TEXCOORD_3, and three.js's shaders have only those: a texture read
-        // through another, or through one that isn't a whole number, is a shader that doesn't compile,
-        // whoever's code shows the model. A missing one of the four reads as 0: how it looks, which a course's
-        // scene's code decides
-        if (!isIndex(n, 4) || (!brought && attributes[`TEXCOORD_${n}`] === undefined)) {
+        // through another, or through one that isn't a whole number (null too), is a shader that doesn't
+        // compile, whoever's code shows the model
+        if (!isIndex(n, 4)) {
+          if (typeof n !== 'number' || !Number.isInteger(n) || n < 0) return notGlb
           return (
-            `the model's mesh ${itemName(item, k)} has a texture but not the texture coordinates it uses (TEXCOORD_${String(n)}, a UV map` +
-            `${isIndex(n, 4) ? '' : '; three.js reads only TEXCOORD_0 to TEXCOORD_3'}): unwrap it in the program that made it${orColour('grey')}`
+            `the model's mesh ${itemName(item, k)} has a texture on texture coordinates TEXCOORD_${n} (its UV map number ${n + 1}), ` +
+            `and three.js reads only the first four (TEXCOORD_0 to TEXCOORD_3), so it can't be drawn: have the texture use one of ` +
+            `the mesh's first four UV maps and export it again (in Blender, the UV map its Image Texture reads, from a UV Map node ` +
+            `or the one marked for rendering in Object Data > UV Maps)${brought ? '' : orColour('grey')}`
+          )
+        }
+        // a missing one of the four reads as 0: how it looks, which a course's scene's code decides
+        if (!brought && attributes[`TEXCOORD_${n}`] === undefined) {
+          return (
+            `the model's mesh ${itemName(item, k)} has a texture but not the texture coordinates it uses (TEXCOORD_${n}, a UV map): ` +
+            `unwrap it in the program that made it${orColour('grey')}`
           )
         }
       }

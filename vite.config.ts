@@ -122,10 +122,11 @@ export default defineConfig(({ command, mode }) => {
     },
     // a course's scene code is made as the engine's own: TypeScript's class fields as JavaScript's
     // (useDefineForClassFields, as the engine's tsconfig.json says), whatever tsconfig.json the
-    // course has or hasn't. Given as a string, so Vite reads no tsconfig.json for any file: a
-    // course's, which extends lysark/tsconfig.course.json, is for type-checking only, and a copy of
-    // a course without node_modules, where that can't be found, still builds (docs/api.md, "How
-    // course code is type-checked")
+    // course has or hasn't. Given as a string, so this transform reads no tsconfig.json for any
+    // file: a course's, which extends lysark/tsconfig.course.json, is for type-checking only, and a
+    // copy of a course without node_modules, where that can't be found, still builds. Loading this
+    // file, esbuild still reads the tsconfig.json where lysark runs, but applies nothing from it
+    // (docs/api.md, "How course code is type-checked")
     esbuild: { tsconfigRaw: JSON.stringify({ compilerOptions: { useDefineForClassFields: true } }) },
     // the engine runs from inside the course's node_modules, so its own source
     // isn't crawled for dependencies; list them so dev doesn't re-optimize mid-load

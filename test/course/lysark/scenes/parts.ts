@@ -4,11 +4,13 @@
 // forward and back, then counts every WebGL object left on a slide without a scene: the engine's
 // sweep (disposeSceneGraph) must have freed what each kind holds, and three.js must give it all
 // back as the scene comes back. It brings a model of its own too, a GLB with a texture in it,
-// imported with ?inline and read with loadModel ("Files a scene brings"): the check also sees
-// that it loads with no request and no blob: address. Written as a course writes one, against
-// lysark/api alone.
+// imported with ?inline and read with loadModel ("Files a scene brings"), and a text file with
+// ?raw: the check also sees that they load with no request and no blob: address, and check-dev
+// that lysark dev serves them. Written as a course writes one, against lysark/api alone.
 import { buildStage, disposeSceneGraph, loadModel, PID, PidChannel, sceneColor, THREE, type SceneInstance, type SceneModule } from 'lysark/api'
 import markerFile from './models/marker.glb?inline'
+// how many sides the ring has, as text
+import ringSides from './models/ring.txt?raw'
 
 interface PartsState {
   bend: { x: number; v: number; setpoint: number }
@@ -111,10 +113,21 @@ async function build(): Promise<SceneInstance> {
     new THREE.Float32BufferAttribute([0.3, 0.02, 0.25, 0.35, 0.02, 0.25, 0.4, 0.02, 0.25], 3),
   )
   const points = new THREE.Points(dots, new THREE.PointsMaterial({ size: 0.03, map: picture(['--part-steel'], 1) }))
+  const sides = Number(ringSides.trim())
   const ring = new THREE.LineLoop(
-    new THREE.BufferGeometry().setFromPoints(Array.from({ length: 24 }, (_, i) => new THREE.Vector3(Math.cos(i / 3.82) * 0.12, 0.005, Math.sin(i / 3.82) * 0.12))),
+    new THREE.BufferGeometry().setFromPoints(
+      Array.from({ length: sides }, (_, i) => new THREE.Vector3(Math.cos((i / sides) * 2 * Math.PI) * 0.12, 0.005, Math.sin((i / sides) * 2 * Math.PI) * 0.12)),
+    ),
     new THREE.LineBasicMaterial({ color: signal }),
   )
+
+  // a see-through bead, which three.js draws from a picture of the stage behind it that it keeps
+  // for the page: the scene manager frees it (src/scene/transmission-targets.ts)
+  const bead = new THREE.Mesh(
+    new THREE.SphereGeometry(0.05, 24, 12),
+    new THREE.MeshPhysicalMaterial({ color: steel, transmission: 1, roughness: 0.15, thickness: 0.05 }),
+  )
+  bead.position.set(-0.2, 0.05, 0.3)
 
   // a plate drawn by a shader of its own, whose uniforms hold pictures in an array and in a struct
   const plate = new THREE.Mesh(
@@ -152,7 +165,7 @@ async function build(): Promise<SceneInstance> {
   bulb.castShadow = true
 
   for (const part of [row, batched, arm, screen]) shadows(part)
-  root.add(row, batched, arm, screen, sprite, points, ring, plate, spot, spot.target, bulb, marker)
+  root.add(row, batched, arm, screen, sprite, points, ring, plate, bead, spot, spot.target, bulb, marker)
 
   const defaultGains = { bend: { kp: 25, ki: 0, kd: 8 } }
   const channels: Record<string, PidChannel> = {

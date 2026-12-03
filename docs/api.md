@@ -171,11 +171,13 @@ lists a removal or a change in what the engine's three.js hands out, otherwise a
 its release note names the new three.js version. Leaving three.js outside the promise would
 have been simpler, but would let a three.js update break a course's code in a minor tag.
 
-`tsconfig.course.json`, the settings a course's type check extends ("How course code is
-type-checked", below), is part of it too, and so are the TypeScript and `@types/three` versions
-the engine names for it: a change that can fail a course's check on code that passed (a
-stricter rule, a TypeScript whose release notes list a breaking change) is a major tag; one that
-can't, a minor tag. The build reads none of it, so it never changes what a lecture runs.
+`@types/three`, three.js's types, which a course that type-checks installs at the version the
+engine names ("How course code is type-checked", below), moves with three.js and is judged by
+the rule above; the release note names its version. How `tsconfig.course.json`, the settings a
+course's type check extends, and the TypeScript version the engine names are versioned is a
+proposal ([lysark-v2.md](lysark-v2.md), section 7, "Versioning the type check"): until the author
+decides, a release note names each change to them. The build applies none of it, so it never
+changes what a lecture runs.
 
 ## How course code is type-checked
 
@@ -206,11 +208,11 @@ It names its code in a `tsconfig.json` of its own:
 ```
 
 and runs `npx tsc`, which says nothing when the code is right and names the file, the line and
-the mistake when it isn't: `lysark/scenes/parts.ts(36,46): error TS2554: Expected 1 arguments, but
-got 2.` It takes about 4 s on the test course. That is about 36 MB in `node_modules` (`typescript`
-24 MB, `@types/three` and what it brings 12 MB, most of it a physics engine's WebAssembly). Course
-CI's `npm ci` installs them too, and a step running `npx tsc` after it checks the code on each push;
-that step is the course's to add.
+the mistake when it isn't: `lysark/scenes/parts.ts(38,46): error TS2554: Expected 1 arguments, but
+got 2.` It takes about 4 s on the test course. The two packages are about 36 MB in `node_modules`
+(`typescript` 24 MB, `@types/three` and what it brings 12 MB, most of it a physics engine's
+WebAssembly). Course CI's `npm ci` installs them too, and a step running `npx tsc` after it checks
+the code on each push; that step is the course's to add.
 
 **What the engine gives.**
 
@@ -218,12 +220,17 @@ that step is the course's to add.
   and the files it takes types from (TypeScript's own declarations, with the engine's
   settings), 23 files that refer to no package but `three`, and to each other by their file's
   name with `.js`, so a course whose `tsconfig.json` resolves modules as Node does (`module`
-  `nodenext`) reads them as well as one with the engine's `bundler`. One more, `types/imports.d.ts`,
-  says what a scene brings: a `?inline` import is a string (its `data:` URL), a `?raw` one a string
-  (its text). The 24 are 58 KB, committed, and a test (`scripts/api-types.test.mjs`) fails when they
-  aren't what `src/` makes now: after changing what the API hands out, run
-  `node scripts/api-types.mjs`. The same test type-checks the test courses' scene code against
-  them, under `bundler` and `nodenext`, and requires the mistakes in a file of its own to be found.
+  `nodenext`) reads them as well as one with the engine's `bundler`. Keep `bundler`, which
+  tsconfig.course.json gives, all the same: it is how Vite reads a scene's imports, and not every
+  package a course adds is ready for `nodenext`. urdf-loader (0.13.0 and 0.13.1) names its own
+  declarations without `.js`, so tsc stops in `node_modules/urdf-loader` (TS2835), which the
+  course can't change, and with `skipLibCheck` on its robot would be `any` instead. One more,
+  `types/imports.d.ts`, says what a scene brings: a `?inline` import is a string (its `data:` URL),
+  a `?raw` one a string (its text). The 24 are 58 KB, committed, and a test
+  (`scripts/api-types.test.mjs`) fails when they aren't what `src/` makes now: after changing what
+  the API hands out, run `node scripts/api-types.mjs`. The same test type-checks the test courses'
+  scene code against them, and requires the mistakes in a file of its own to be found, under
+  `bundler` and, for that file, under `nodenext` too.
 - `package.json`'s `exports` gives TypeScript the declarations and Vite the source:
   `"./api": { "types": "./types/api.d.ts", "default": "./src/api.ts" }`. So `tsc` never reads
   the engine's own `.ts` files (it would check them under the course's settings, and need every
@@ -234,18 +241,28 @@ that step is the course's to add.
   said rather than taken as `any`; `types: ["three"]`, so a course that hasn't installed
   `@types/three` is told so at once ("Cannot find type definition file for 'three'") rather than
   have three.js and everything typed with it taken as `any`; and `resolveJsonModule`, so a
-  `.json` file's data is typed.
+  `.json` file's data is typed. A course whose code wants `import.meta.env` typed adds Vite's
+  `importMeta.d.ts` beside three in its own `tsconfig.json`,
+  `"compilerOptions": { "types": ["three", "vite/types/importMeta.d.ts"] }`, not `vite/client`:
+  that declares the `?inline` and `?raw` imports again, and with every `.d.ts` checked the two
+  collide in files the course can't change (TS2300, "Duplicate identifier"). `lysark/api` types
+  those two already, and the others `vite/client` declares (`?url`, `?worker`, a stylesheet) the
+  build refuses.
 - Engine CI type-checks the test course's code this way, with the engine installed from its
   packed tarball, as a course has it.
 
-**The build doesn't read it.** Vite's esbuild would read the `tsconfig.json` nearest a scene's
+**The build doesn't apply it.** Vite's esbuild would read the `tsconfig.json` nearest a scene's
 code as it makes it JavaScript, and take from it how class fields are made: with none, a field
 declared without a value isn't made at all; with `tsconfig.course.json`'s ES2022 target, it is
 the instance's own, as JavaScript makes it. So adding the file would change what a scene's code
 does, and a copy of a course without `node_modules` would stop on its `extends`. The engine's
-`vite.config.ts` gives esbuild its settings itself, as a string, so Vite reads no
-`tsconfig.json`: a course's code is made as the engine's own (`useDefineForClassFields`), with
-the file or without it (vite-config.test.ts).
+`vite.config.ts` gives esbuild its settings itself, as a string, so the transform that makes a
+course's code JavaScript reads no `tsconfig.json`: a course's code is made as the engine's own
+(`useDefineForClassFields`), with the file or without it (vite-config.test.ts). Loading
+`vite.config.ts` itself, esbuild still reads the `tsconfig.json` in the folder `lysark` runs in,
+and applies nothing from it; where its `extends` can't be found, as in the engine's test course,
+which has no `node_modules/lysark`, it warns `Cannot find base config file
+"lysark/tsconfig.course.json"`, which changes nothing built.
 
 ## What a course can't do yet
 

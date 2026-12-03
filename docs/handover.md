@@ -491,8 +491,8 @@ scene makes; size limits for a course scene's files; type-checking course code.
   the build), and `load` serves only what an import asked for (any file on disk could be read
   through lysark dev). `?raw` of a file that isn't UTF-8 is refused, and a stylesheet. The reason
   given for refusing `?url` was wrong: the single-file build inlines it, so it worked from disk;
-  the real one is that it is an address in dev and a `data:` URL in the lecture file (and the
-  editor, which is a build too). Decided on the way: a model a scene brings is checked for what
+  the real one is that it is an address in dev and a `data:` URL in the lecture file. Decided on
+  the way: a model a scene brings is checked for what
   loads offline and fills the graphics card, not for how it would look on the stage (no metallic,
   blended or missing-texture-coordinate refusal, no "material:" advice), as the scene's code owns
   its look (a `brought` look in model-types.ts); its points must be numbers with no unit too; and
@@ -510,7 +510,8 @@ scene makes; size limits for a course scene's files; type-checking course code.
   failing lines as `problems`, and site and `lysark check` lead with the first. The fan example
   turned fast after a key let go while it was put away (`start()` sets its speed). The docs said
   top-level code goes unseen (what keeps running is seen when it runs in the second the check
-  watches, and belongs in `build()`), that a scene
+  watches, or, for a timeout that sets itself again, once it has set itself again since the deck
+  started; it belongs in `build()`), that a scene
   whose `serialize()` threw is built anew (it comes back as it was left), that a freed render
   target comes back with its picture (it comes back empty), and listed too little of what the
   check can't see: a one-shot timeout that runs out before the check's last slide, listeners on
@@ -537,24 +538,25 @@ scene makes; size limits for a course scene's files; type-checking course code.
   gave the code, unchecked, not its bytes; it gives a `data:` URL now, as for any file. In
   `lysark dev` a file brought with `?inline` or `?raw` was checked only as it was first imported;
   it is checked again each time it loads. A link deeper in `lysark/scenes/` than its top hid the
-  code behind it from the check; every link in the course is followed now. The 5 MB limit didn't
+  code behind it from the check; every link in the course is followed now (but in `node_modules`
+  and folders whose names start with a dot). The 5 MB limit didn't
   hold for the course's own code; it does. `new Worker(…)` of a class of the code's own was
   refused; a `?raw` file in UTF-16 was "not text" (the message now says to save it as UTF-8).
-  Two of the look checks a brought model skipped were not about looks: a transmission material
-  makes three.js keep a render target the size of the view for the rest of the page, which
-  nothing can free, and a texture on a coordinate set past the fourth gives a shader that doesn't
-  compile; both are refused for a brought model too. The shadow-map fix heard of the materials
-  through `Object3D.prototype.onBeforeShadow`, which a caster with its own (a batched mesh)
-  never calls; it now wraps the renderer's `renderBufferDirect`, which draws every shadow, and
-  a material whose `dispose()` throws no longer stops the others or the sweep. The check's
-  allowance for the shadow map's programs went with it: they are freed now, and the gates show
-  none left. A scene whose `restore()` throws is put away with its `serialize()` too; the
-  frozen-instance case of that rule is tested and documented; `dispose()`'s doc says the engine
-  never calls it. The check leads a deck that didn't start with the page's own error, and names
-  the file a "Failed to load resource" is about. The docs overclaimed what the check sees of
-  top-level timers (only those that run in the second it watches) and placed the one-shot
-  timeout's boundary too early; the timeouts-by-scene proposal named the active scene, which is
-  unset while a scene's `build()` and `restore()` run.
+  Two of the look checks a brought model skipped were not about looks: a transmission material makes
+  three.js keep a render target the size of the view for the rest of the page, and a texture on a
+  coordinate set past the fourth gives a shader that doesn't compile; both were refused for a
+  brought model too (the first is freed now instead, below). The shadow-map fix heard of the
+  materials through `Object3D.prototype.onBeforeShadow`, which a caster with its own (a batched
+  mesh) never calls; it now wraps the renderer's `renderBufferDirect`, which draws every shadow, and
+  a material whose `dispose()` throws no longer stops the others or the sweep. The check's allowance
+  for the shadow map's programs went with it: they are freed now, and the gates show none left. A
+  scene whose `restore()` throws is put away with its `serialize()` too; the frozen-instance case of
+  that rule is tested and documented; `dispose()`'s doc says the engine never calls it. The check
+  leads a deck that didn't start with the page's own error, and names the file a "Failed to load
+  resource" is about. The docs overclaimed what the check sees of top-level timers (those that run
+  in the second it watches, and a timeout that has set itself again since the deck started) and
+  placed the one-shot timeout's boundary too early; the timeouts-by-scene proposal named the active
+  scene, which is unset while a scene's `build()` and `restore()` run.
 - What a review of part 5 found, fixed. A course without `@types/three` passed its check with
   three.js taken as `any`, as `skipLibCheck` hid the missing types and `types: []` asked for
   none: `tsconfig.course.json` now names `three` in `types`, so tsc says it is missing, and checks
@@ -567,11 +569,47 @@ scene makes; size limits for a course scene's files; type-checking course code.
   writes for an inferred type; it reads them as TypeScript does now. The generator looked for
   `vite/client` from the folder it was run in. And adding the course's `tsconfig.json` changed how
   Vite made a scene's class fields (none: a field without a value not made; with it: the
-  instance's own); `vite.config.ts` now gives esbuild the engine's setting as a string, so Vite
-  reads no `tsconfig.json` and a course copy without `node_modules` builds; the demo, the course
-  lecture and every-scene build to the same bytes. The versioning rule now covers
-  `tsconfig.course.json` and the TypeScript and `@types/three` versions, and the docs say to
-  install those exactly, and again on each engine update.
+  instance's own); `vite.config.ts` now gives esbuild the engine's setting as a string, so its
+  transform reads no `tsconfig.json` and a course copy without `node_modules` builds; the demo, the
+  course lecture and every-scene build to the same bytes. The versioning rule now covers
+  `tsconfig.course.json` and the TypeScript and `@types/three` versions, and the docs say to install
+  those exactly, and again on each engine update.
+- What a review of the fixes for parts 4 and 3b found, fixed. Refusing a brought model's
+  transmission material rested on a wrong claim, that nothing can free the picture of the stage
+  three.js keeps for it: three gives the material that picture's texture as it draws it, which
+  knows its render target, so the engine now notes the target then (it wraps
+  `renderBufferDirect`, as the shadow-map fix does) and frees it before the sweep, and three
+  makes it again (src/scene/transmission-targets.ts); the build passes such a model, and the
+  test course's `parts` scene has a see-through bead, which `lysark check` fails on "1 texture,
+  2 framebuffers, 3 renderbuffers" without the freeing. A texture on coordinates past the fourth
+  was told to unwrap the mesh, which has the coordinates; the message now says which UV map to
+  choose, and a `KHR_texture_transform` with `texCoord: null`, a shader that doesn't compile too,
+  is refused. In `lysark dev`, a `?raw` file in `lysark/scenes/` never loaded: Vite's `?raw`
+  module asks for the file it watches, and the plugin took that for an import of the scene's;
+  it now looks only at imports from code, and the `parts` scene brings a text file, which
+  check-dev serves. A file brought with `?inline` or `?raw` that was refused at first didn't
+  load the page again once fixed, as Vite's graph never had it; the plugin watches it and loads
+  the page again itself. A scene's own file had no 5 MB limit, only the code it imports; a link
+  loop anywhere in the course stopped every build with ELOOP; the check printed a broken `data:`
+  URL's whole megabytes. The docs said the editor gives a `data:` URL for `?url` (only for a
+  file in `lysark/` or an image), left USDLoader out of the loaders that make `blob:` textures,
+  and said every link in the course is followed.
+- What a review of part 5's fixes found, fixed. The test's guard that the declarations name no
+  package but three read imports with `ts.preProcessFile`, which doesn't see `export * as THREE
+  from 'three'`, the one way `api.d.ts` names a package; it reads the syntax tree now, and checks
+  `api.d.ts` names three. The generator added `.js` to what looked like an import in the text, a
+  comment's too, and made `./dir/` the file `dir.js`; it rewrites the names in the syntax tree
+  now, a folder's to its `index.js`, with a test of each. A course that adds `vite/client` for
+  `import.meta.env`, as Vite's own templates do, fails its check with every `.d.ts` checked, as
+  it declares `?inline` and `?raw` again; the docs say to name `vite/types/importMeta.d.ts`
+  instead, and a test holds both. The docs offered `nodenext` without saying urdf-loader's types
+  fail under it, said the test checks the scenes under `nodenext` (only its mistakes file), and
+  that Vite reads no `tsconfig.json` (its transform doesn't; esbuild reads the one where
+  `lysark` runs as it loads `vite.config.ts`, applies nothing, and warns in the test course that
+  it can't find `lysark/tsconfig.course.json`). The versioning paragraph made `@types/three`
+  updates major on a rule of its own, beside the author's three.js rule; `@types/three` is now
+  judged by that rule, and how `tsconfig.course.json` and the TypeScript version are versioned
+  is a proposal (lysark-v2.md section 7, "Versioning the type check").
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**

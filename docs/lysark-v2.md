@@ -842,6 +842,17 @@ and video and audio are built (section 6).
   Second, a wider net: elements in `<html>` beside the head and the body, listeners on any event
   target (`matchMedia(…)`, `visualViewport`, `document.fonts`), and observers. Waits for a scene
   that leaves one of these, or the author's yes.
+- **Versioning the type check** (step 17, 2026-12-03): how the engine's tags cover what a
+  course's type check uses besides `lysark/api`'s declarations: `tsconfig.course.json` and the
+  TypeScript version the engine names ([api.md](api.md), "How course code is type-checked").
+  `@types/three` moves with three.js and is judged by the three.js rule (section 8). Two ways:
+  a change that can fail a course's check on code that passed (a stricter setting, a TypeScript
+  whose release notes list a breaking change) is a major tag; or the type check is outside the
+  promise, as the build applies none of it, and the release note names each change. I'd take
+  the second: TypeScript lists breaking changes in nearly every release, so the first makes most
+  TypeScript updates major for something that changes no lecture, and a course moves its own
+  TypeScript only when it runs the install line again. Until the author decides, release notes
+  name each change.
 
 ## 8. Decisions
 

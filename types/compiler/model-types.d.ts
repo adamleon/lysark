@@ -193,7 +193,8 @@ export declare const MODEL_BLEND_ADVICE: string;
  * free is refused before GLTFLoader ever sees it. `look` is where the
  * model's look comes from: with `file`, its textures' images (their type and
  * size, read from their headers) and its materials are checked too; with
- * `brought`, its textures' images only. `src` is
+ * `brought`, its textures' images, and the texture coordinates they are read
+ * through, without which their shader doesn't compile. `src` is
  * the model's path as the scene file writes it, which a message about all
  * its textures together names. With `limits` off, the file's size and its
  * textures' pixels aren't limited; everything else is checked as ever.

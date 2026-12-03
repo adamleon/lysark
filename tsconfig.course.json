@@ -9,7 +9,9 @@
   // types come from the engine's types/; three.js's from @types/three, which types names, so a
   // course that hasn't installed it is told so at once; what a scene brings with ?inline or ?raw
   // from types/imports.d.ts, which lysark/api's types bring; and a .json file's data from
-  // resolveJsonModule. The build reads none of it (vite.config.ts, esbuild).
+  // resolveJsonModule. The build applies none of it (vite.config.ts, esbuild). Code that wants
+  // import.meta.env typed names "vite/types/importMeta.d.ts" beside three in types, not
+  // vite/client, whose ?inline and ?raw collide with lysark/api's (docs/api.md).
   "compilerOptions": {
     "target": "ES2022",
     "useDefineForClassFields": true,

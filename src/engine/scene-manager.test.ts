@@ -5,6 +5,8 @@ import { PidChannel, type MotionSystem } from './motion-system'
 import { PID } from './pid'
 import type { ModelLoader, SceneObject } from './object-types'
 import { BUILD_TIMEOUT_MS, SceneManager } from './scene-manager'
+import { watchShadowDepths } from '../scene/shadow-depths'
+import { watchTransmissionTargets } from '../scene/transmission-targets'
 import type { SceneInstance, SceneModule } from './scene-types'
 
 // colours come from CSS tokens, which a test has none of
@@ -335,6 +337,49 @@ describe("SceneManager: a scene that can't be put in place", () => {
     expect(manager.activeSceneId).toBe('arm')
     expect(channels).toEqual(new Set(['arm.a']))
     expect(arm.built()).toBe(1)
+  })
+
+  // each step of putting a scene away is taken though one before it throws: the sweep frees the scene
+  it.each(['hide', 'shadow', 'transmission'] as const)('sweeps the scene though a step before the sweep throws (%s)', async (which) => {
+    const { layer, channels, motion, container } = page()
+    const drawn = (renderer: THREE.WebGLRenderer, material: THREE.Material, scene: THREE.Scene | null) =>
+      renderer.renderBufferDirect(new THREE.PerspectiveCamera(), scene as THREE.Scene, new THREE.BufferGeometry(), material, new THREE.Mesh(), null as unknown as THREE.GeometryGroup)
+    if (which === 'hide') {
+      layer.hide = () => {
+        throw new Error('lost context')
+      }
+    } else if (which === 'shadow') {
+      // a material the shadow map drew a caster with, whose dispose() fails
+      const gl = { renderBufferDirect: () => undefined } as unknown as THREE.WebGLRenderer
+      watchShadowDepths(gl)
+      const broken = new THREE.MeshDepthMaterial()
+      broken.dispose = () => {
+        throw new Error('lost context')
+      }
+      drawn(gl, broken, null)
+    } else {
+      // the picture a see-through material was drawn from, whose dispose() fails
+      const target = new THREE.WebGLRenderTarget(4, 4)
+      target.dispose = () => {
+        throw new Error('lost context')
+      }
+      const uniforms = { transmissionSamplerMap: { value: target.texture } }
+      const gl = { renderBufferDirect: () => undefined, properties: { get: () => ({ uniforms }) } } as unknown as THREE.WebGLRenderer
+      watchTransmissionTargets(gl)
+      drawn(gl, new THREE.MeshPhysicalMaterial({ transmission: 1 }), new THREE.Scene())
+    }
+    const arm = scene('arm')
+    const manager = new SceneManager(layer, motion, { arm: arm.module }, container as unknown as HTMLElement)
+    const { binding } = await manager.transitionTo('arm')
+    const mesh = binding!.root.children[0] as THREE.Mesh
+    const freed = vi.fn()
+    mesh.geometry.addEventListener('dispose', freed)
+    ;(mesh.material as THREE.Material).addEventListener('dispose', freed)
+    const failed = await manager.transitionTo(undefined).catch((error: Error) => error)
+    expect((failed as Error).message).toBe("scene 'arm' couldn't be put away: lost context")
+    expect(freed).toHaveBeenCalledTimes(2)
+    expect(manager.active).toBeNull()
+    expect(channels).toEqual(new Set())
   })
 
   it('puts away a scene whose sweep throws all the same, once, and goes on with the next', async () => {

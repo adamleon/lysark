@@ -148,13 +148,14 @@ describe('checkModel', () => {
 
   describe("brought by a course's scene, read with loadModel (step 17, docs/course-scenes.md)", () => {
     it("passes how it would look on the stage, which the scene's code decides, and gives no material: advice", async () => {
-      // metallic, as Blender leaves metallicFactor out at 1; blended; transmission at 0, which three draws as opaque; a texture
-      // with no texture coordinates
+      // metallic, as Blender leaves metallicFactor out at 1; blended; see-through (transmission), whose picture of the stage
+      // the scene manager frees (src/scene/transmission-targets.ts); a texture with no texture coordinates
       const metal = glb({ meshes: [{ material: 0 }], materials: [{ name: 'steel' }] })
       const glass = glb({ meshes: [{ material: 0 }], materials: [{ name: 'glass', alphaMode: 'BLEND', pbrMetallicRoughness: { metallicFactor: 0 } }] })
-      const transmissive = (transmissionFactor: number) =>
-        glb({ meshes: [{ material: 0 }], materials: [{ name: 'clear', pbrMetallicRoughness: { metallicFactor: 0 }, extensions: { KHR_materials_transmission: { transmissionFactor } } }] })
-      const clear = transmissive(0)
+      const clear = glb({
+        meshes: [{ material: 0 }],
+        materials: [{ name: 'clear', pbrMetallicRoughness: { metallicFactor: 0 }, extensions: { KHR_materials_transmission: { transmissionFactor: 1 } } }],
+      })
       const flat = glb({
         meshes: [{ material: 0 }],
         materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0 } }],
@@ -162,20 +163,44 @@ describe('checkModel', () => {
       })
       expect(await checkModel(metal, 'glb', ['m'], 'file')).toMatch(/^the model's material 'steel' is metallic/)
       for (const file of [metal, glass, clear, flat]) expect(await checkModel(file, 'glb', [], 'brought')).toBeNull()
-      // transmission is more than a look: three keeps the picture it draws it from on the graphics card for the page
-      expect(await checkModel(transmissive(0.5), 'glb', [], 'brought')).toBe(
-        "the model's material 'clear' is see-through (KHR_materials_transmission): three.js draws it from a picture of the stage behind it, " +
-          'which stays on the graphics card for the rest of the lecture, where neither the engine nor the scene can free it. Make it opaque ' +
-          "in the program that made it (in Blender, the Principled BSDF's Transmission at 0) and export again",
-      )
-      // and a texture read through coordinates past the fourth is a shader that doesn't compile, whoever shows the model
+    })
+
+    it("refuses a texture read through coordinates three.js hasn't, a shader that doesn't compile, whoever shows the model", async () => {
+      // the fifth UV map, which the mesh has: three.js reads only the first four
       const fifth = glb({
-        meshes: [{ uvs: true, material: 0 }],
+        meshes: [{ name: 'box', uvs: true, material: 0 }],
         materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0, texCoord: 4 }, metallicFactor: 0 } }],
         textures: [{ bytes: png(4, 4) }],
+        edits: [
+          (json) => {
+            const attributes = json.meshes[0].primitives[0].attributes
+            for (const n of [1, 2, 3, 4]) attributes[`TEXCOORD_${n}`] = attributes.TEXCOORD_0
+          },
+        ],
       })
-      expect(await checkModel(fifth, 'glb', [], 'brought')).toMatch(/^the model's mesh .* \(TEXCOORD_4, a UV map; three\.js reads only TEXCOORD_0 to TEXCOORD_3\): unwrap it in the program that made it$/)
-      // what fills the graphics card is refused as ever, saying only what to do with the file
+      const said =
+        "the model's mesh 'box' has a texture on texture coordinates TEXCOORD_4 (its UV map number 5), and three.js reads only the first " +
+        "four (TEXCOORD_0 to TEXCOORD_3), so it can't be drawn: have the texture use one of the mesh's first four UV maps and export it " +
+        'again (in Blender, the UV map its Image Texture reads, from a UV Map node or the one marked for rendering in Object Data > UV Maps)'
+      expect(await checkModel(fifth, 'glb', [], 'brought')).toBe(said)
+      expect(await checkModel(fifth, 'glb', ['m'], 'file')).toBe(`${said}, or write a colour such as material: grey`)
+      // KHR_texture_transform's texCoord, which GLTFLoader makes the texture's channel whatever it is, null too
+      const transformed = (transform: Record<string, unknown>) =>
+        glb({
+          meshes: [{ uvs: true, material: 0 }],
+          materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0, extensions: { KHR_texture_transform: transform } }, metallicFactor: 0 } }],
+          textures: [{ bytes: png(4, 4) }],
+          edits: [(json) => (json.extensionsUsed = ['KHR_texture_transform'])],
+        })
+      for (const look of ['brought', 'file'] as const) {
+        const names = look === 'file' ? (['m'] as const) : []
+        expect(await checkModel(transformed({ texCoord: null }), 'glb', names, look)).toMatch(/^the model isn't a binary glTF 2\.0 file/)
+        expect(await checkModel(transformed({ texCoord: 4 }), 'glb', names, look)).toMatch(/^the model's mesh .* on texture coordinates TEXCOORD_4/)
+        expect(await checkModel(transformed({ scale: [2, 2] }), 'glb', names, look)).toBeNull()
+      }
+    })
+
+    it('refuses as ever what fills the graphics card, saying only what to do with the file', async () => {
       const large = glb({
         meshes: [{ uvs: true, material: 0 }],
         materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }],

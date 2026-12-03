@@ -4,6 +4,7 @@ import { DEFAULT_RENDER, type RenderSettings } from '../compiler/render-types'
 import { LookSlot } from './look-slot'
 import { TONE_MAPPING } from './render-settings'
 import { watchShadowDepths } from './shadow-depths'
+import { watchTransmissionTargets } from './transmission-targets'
 
 /**
  * Owns ONLY the persistent pieces (spec §4): the single WebGLRenderer +
@@ -44,8 +45,10 @@ export class SceneLayer {
     this.renderer.setSize(this.width, this.height)
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFShadowMap
-    // so the scene manager can free the materials the shadow map draws with, which hold a scene's textures
+    // so the scene manager can free what three.js keeps of a scene's drawing: the materials the shadow
+    // map draws with, which hold a scene's textures, and the picture a see-through material is drawn from
     watchShadowDepths(this.renderer)
+    watchTransmissionTargets(this.renderer)
     container.appendChild(this.renderer.domElement)
 
     this.scene = new THREE.Scene()

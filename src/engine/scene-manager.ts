@@ -3,6 +3,7 @@ import { sceneColor } from '../scene/scene-color'
 import type { SceneLayer } from '../scene/scene-layer'
 import { disposeSceneGraph, freePointShadowDepths } from '../scene/dispose'
 import { freeShadowDepths } from '../scene/shadow-depths'
+import { freeTransmissionTargets } from '../scene/transmission-targets'
 import { addObjects } from '../scene/objects'
 import type { ModelLoader, SceneObject } from './object-types'
 import type { MotionSystem } from './motion-system'
@@ -247,12 +248,14 @@ export class SceneManager {
     }
     // out of the view, then a GPU-only sweep; the CPU graph is retained for near-instant
     // re-entry (§4.1), and first what three.js itself never frees (a point light's shadow
-    // depth, and the shadow map's own materials, which keep the scene's textures). Each
-    // step is taken though one before it throws, so what can be freed is
+    // depth, the shadow map's own materials, which keep the scene's textures, and the picture
+    // a see-through material is drawn from). Each step is taken though one before it throws,
+    // so what can be freed is
     const steps = [
       () => this.layer.hide(instance.root),
       () => freePointShadowDepths(instance.root, this.layer.renderer),
       () => freeShadowDepths(),
+      () => freeTransmissionTargets(),
       () => disposeSceneGraph(instance.root),
     ]
     for (const step of steps) {

@@ -273,7 +273,9 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
       throw new Error(message)
     })
     const at = (from: string, id: string) => slash(join(from, '..', id.split('?')[0])) + (id.includes('?') ? `?${id.split('?')[1]}` : '')
-    const context = { resolve: async (id: string, from: string) => ({ id: at(from, id) }), error }
+    // what a refused import of a file brought (?inline, ?raw) watches, so lysark dev loads the page again once it changes
+    const watching: string[] = []
+    const context = { resolve: async (id: string, from: string) => ({ id: at(from, id) }), error, addWatchFile: (file: string) => watching.push(file) }
     // code and text as Vite resolves them
     expect(await resolveId.call(context, './shared/parts.ts', importer)).toEqual({ id: slash(join(scenes, 'shared/parts.ts')) })
     expect(await resolveId.call(context, './models/jaw.urdf?raw', importer)).toEqual({ id: `${slash(join(scenes, 'models/jaw.urdf'))}?raw` })
@@ -303,6 +305,7 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
       /^lysark\/scenes\/gripper\.ts imports lysark\/scenes\/models\/jaw\.glb: .+ \(docs\/course-scenes\.md, "Files a scene brings"\)$/,
     )
     await expect(resolveId.call(context, './models/big.glb?inline', importer)).rejects.toThrow(/which is 5\.000001 MB/)
+    expect(watching).toEqual([slash(join(scenes, 'models/big.glb'))])
     // and again each time it is served: lysark dev loads a changed file again without resolving its import again
     const just = slash(join(scenes, 'models/just.glb'))
     writeFileSync(just, readFileSync(marker))
@@ -327,6 +330,12 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
     await expect(resolveId.call(context, './shared/table.ts', importer)).rejects.toThrow(
       /^lysark\/scenes\/gripper\.ts imports lysark\/scenes\/shared\/table\.ts, which is 5\.000001 MB: a file of the course's a scene imports, its code too/,
     )
+    // and as Vite makes it JavaScript: the scene's own file, which the lecture imports, not scene code, and code that grew in lysark dev
+    expect(() => transform.call({ error }, '', slash(join(scenes, 'shared/table.ts')))).toThrow(
+      /^lysark\/scenes\/shared\/table\.ts is 5\.000001 MB: the course's code a scene runs, the scene's own file too, may be at most 5 MB/,
+    )
+    expect(transform.call({ error, parse: parseAst }, 'export default 1', slash(importer))).toBeNull()
+    expect(watching).toEqual([slash(join(scenes, 'models/big.glb'))])
     await expect(resolveId.call(context, './models/jaw.glb?url', `${importer}?t=1`)).rejects.toThrow(/as an address \(\?url\)/)
     // an address on the network, or anything Vite leaves out of the lecture file
     const network = /^lysark\/scenes\/gripper\.ts imports (https:\/\/cdn\.example\.org\/lib\.js|\/\/cdn\.example\.org\/lib\.js|lib), which isn't in the lecture file/
@@ -341,6 +350,10 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
     expect(await resolveId.call(elsewhere, './models/big.glb?url', join(ENGINE, 'src', 'robotics', 'scenes', 'arm.ts'))).toBeNull()
     expect(await resolveId.call(elsewhere, './big.glb?url', join(root, 'lectures', 'a', 'slides.md'))).toBeNull()
     expect(await resolveId.call(elsewhere, './scenes/shared/parts.ts?worker', helper)).toBeNull()
+    // nor what a file brought as text or bytes asks for: in lysark dev, Vite's ?raw module asks for the file it watches
+    expect(await resolveId.call(elsewhere, urdf, `${urdf}?raw`)).toBeNull()
+    expect(await resolveId.call(elsewhere, './x.glb', `${parts}?raw`)).toBeNull()
+    expect(await resolveId.call(elsewhere, './x.glb', `${parts}?inline`)).toBeNull()
     expect(elsewhere.resolve).not.toHaveBeenCalled()
     // but the course's own code a scene imports is a scene's, wherever it is in the course: its imports are checked too
     expect(await resolveId.call(context, '../helper.ts', importer)).toEqual({ id: slash(helper) })
@@ -435,6 +448,10 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
     const scenes = join(root, COURSE_SCENE_FOLDER)
     writeFileSync(join(scenes, 'models', 'marker.glb'), readFileSync(join(ENGINE, 'test', 'course', 'lectures', 'looks', 'models', 'marker.glb')))
     writeFileSync(join(root, 'lysark', 'helper.ts'), "import worker from './scenes/models/notes.txt?inline'\nexport const helper = worker\n")
+    // two links to each other, made by mistake somewhere in the course (junctions on Windows): no place of the course's
+    mkdirSync(join(root, 'lectures'))
+    symlinkSync(join(root, 'lectures', 'b'), join(root, 'lectures', 'a'), 'junction')
+    symlinkSync(join(root, 'lectures', 'a'), join(root, 'lectures', 'b'), 'junction')
     /** the built code, or the build's error */
     const built = async (courseRoot: string, entry: string) => {
       const { build } = await import('vite')
@@ -493,6 +510,84 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
     symlinkSync(shared, join(root, 'lysark', 'lib', 'shared'), 'junction')
     writeFileSync(join(scenes, 'six.ts'), "import { where } from '../lib/shared/where.ts'\nexport default where\n")
     expect((await built(root, join(scenes, 'six.ts'))).error).toMatch(/lysark\/lib\/shared\/where\.ts uses import\.meta\.url/)
+    // a scene's own file, which the lecture imports, holds to the limit of the code it imports
+    writeFileSync(join(scenes, 'seven.ts'), `export default ${JSON.stringify('A'.repeat(5_000_000))}\n`)
+    expect((await built(root, join(scenes, 'seven.ts'))).error).toMatch(
+      /lysark\/scenes\/seven\.ts is 5\.00002 MB: the course's code a scene runs, the scene's own file too, may be at most 5 MB/,
+    )
+  }, 30_000)
+
+  it('are served by lysark dev as by the build, and a file refused at first loads the page again once it changes', async () => {
+    const root = course({
+      'one.ts': "import notes from './models/notes.txt?raw'\nexport default notes\n",
+      'two.ts': "import marker from './models/marker.glb?inline'\nexport default marker\n",
+      'three.ts': "import arm from './models/arm.urdf?raw'\nexport default arm\n",
+      'models/notes.txt': 'hello',
+      'models/marker.glb': 'not a model',
+    })
+    const scenes = join(root, COURSE_SCENE_FOLDER)
+    // text as Windows PowerShell 5.1 writes it, UTF-16
+    const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('<robot/>', 'utf16le')])
+    writeFileSync(join(scenes, 'models', 'arm.urdf'), utf16)
+    const model = readFileSync(join(ENGINE, 'test', 'course', 'lectures', 'looks', 'models', 'marker.glb'))
+    const { createServer } = await import('vite')
+    const server = await createServer({
+      configFile: false,
+      root,
+      cacheDir: join(root, '.vite'),
+      logLevel: 'silent',
+      appType: 'custom',
+      server: { middlewareMode: true, ws: false, watch: null },
+      plugins: [sceneFilesPlugin({ courseRoot: root })],
+    })
+    // what lysark dev tells the page, Vite's reloads and the plugin's
+    const told: string[] = []
+    server.ws.send = ((payload: { type: string }) => void told.push(payload.type)) as typeof server.ws.send
+    try {
+      /** a module as the page asks for it, and the modules it imports, as their addresses name them */
+      const serve = async (url: string) => {
+        const code = (await server.transformRequest(url))!.code
+        const imports = [...code.matchAll(/from "([^"]+)"/g)].map(([, at]) =>
+          at.replace(/^\/@id\/__x00__/, '\0').replace(/\?import&/, '?').replace(/\?import$/, ''),
+        )
+        return { code, imports }
+      }
+      const failure = async (url: string) => (await serve(url).then(() => null, (error: Error) => error.message))?.split('\n')[0]
+      /** what lysark dev tells the page once the file changes: the plugin's at once, Vite's once its update has run */
+      const change = async (file: string, bytes: string | Buffer) => {
+        told.length = 0
+        writeFileSync(join(scenes, file), bytes)
+        server.watcher.emit('change', join(scenes, file))
+        await new Promise((done) => setTimeout(done, 500))
+        return [...told]
+      }
+
+      // a text file in lysark/scenes, which Vite's ?raw module watches: not refused as an import of the scene's
+      const one = await serve('/lysark/scenes/one.ts')
+      expect(one.imports).toHaveLength(1)
+      expect((await serve(one.imports[0])).code).toBe('export default "hello"')
+
+      // refused at its first load, so it isn't in Vite's graph, then made right
+      const two = await serve('/lysark/scenes/two.ts')
+      expect(await failure(two.imports[0])).toMatch(/imports lysark\/scenes\/models\/marker\.glb: the model isn't a binary glTF 2\.0 file/)
+      expect(await change('models/marker.glb', model)).toEqual(['full-reload'])
+      expect((await serve(two.imports[0])).code).toMatch(/^export default "data:model\/gltf-binary;base64,/)
+      // refused as its import was resolved, then made right
+      expect(await failure('/lysark/scenes/three.ts')).toMatch(/imports lysark\/scenes\/models\/arm\.urdf as text \(\?raw\), but it is UTF-16 text/)
+      expect(await change('models/arm.urdf', '<robot/>')).toEqual(['full-reload'])
+      expect((await serve((await serve('/lysark/scenes/three.ts')).imports[0])).code).toBe('export default "<robot/>"')
+      // once in Vite's graph, a change is Vite's own to reload, once
+      expect(await change('models/marker.glb', 'not a model')).toEqual(['full-reload'])
+      expect(await failure(two.imports[0])).toMatch(/the model isn't a binary glTF 2\.0 file/)
+      expect(await change('models/marker.glb', model)).toEqual(['full-reload'])
+      expect(await change('models/arm.urdf', utf16)).toEqual(['full-reload'])
+      // Vite reads the scene's imports again, as it loads the scene again
+      expect(await failure('/lysark/scenes/three.ts')).toMatch(/but it is UTF-16 text/)
+      // and a file never refused, which no module is: nothing to load again
+      expect(await change('models/other.txt', 'x')).toEqual([])
+    } finally {
+      await server.close()
+    }
   }, 30_000)
 
   it("are in the editor runtime's modules, their code from the course's folder", () => {

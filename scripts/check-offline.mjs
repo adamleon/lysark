@@ -371,10 +371,12 @@ export async function checkOffline(file) {
   try {
     const page = await browser.newPage()
     page.on('console', (msg) => {
-      // a file the page couldn't load: Chromium's message doesn't name it, its location does
+      // a file the page couldn't load: Chromium's message doesn't name it, its location does. A data:
+      // URL's location is the whole of it, megabytes of a model's or a picture's bytes: only its head
       const where = msg.location()?.url
       const missing = msg.type() === 'error' && /^Failed to load resource/.test(msg.text()) && where && where !== fileUrl
-      if (msg.type() === 'error') consoleErrors.push(missing ? `${msg.text()} (${where})` : msg.text())
+      const named = where?.startsWith('data:') ? `${where.slice(0, Math.min(where.indexOf(',') + 1 || 60, 60))}…` : where
+      if (msg.type() === 'error') consoleErrors.push(missing ? `${msg.text()} (${named})` : msg.text())
       if (msg.type() === 'warning' && SECOND_THREE.test(msg.text())) secondThree.push(msg.text())
     })
     page.on('pageerror', (err) => pageErrors.push(err.message))

@@ -40,27 +40,52 @@ declare module '*?raw' {
 }
 `
 
-/** a relative module name in a declaration: after `from`, `import(` or a bare `import` */
-const RELATIVE = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])(\.{1,2}\/[^'"]*)\2/g
+/**
+ * The relative module names a declaration file reads, as TypeScript finds them
+ * (not text in a comment or a string type that looks like one): each import's
+ * and export's, and each `import("…")` type's, which TypeScript writes for a
+ * type it inferred. Each as its text and where it is, between its quotes, in
+ * the order they come.
+ */
+function relativeNames(name, text) {
+  const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true)
+  const names = []
+  const visit = (node) => {
+    const literal =
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)
+        ? node.moduleSpecifier
+        : ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument) && ts.isStringLiteral(node.argument.literal)
+          ? node.argument.literal
+          : undefined
+    if (literal && /^\.{1,2}\//.test(literal.text)) names.push({ spec: literal.text, start: literal.getStart(file) + 1, end: literal.end - 1 })
+    ts.forEachChild(node, visit)
+  }
+  visit(file)
+  return names
+}
 
 /**
  * Each declaration's relative imports with the file's extension, .js: TypeScript
  * keeps src/'s names, which have none, and a course whose tsconfig.json resolves
  * as Node does (module node16 or nodenext) can't read those in a package of
  * "type": "module", so lysark/api would be any. TypeScript reads ./pid.js as
- * ./pid.d.ts under every resolution, bundler's too. One that names no
- * declaration made stops it.
+ * ./pid.d.ts under every resolution, bundler's too; a name ending in / is a
+ * folder's, ./dir/index.js. One that names no declaration made stops it.
+ * `files` is each declaration's path in types/, with /, and its text.
  */
-function withExtensions(files) {
+export function withExtensions(files) {
   for (const [name, text] of files) {
     const dir = posix.dirname(name)
-    const named = text.replace(RELATIVE, (_, lead, quote, spec) => {
+    let named = text
+    // from the last, so each one before is still where it was
+    for (const { spec, start, end } of relativeNames(name, text).reverse()) {
+      const folder = spec.endsWith('/')
       const bare = spec.replace(/\.js$/, '').replace(/\/$/, '')
       const base = posix.join(dir, bare)
-      const file = files.has(`${base}.d.ts`) ? `${bare}.js` : files.has(`${base}/index.d.ts`) ? `${bare}/index.js` : undefined
+      const file = !folder && files.has(`${base}.d.ts`) ? `${bare}.js` : files.has(`${base}/index.d.ts`) ? `${bare}/index.js` : undefined
       if (!file) throw new Error(`types/${name} imports ${spec}, which is none of the declarations made`)
-      return `${lead}${quote}${file}${quote}`
-    })
+      named = `${named.slice(0, start)}${file}${named.slice(end)}`
+    }
     files.set(name, named)
   }
   return files

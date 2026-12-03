@@ -1,5 +1,5 @@
 import { normalizePath, type Plugin } from 'vite'
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync, type Dirent } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync, type Dirent, type Stats } from 'node:fs'
 import { join, relative } from 'node:path'
 import { megabytes, MODEL_MAX_BYTES, modelFormat } from './src/compiler/model-types'
 import { checkModel } from './src/scene/model-check'
@@ -545,8 +545,13 @@ function coursePlaces(courseRoot: string): Place[] {
       const path = join(dir, entry.name)
       // a symbolic link, or a Windows junction, which Node says is one too
       if (entry.isSymbolicLink()) {
-        const kind = statSync(path, { throwIfNoEntry: false })
-        if (!kind) continue
+        // what it links to: one to nothing, one of a loop of links (ELOOP) or one that can't be read is no place of the course's
+        let kind: Stats
+        try {
+          kind = statSync(path)
+        } catch {
+          continue
+        }
         add(path, kind.isFile())
         if (kind.isDirectory()) walk(path)
       } else if (entry.isDirectory()) walk(path)
@@ -620,6 +625,14 @@ export function sceneFilesPlugin({ courseRoot }: { courseRoot: string }): Plugin
    */
   const inlined = new Map<string, string>()
   const raw = new Map<string, string>()
+  /**
+   * the files brought (?inline, ?raw) that were refused as they loaded, or as
+   * their import was resolved, by comparable path: Vite records a file a load
+   * watches only when the load ends well, and links a ?raw file only once its
+   * import resolves, so no module of lysark dev's is such a file, and a change
+   * to it would load nothing again (configureServer, below)
+   */
+  const refused = new Set<string>()
   /** what is wrong with a file scene code brings with ?inline, as it is now: sceneImportProblem's, and a model's as a scene file's */
   const inlineProblem = async (path: string, from: string) => {
     const problem = sceneImportProblem(`${path}?inline`, from, shown)
@@ -638,7 +651,11 @@ export function sceneFilesPlugin({ courseRoot }: { courseRoot: string }): Plugin
 
       async resolveId(id, importer) {
         if (!importer) return null
-        const from = importer.split('?')[0]
+        const [from, query = ''] = importer.split('?')
+        // only code imports: not a file brought as text or bytes, or as an address, whose module Vite made (in lysark
+        // dev, its ?raw module asks for the file it watches, which isn't an import of the scene's)
+        const made = new URLSearchParams(query)
+        if (!CODE.test(from) || made.has('raw') || made.has('inline') || made.has('url')) return null
         if (!sceneCode(from)) return null
         const target = await this.resolve(id, importer, { skipSelf: true })
         if (!target) return target
@@ -650,10 +667,16 @@ export function sceneFilesPlugin({ courseRoot }: { courseRoot: string }): Plugin
           )
         }
         // a model brought with ?inline is checked as load serves it, below
+        const [path, asks = ''] = target.id.split('?')
+        const asked = new URLSearchParams(asks)
         const problem = sceneImportProblem(target.id, from, shown)
-        if (problem) return this.error(problem)
-        const [path, query = ''] = target.id.split('?')
-        const asked = new URLSearchParams(query)
+        if (problem) {
+          if (asked.has('raw') || asked.has('inline')) {
+            refused.add(comparable(path))
+            this.addWatchFile(path)
+          }
+          return this.error(problem)
+        }
         if (asked.has('raw')) raw.set(path, from)
         if (!asked.has('inline')) {
           // the course's own code, whose imports are a scene's too, and which counts as a file it brings
@@ -682,9 +705,23 @@ export function sceneFilesPlugin({ courseRoot }: { courseRoot: string }): Plugin
         if (from === undefined) return null
         this.addWatchFile(path)
         const problem = await inlineProblem(path, from)
-        if (problem) return this.error(problem)
+        if (problem) {
+          refused.add(comparable(path))
+          return this.error(problem)
+        }
         const type = INLINE_TYPES[(path.match(/\.[^./\\]+$/)?.[0] ?? '').toLowerCase()] ?? 'application/octet-stream'
         return `export default ${JSON.stringify(`data:${type};base64,${readFileSync(path).toString('base64')}`)}`
+      },
+
+      configureServer(server) {
+        // a file refused before any module was it changed, came or went: load the page again, which
+        // checks it again. One Vite's graph has is Vite's own to reload
+        const changed = (file: string) => {
+          if (!refused.delete(comparable(file))) return
+          if (server.moduleGraph.getModulesByFile(normalizePath(file))?.size) return
+          server.ws.send({ type: 'full-reload' })
+        }
+        for (const event of ['add', 'change', 'unlink'] as const) server.watcher.on(event, changed)
       },
     },
     {
@@ -702,6 +739,14 @@ export function sceneFilesPlugin({ courseRoot }: { courseRoot: string }): Plugin
         }
         if (id.startsWith('\0') || !CODE.test(path) || asked.has('raw') || asked.has('inline') || asked.has('url')) return null
         if (!sceneCode(path)) return null
+        // the scene's own file, which the lecture imports, not scene code, and code that grew in lysark dev
+        const bytes = statSync(path, { throwIfNoEntry: false })?.size ?? 0
+        if (bytes > MODEL_MAX_BYTES) {
+          this.error(
+            `${shown(path)} is ${megabytes(bytes)} MB: the course's code a scene runs, the scene's own file too, may be at most ` +
+              `${MODEL_MAX_BYTES / 1e6} MB, as a scene file's model ${SEE}`,
+          )
+        }
         const problem = sceneCodeProblem(this.parse(code) as unknown as Node)
         if (problem) this.error(`${shown(path)} ${problem} ${SEE}`)
         return null
