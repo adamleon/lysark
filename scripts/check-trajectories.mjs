@@ -15,7 +15,9 @@
 //   a profile moves them by itself, and the path slider moves them;
 // - a profile's anchored label shows, with a dwell (the motion settles in it)
 //   and without one (it never settles: once the camera has arrived);
-// - under `control: time` the curve's and the joints graph's markers move;
+// - the markers: a curve's shows the time, under `auto` (the robot is at the
+//   profile's s of it) and under `time` (the comparison's marker is where it
+//   is), and the joints graph's shows s;
 // - a comparison shows the slide's `label` as its title, or without one the
 //   quantity it shows;
 // - the toggle swaps which robot of agilus-duo is the ghost, and a toggle on a
@@ -160,6 +162,31 @@ try {
     return xs
   }
   const moves = (xs) => new Set(xs.map((x) => x?.toFixed(3))).size > 2
+  /** the cubic's s at the normalized time τ (src/robotics/time-scaling.ts) */
+  const cubic = (tau) => 3 * tau * tau - 2 * tau * tau * tau
+  /**
+   * where each plot's marker is over 1.5 s, by the plot's class, as a fraction of its plot's
+   * width (each plot's x runs from 0 to 1), and joint_1's playback in the same frame
+   */
+  const markersOver = async (...plots) => {
+    const seen = []
+    for (let i = 0; i < 7; i++) {
+      seen.push(
+        await page.evaluate(
+          (plots) => ({
+            at: plots.map((plot) => {
+              const marker = document.querySelector(`.slide-content.shown .${plot} .curve-marker`)
+              return marker ? Number((parseFloat(marker.style.left) / marker.parentElement.clientWidth).toFixed(4)) : null
+            }),
+            x: window.__lysark.sceneManager.active?.channels.joint_1?.playback?.x ?? null,
+          }),
+          plots,
+        ),
+      )
+      await page.waitForTimeout(250)
+    }
+    return seen
+  }
   let xs = await run()
   check(moves(xs), 'profile: joint_1 moves by itself', xs)
   /** whether the shown slide's anchored label shows within 4 s */
@@ -169,6 +196,15 @@ try {
       .then(() => true)
       .catch(() => false)
   check(await revealed(), 'profile: the anchored label shows, as the motion settles in the dwell')
+  // the curve's plot is over time, and its marker shows the time: joint_1, from -1.5 to 1.5,
+  // is at the cubic's s of it (until 2026-12-03 the marker stood at s, behind the time)
+  const profileMarkers = await markersOver('curve-plot')
+  check(
+    new Set(profileMarkers.map((m) => m.at[0])).size > 2 &&
+      profileMarkers.every(({ at: [tau], x }) => typeof tau === 'number' && typeof x === 'number' && Math.abs(cubic(tau) - (x + 1.5) / 3) < 0.01),
+    "profile: the curve's marker moves, at the time the robot is at the cubic's s of",
+    profileMarkers,
+  )
 
   // without a dwell the motion never settles; the label shows once the camera has arrived
   await show('no-dwell')
@@ -187,22 +223,20 @@ try {
   let title = await compareTitle()
   check(title === 'Two profiles', "time-markers: the comparison has the slide's label as its title", title)
   check(await playing(), 'time-markers: joint_1 gets its playback')
-  /** where each plot's marker is over 1.5 s, by the plot's class */
-  const markers = async (...plots) => {
-    const seen = plots.map(() => [])
-    for (let i = 0; i < 7; i++) {
-      const lefts = await page.evaluate(
-        (plots) => plots.map((plot) => document.querySelector(`.slide-content.shown .${plot} .curve-marker`)?.style.left ?? null),
-        plots,
-      )
-      lefts.forEach((left, k) => seen[k].push(left))
-      await page.waitForTimeout(250)
-    }
-    return seen
-  }
-  const [curveAt, jointsAt] = await markers('curve-plot', 'joints-plot')
+  const markers = await markersOver('curve-plot', 'joints-plot', 'compare-plot')
+  const curveAt = markers.map((m) => m.at[0])
   check(new Set(curveAt).size > 2, "time-markers: the curve's marker moves", curveAt)
-  check(new Set(jointsAt).size > 2, "time-markers: the joints graph's marker moves", jointsAt)
+  check(new Set(markers.map((m) => m.at[1])).size > 2, "time-markers: the joints graph's marker moves", markers)
+  // the curve's and the comparison's plots are over time, the joints graph's over s: the
+  // curve's marker is where the comparison's is, and the joints graph's at the cubic's s of it
+  check(
+    markers.every(
+      ({ at: [curve, joints, compare] }) =>
+        [curve, joints, compare].every((at) => typeof at === 'number') && Math.abs(curve - compare) < 0.01 && Math.abs(joints - cubic(curve)) < 0.01,
+    ),
+    "time-markers: the curve's marker is at the comparison's time, the joints graph's at the robot's s",
+    markers,
+  )
 
   // a slide without a scene frees the playback and the traces
   await show('between')

@@ -35,6 +35,14 @@ export function inDwell(c: number, duration: number, dwell: number): boolean {
   return c < dwell || (c >= dwell + duration && c < 2 * dwell + duration)
 }
 
+/** pingPong's normalized time u ∈ [0, 1] along the leg at `c`: 0 and 1 in the dwells, from 1 back to 0 on the reverse leg */
+export function legTime(c: number, duration: number, dwell: number): number {
+  if (c < dwell) return 0
+  if (c < dwell + duration) return (c - dwell) / duration
+  if (c < 2 * dwell + duration) return 1
+  return (2 * (dwell + duration) - c) / duration
+}
+
 /** ping-pong s(t) for one profile: hold q₀, forward leg, hold q_f, reverse leg */
 export function pingPong(prof: TimeScaling, c: number, duration: number, dwell: number): { s: number; v: number } {
   if (c < dwell) return { s: 0, v: 0 }

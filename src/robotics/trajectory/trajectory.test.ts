@@ -10,7 +10,7 @@ import { createIkSolver } from '../ik'
 import { armChain } from '../ik-test-chain'
 import { PROFILES } from '../time-scaling'
 import { createTrajectory } from './feature'
-import { advanceTime, inDwell, pingPong } from './playback'
+import { advanceTime, inDwell, legTime, pingPong } from './playback'
 import { computeJointSamples, jointLabel } from './samples'
 
 vi.mock('../../theme', () => ({ themeColor: () => '#808080' }))
@@ -40,6 +40,8 @@ describe('playback timing', () => {
     expect(back.v).toBeLessThan(0)
     expect([0.2, 1, 1.7, 2.5].map((c) => inDwell(c, 1, 0.5))).toEqual([true, false, true, false])
     expect([0, 0.5, 1].map((c) => inDwell(c, 1, 0))).toEqual([false, false, false]) // no dwell: never
+    expect([0.2, 0.75, 1.7, 2.75].map((c) => legTime(c, 1, 0.5))).toEqual([0, 0.25, 1, 0.25]) // at q₀, out, at q_f, back
+    for (const c of [0.75, 2.75]) expect(cubic(legTime(c, 1, 0.5), 1).s).toBeCloseTo(pingPong(cubic, c, 1, 0.5).s) // s is the profile at that time
   })
 
   it('advanceTime runs u from 0 to 1 and back, dwelling at each end', () => {
@@ -133,7 +135,19 @@ describe('the trajectory feature', () => {
     expect(c.state.time).toBeCloseTo(0.1)
   })
 
-  it("gives the curve's and the joints graph's markers the path parameter under `time` too", () => {
+  it("runs the leg's time under `auto` too, which the curve's and the comparison's markers show", () => {
+    const channels = { joint1: channel(-1), joint2: channel(0.2) }
+    const { feature, state } = setup(spec({ dwell: 0.5 }), channels) // auto, a 1 s leg
+    const seen = [0, 200, 1250, 1700, 2750].map((now) => {
+      feature.frame!(now, 0) // armed at once: the joints are at q₀
+      return { time: state.time, s: state.s }
+    })
+    expect(seen.map((at) => at.time)).toEqual([0, 0, 0.75, 1, 0.25]) // at q₀, its dwell, out, at q_f, back
+    for (const at of seen) expect(at.s).toBeCloseTo(PROFILES.cubic(at.time, 1).s) // the robot is at the profile's s of that time
+    expect(state.s).not.toBeCloseTo(state.time) // and that isn't the time: a marker over time at s would lag it
+  })
+
+  it("gives the joints graph's marker the path parameter under `time` too", () => {
     const channels = { joint1: channel(-1), joint2: channel(0.2) }
     const { feature, state } = setup(spec({ control: 'time', dwell: 0 }), channels)
     for (const now of [0, 100, 200, 300]) feature.frame!(now, 0) // armed at q₀, then 0.3 s of a 1 s leg

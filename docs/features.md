@@ -120,10 +120,16 @@ in `src/robotics/trajectory/feature.ts`, the builders in `src/robotics/trajector
 
 - the path parameter s, how far along the path the robot is, from 0 to 1. The playback sets it
   under `auto` and `time` (the first robot's, on a comparison), and the `path` widget sets it
-  under `slider`. The `curve`'s and the joints graph's markers show it. Until 2026-12-03 `time`
-  didn't set it, so on a `time` slide those markers stayed at 0.
-- the time, from 0 to 1 along a leg, under `time`: the `transport` runs and scrubs it, and the
-  `compare` plot's marker shows it.
+  under `slider`. The joints graph's marker shows it: that plot is over s. Until 2026-12-03
+  `time` didn't set it, so on a `time` slide that marker stayed at 0.
+- the time, from 0 to 1 along a leg: under `time` the `transport` runs and scrubs it, under
+  `auto` the playback sets it (0 and 1 in the dwells, from 1 back to 0 on the way back), and
+  `slider` has none, so it stays at 0. The `curve`'s and the `compare` plot's markers show it:
+  those plots are over time, so the marker crosses each curve where that profile is at that
+  time, the robot's own profile among them. Until 2026-12-03 the curve's marker showed s
+  instead, which on a time axis stands behind the time (at a quarter of a cubic's leg, at
+  0.16), and on a comparison it was the first robot's s on the second robot's curve as well;
+  the comparison's marker stayed at 0 under `auto`.
 - which robot of a comparison is solid: the `toggle` sets it.
 
 The state starts afresh as each slide is entered: s and the time at 0, the time running, the
@@ -141,16 +147,19 @@ is made.
   and back (`idle.test.ts`),
   the slide engine entering a slide once, before its widgets (`slide-engine.test.ts`), the
   widget builders (`widgets.test.ts`), and the trajectory's timing, samples and playback, the
-  path parameter under `time`, and when its slide's labels show, with and without a dwell, over
-  6 s of frames (`src/robotics/trajectory/trajectory.test.ts`); the robotics widgets over the
-  trajectory's state, on a stand-in for the page (`src/robotics/trajectory/widgets.test.ts`).
+  path parameter under `time` and the time under `auto`, and when its slide's labels show, with
+  and without a dwell, over 6 s of frames (`src/robotics/trajectory/trajectory.test.ts`); the
+  robotics widgets over the trajectory's state, the plots' markers among them, on a stand-in
+  for the page and for uPlot (`src/robotics/trajectory/widgets.test.ts`).
 - The check lecture `test/course/lectures/trajectories`: a slide for each kind of trajectory
   and each robotics widget. `scripts/check-trajectories.mjs` steps through it in a browser and
   checks the widgets, the traces, idle and that leaving it puts its setpoints back (the slide
   `after-idle`), the playback, the path slider and the toggle; since 2026-12-03 also the labels
-  of a profile with a dwell and without one (`no-dwell`), the markers and the comparison's title
-  under `time` (`time-markers`), and a toggle on a slide without a trajectory (`toggle-alone`).
-  Engine CI builds it, checks it and runs the probe.
+  of a profile with a dwell and without one (`no-dwell`), the curve's marker at the time under
+  `auto` (`profile`: the robot is at the cubic's s of it), the markers and the comparison's title
+  under `time` (`time-markers`: the curve's marker where the comparison's is, the joints graph's
+  at the robot's s), and a toggle on a slide without a trajectory (`toggle-alone`). Engine CI
+  builds it, checks it and runs the probe.
 
 ## What comes later
 

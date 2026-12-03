@@ -15,13 +15,15 @@ import type { TrajectoryState } from './feature'
  * it shows its widgets), so the joints graph has its samples.
  */
 export function addTrajectoryWidgets(widgets: WidgetBuilders, state: TrajectoryState): void {
-  // curve plots an analytic profile — no channel binding, no active scene needed
+  // curve plots an analytic profile — no channel binding, no active scene needed.
+  // Its plot is over normalized time, so its marker shows the leg's time, as the
+  // comparison's does, not s (the profile's s at that time is where the curve is)
   widgets.add('curve', (spec) =>
     createCurve({
       label: spec.label,
       profile: spec.profile,
       show: spec.show,
-      phase: () => state.s,
+      phase: () => state.time,
     }),
   )
   // path: a manual slider for the shared path parameter s (scrubs q(s))

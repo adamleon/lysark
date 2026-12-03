@@ -152,8 +152,8 @@ widgets:
 ---
 ## A time profile's markers
 
-The curve's and the joints graph's markers follow the time. The comparison has the slide's
-title.
+The curve's and the comparison's markers show the time, the joints graph's the robot's s. The
+comparison has the slide's title.
 
 ---
 id: between

@@ -9,7 +9,7 @@ import { words } from '../words'
  * τ ∈ [0,1]. Unlike the live `plot` widget it binds to no channel — the curves
  * are analytic, so the cubic's nonzero-endpoint acceleration and the quintic's
  * zero-endpoint acceleration sit side by side. A marker, redrawn each frame at
- * the robot's live phase, ties the plot to the motion on screen.
+ * the robot's live time, ties the plot to the motion on screen.
  *
  * Each series is normalized to unit peak so the three shapes are comparable on
  * one axis — the lesson is derivative CONTINUITY (where a curve rests at the
@@ -32,7 +32,7 @@ export interface CurveOptions {
   label?: string
   profile: ProfileName
   show: Series[]
-  /** current normalized phase 0..1, sampled once per frame for the marker */
+  /** the current normalized time τ ∈ [0, 1] along the leg, the plot's x, sampled once per frame for the marker */
   phase: () => number
 }
 

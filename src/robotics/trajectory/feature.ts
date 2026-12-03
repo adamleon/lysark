@@ -8,7 +8,7 @@ import type { IkSolver } from '../ik'
 import type { RobotScene } from '../robot-scene'
 import { PROFILES, type ProfileName, type TimeScaling } from '../time-scaling'
 import type { JointSeries } from '../widgets/joints-graph'
-import { advanceTime, inDwell, pingPong, type TimeClock } from './playback'
+import { advanceTime, inDwell, legTime, pingPong, type TimeClock } from './playback'
 import { computeJointSamples } from './samples'
 import { createTraces } from './traces'
 
@@ -36,8 +36,14 @@ import { createTraces } from './traces'
 
 /** what the trajectory's widgets read and drive (./widgets.ts) */
 export interface TrajectoryState extends TimeClock {
-  /** the path parameter s: the curve's and the joints graph's markers show it; the playback sets it (`auto`, `time`), the path widget does (`slider`) */
+  /** the path parameter s: the joints graph's marker shows it (its plot is over s); the playback sets it (`auto`, `time`), the path widget does (`slider`) */
   s: number
+  /**
+   * the normalized time u ∈ [0, 1] along the leg: the transport runs it under
+   * `time`, the playback sets it under `auto`, and `slider` has none (it stays
+   * at 0). The curve's and the comparison's markers show it (their plots are over time)
+   */
+  time: number
   /** which robot the comparison toggle shows solid; back to the first on entering any slide */
   solid: number
   /** `control: time`: whether the transport runs the time (`time` in TimeClock) */
@@ -174,7 +180,8 @@ export function createTrajectory(world: THREE.Object3D): { feature: Feature; sta
     }
     const taskMode = spec.space === 'task' && ik !== null
     if (spec.control === 'slider') {
-      // manual scrub: hold at fraction s; the path widget sets it
+      // manual scrub: hold at fraction s; the path widget sets it. There is no
+      // time here, so it stays at 0, and so do the time plots' markers
       moves = false
       if (taskMode) applyTaskIk(state.s)
       else for (const t of tracks) applyTrack(t, state.s, 0)
@@ -190,8 +197,8 @@ export function createTrajectory(world: THREE.Object3D): { feature: Feature; sta
       // it rests while paused, in a dwell, and at an end (where a dwell starts)
       moves = state.running && !dwelling && state.time > 0 && state.time < 1
       const tReal = state.time * spec.duration
-      // the path parameter the curve's and the joints graph's markers read: the
-      // first track's, as under auto
+      // the path parameter the joints graph's marker reads: the first track's,
+      // as under auto (the curve's marker reads the time itself)
       state.s = tracks[0].prof(tReal, spec.duration).s
       if (taskMode) {
         // Lin: one profile maps u→s, then the tool follows the straight line via IK
@@ -210,6 +217,9 @@ export function createTrajectory(world: THREE.Object3D): { feature: Feature; sta
     const cycle = 2 * (dwell + duration)
     const c = ((now - t0) / 1000) % cycle
     moves = !inDwell(c, duration, dwell)
+    // the leg's time, for the markers of the plots over time; the transport's
+    // clock (dir, dwell) stays unused under auto
+    state.time = legTime(c, duration, dwell)
     tracks.forEach((track, i) => {
       const { s, v } = pingPong(track.prof, c, duration, dwell)
       if (i === 0) state.s = s
