@@ -889,6 +889,19 @@ Proposals (not built):
   shows what a lecturer wants on paper is the author's call.
 - From step 13: a task-space comparison would copy the first robot into the ghost (one IK
   solution for both tracks); unreachable today, as agilus-duo has no IK.
+- From the trajectory fixes (2026-12-03): none of robotics' six widgets checks that its `label`
+  is text, so `label: 2024` compiles to a number and a mapping shows "[object Object]"; the
+  described `plot` widget checks it (`type: text`). Fix: require a string in
+  src/robotics/compile.ts for all six. No lecture has such a label; it is a new build error, so
+  the author's call.
+- From the idle fix (2026-12-03), the same kind of problem as idle's, not fixed with it:
+  - a joint that neither the scene's defaults nor any slide sets carries a later slide's target
+    back to an earlier slide when navigating backward (the sparse targets of lysark-design.md
+    section 4.3);
+  - a trajectory sets its joints' setpoints to `from` and plays back past them
+    (src/robotics/trajectory/feature.ts), so when its slide is left, a joint the next slide
+    doesn't set (its own joints, carried ones or the scene's defaults) moves back to `from`
+    rather than staying where the playback left it.
 
 The **framework** (M1–M7 + theme + Agilus mesh) is complete. On top of it, the
 **first real lecture** — *Baneplanlegging* (trajectory planning, AIS2105, Norwegian)
