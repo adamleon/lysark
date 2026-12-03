@@ -736,8 +736,11 @@ extension stays 0.4.4.
 - 17, its fourth part (2026-12-03): the files a course's scene brings, with `?inline` (bytes) or
   `?raw` (text), at most 5 MB each, never as an address; a model (.glb, .stl) checked as a scene
   file's and read with `loadModel`, which the API now hands out, rather than three.js's loaders:
-  [course-scenes.md](course-scenes.md), "Files a scene brings". The rest of step 17
-  (type-checking) follows.
+  [course-scenes.md](course-scenes.md), "Files a scene brings". After its review, the check
+  follows the course's own code a scene imports, through links too, and refuses what the code asks
+  for with no import (`import.meta.url`, a worker, `import()`); a model a scene brings isn't
+  checked for its look on the stage, which its code owns. The rest of step 17 (type-checking)
+  follows.
 
 ## 7. Postponed
 

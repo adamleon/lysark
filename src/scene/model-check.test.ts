@@ -146,6 +146,51 @@ describe('checkModel', () => {
     })
   })
 
+  describe("brought by a course's scene, read with loadModel (step 17, docs/course-scenes.md)", () => {
+    it("passes how it would look on the stage, which the scene's code decides, and gives no material: advice", async () => {
+      // metallic, as Blender leaves metallicFactor out at 1; blended; transmission; a texture with no texture coordinates
+      const metal = glb({ meshes: [{ material: 0 }], materials: [{ name: 'steel' }] })
+      const glass = glb({ meshes: [{ material: 0 }], materials: [{ name: 'glass', alphaMode: 'BLEND', pbrMetallicRoughness: { metallicFactor: 0 } }] })
+      const clear = glb({ meshes: [{ material: 0 }], materials: [{ pbrMetallicRoughness: { metallicFactor: 0 }, extensions: { KHR_materials_transmission: { transmissionFactor: 1 } } }] })
+      const flat = glb({
+        meshes: [{ material: 0 }],
+        materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0 } }],
+        textures: [{ bytes: png(4, 4) }],
+      })
+      expect(await checkModel(metal, 'glb', ['m'], 'file')).toMatch(/^the model's material 'steel' is metallic/)
+      for (const file of [metal, glass, clear, flat]) expect(await checkModel(file, 'glb', [], 'brought')).toBeNull()
+      // what fills the graphics card is refused as ever, saying only what to do with the file
+      const large = glb({
+        meshes: [{ uvs: true, material: 0 }],
+        materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }],
+        textures: [{ name: 'photo', bytes: jpeg(3000, 2000), mimeType: 'image/jpeg' }],
+      })
+      expect(await checkModel(large, 'glb', [], 'brought')).toBe(
+        "the model's image 'photo' is 3000 x 2000 pixels: a texture may be at most 2048 pixels on a side. Scale the image down " +
+          "(in Blender's Image Editor, Image > Resize, then Image > Save) and export again",
+      )
+      const sizes = [2048, 2048, 2048, 2048, 64]
+      const photos = glb({
+        meshes: sizes.map((_, k) => ({ uvs: true, material: k })),
+        materials: sizes.map((_, k) => ({ pbrMetallicRoughness: { baseColorTexture: { index: k } } })),
+        textures: sizes.map((side) => ({ bytes: jpeg(side, side), mimeType: 'image/jpeg' })),
+      })
+      const total = await checkModel(photos, 'glb', [], 'brought')
+      expect(total).toMatch(/^the model has 16,781,312 pixels of textures in all \(5 images\); .* and export again$/)
+      expect(total).not.toMatch(/material:/)
+      // and what the lecture file can't load offline
+      expect(await checkModel(glb({ edits: [glbEdits.image()] }), 'glb', [], 'brought')).toMatch(/^the model keeps its image .* outside the \.glb/)
+    })
+
+    it("refuses points that aren't numbers with no unit to read them in, as with one", async () => {
+      const broken = binaryStl([[[0, 0, 0], [1, 0, 0], [Number.NaN, 1, 0]], ...UNIT_CUBE])
+      const points = "the model's points aren't all numbers: export it again"
+      expect(await checkModel(broken, 'stl', [], 'brought')).toBe(points)
+      expect(await checkModel(broken, 'stl', ['m'])).toBe(points)
+      expect(await checkModel(binaryStl(), 'stl', [], 'brought')).toBeNull()
+    })
+  })
+
   describe('with limits: off (decision 11)', () => {
     it('parses and passes a file over 5 MB, and still checks its unit, which is no size limit', async () => {
       const big = overLimitStl()

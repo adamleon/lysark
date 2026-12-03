@@ -3,6 +3,7 @@ import { sceneColor } from './scene-color'
 import { DEFAULT_RENDER, type RenderSettings } from '../compiler/render-types'
 import { LookSlot } from './look-slot'
 import { TONE_MAPPING } from './render-settings'
+import { watchShadowDepths } from './shadow-depths'
 
 /**
  * Owns ONLY the persistent pieces (spec §4): the single WebGLRenderer +
@@ -43,6 +44,8 @@ export class SceneLayer {
     this.renderer.setSize(this.width, this.height)
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFShadowMap
+    // so the scene manager can free the materials the shadow map draws with, which hold a scene's textures
+    watchShadowDepths()
     container.appendChild(this.renderer.domElement)
 
     this.scene = new THREE.Scene()

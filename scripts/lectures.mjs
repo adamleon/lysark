@@ -66,6 +66,15 @@ export async function buildLecture(lecture, outFile, { quiet = false } = {}) {
       logLevel: quiet ? 'warn' : 'info',
       build: { outDir: tmp, emptyOutDir: true },
     })
+    // the page holds everything; a file beside it, a worker's code or a file at an address, is one
+    // the lecture file opened from disk would ask for and not have, however the build came to make it
+    const beside = readdirSync(tmp).filter((name) => name !== 'index.html' && name !== MEDIA_MANIFEST)
+    if (beside.length > 0) {
+      throw new Error(
+        `the build made ${beside.map((name) => `'${name}'`).join(', ')} beside the lecture file, which it would load as it runs and ` +
+          `can't from disk: a worker, or a file at an address (docs/course-scenes.md, "Files a scene brings")`,
+      )
+    }
     mkdirSync(dirname(resolve(outFile)), { recursive: true })
     // the lecture's video and audio, stored in pieces after the page's script
     // (media-pieces.mjs, docs/media.md); a lecture without them is the page alone

@@ -4,11 +4,13 @@ import {
   MODEL_BONES_PROBLEM,
   MODEL_INSTANCING_PROBLEM,
   MODEL_OPAQUE_ADVICE,
+  MODEL_POINTS_PROBLEM,
   modelBytesProblem,
   modelExtentProblem,
   type ModelFormat,
   type ModelLimits,
   type ModelLook,
+  ownLook,
 } from '../compiler/model-types'
 import type { ModelUnit } from '../engine/object-types'
 import { firstLine, parseModel } from './models'
@@ -83,8 +85,9 @@ function readAsText(buffer: ArrayBuffer): boolean {
 /**
  * What is wrong with a model file, or null. `buffer` holds exactly the
  * file's bytes; `units` are those of every object that shows it, as each
- * reads the file in its own unit; `look` is where its look comes from (its
- * object's material: line); `src` is its path as the scene file writes it,
+ * reads the file in its own unit (none for a model a course's scene brings,
+ * which has no size check); `look` is where its look comes from (its
+ * object's material: line, or 'brought'); `src` is its path as the scene file writes it,
  * which a message about all its textures together names; `limits` is 'off'
  * when its scene file says limits: off, which lifts the size limits and only
  * them (model-types.ts, ModelLimits). Never rejects: what three.js throws on
@@ -109,7 +112,7 @@ export async function checkModel(
   // all of it in the try: a file laid out as no exporter writes it can make
   // three.js throw anywhere, and the build and the panel still get a message
   try {
-    const model = await parseModel(buffer, format, { ownLook: look === 'file', images: false })
+    const model = await parseModel(buffer, format, { ownLook: ownLook(look), images: false })
     const built = builtProblem(model) ?? (look === 'file' ? builtLookProblem(model) : null)
     if (built) return built
     if (triangleCount(model) === 0) {
@@ -123,6 +126,8 @@ export async function checkModel(
   } catch (error) {
     return `the model couldn't be read: ${firstLine(error)}`
   }
+  // whatever the units, or none (a model a course's scene brings has none)
+  if (!Number.isFinite(largest)) return MODEL_POINTS_PROBLEM
   for (const unit of new Set(units)) {
     const extent = modelExtentProblem(largest, unit)
     if (extent) return extent

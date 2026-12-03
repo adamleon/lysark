@@ -122,7 +122,8 @@ export default defineConfig(({ command, mode }) => {
     },
     // the engine runs from inside the course's node_modules, so its own source
     // isn't crawled for dependencies; list them so dev doesn't re-optimize mid-load
-    // (the STL and GLB loaders are src/scene/models.ts's, for a lecture with models)
+    // (the STL and GLB loaders are src/scene/models.ts's, which lysark/api hands out loadModel
+    // from, so dev loads them with any code that imports the API)
     optimizeDeps: {
       include: [
         'three',

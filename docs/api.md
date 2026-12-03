@@ -76,10 +76,12 @@ materials, textures in uniform arrays and structs, and those an object holds its
 keeps the CPU data as it did.
 
 From engine v2.22.0 `loadModel` reads a model a course's scene brings, a .glb or .stl imported
-with `?inline`, and the build checks every file a course's scene imports: at most 5 MB, brought
-with `?inline` or `?raw`, never as an address (`?url`) or a worker
-([course-scenes.md](course-scenes.md), "Files a scene brings"). A minor tag: a name added, and the
-imports the build now refuses would have failed in a lecture file opened from disk.
+with `?inline`, and the build checks every file a course's scene code imports: at most 5 MB,
+brought with `?inline` or `?raw`, never as an address (`?url`), a worker or a stylesheet; and
+what its code asks for as it runs, `import.meta.url`, a worker, `import()`
+([course-scenes.md](course-scenes.md), "Files a scene brings"). A minor tag: a name added, and a
+course's own scenes are new in this version, so no scene a course had before brings a file the
+build now refuses.
 
 From engine v2.22.0 `lysark check` fails a lecture whose scene leaves something behind when the
 deck leaves it: a frame loop, an interval or a timeout of its own still running, a listener on the

@@ -1,7 +1,9 @@
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
+import { parseAst } from 'vite'
+import { binaryStl, glb, jpeg, UNIT_CUBE } from './src/scene/model-test-files.js'
 import { compileLecture } from './src/compiler/compile-slides'
 import { sceneDescription, sceneNames, useScenes } from './src/scenes/catalogue'
 import {
@@ -22,6 +24,7 @@ import {
   mergeScenes,
   modulesUsedBy,
   sceneCodePath,
+  sceneCodeProblem,
   sceneFilesPlugin,
   sceneImportProblem,
   scenesPlugin,
@@ -201,6 +204,7 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
       'gripper.ts': '',
       'gripper.yaml': 'anchors: [jaw]\n',
       'shared/parts.ts': '',
+      'shared/look.css': '',
       'models/jaw.glb': 'glTF',
       'models/jaw.urdf': '<robot/>',
       'models/limits.json': '{}',
@@ -209,10 +213,13 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
     writeFileSync(join(scenes, 'models', 'big.glb'), Buffer.alloc(5_000_001))
     writeFileSync(join(scenes, 'models', 'just.glb'), Buffer.alloc(5_000_000))
     writeFileSync(join(scenes, 'models', 'big.json'), Buffer.alloc(5_000_001, 32))
+    // bytes that aren't UTF-8, as a binary file's
+    writeFileSync(join(scenes, 'models', 'part.fbx'), Buffer.from([0x4b, 0x61, 0xff, 0xfe, 0x00, 0x1a]))
     const importer = join(scenes, 'gripper.ts')
-    const problem = (file: string, query = '') => sceneImportProblem(`${slash(join(scenes, file))}${query}`, importer, root)
+    const shown = (file: string) => slash(relative(root, file))
+    const problem = (file: string, query = '') => sceneImportProblem(`${slash(join(scenes, file))}${query}`, importer, shown)
     const see = '(docs/course-scenes.md, "Files a scene brings")'
-    const how = "import it with ?inline (its bytes, as a data: URL, for a model or an image) or ?raw (its text), which the lecture file holds"
+    const how = 'import it with ?inline (its bytes, as a data: URL, for a model or an image) or ?raw (its text)'
 
     // code, and files brought as text or bytes within the limit
     expect(problem('shared/parts.ts')).toBeNull()
@@ -220,64 +227,218 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
     expect(problem('models/jaw.urdf', '?raw')).toBeNull()
     expect(problem('models/just.glb', '?inline')).toBeNull()
     expect(problem('models/limits.json')).toBeNull()
-    expect(sceneImportProblem('\0virtual:lysark-scenes', importer, root)).toBeNull()
+    expect(problem('models/part.fbx', '?inline')).toBeNull()
+    expect(problem('shared/look.css', '?raw')).toBeNull()
+    expect(sceneImportProblem('\0virtual:lysark-scenes', importer, shown)).toBeNull()
     // over the limit, however it is brought
     expect(problem('models/big.glb', '?inline')).toBe(
       `lysark/scenes/gripper.ts imports lysark/scenes/models/big.glb, which is 5.000001 MB: a file a scene brings may be at most 5 MB, as a scene file's model ${see}`,
     )
     expect(problem('models/big.json')).toMatch(/^lysark\/scenes\/gripper\.ts imports lysark\/scenes\/models\/big\.json, which is 5\.000001 MB/)
-    // an address, which a lecture file opened from disk can't load, or a worker
+    // an address, which is the dev server's in lysark dev and a data: URL only in the lecture file, or a worker
     expect(problem('models/jaw.glb', '?url')).toBe(
-      `lysark/scenes/gripper.ts imports lysark/scenes/models/jaw.glb as an address (?url), which a lecture file opened from disk can't load: ${how} ${see}`,
+      `lysark/scenes/gripper.ts imports lysark/scenes/models/jaw.glb as an address (?url), which is the dev server's in lysark dev and the editor ` +
+        `and a data: URL only in the lecture file, so the scene would run differently in each (loadModel reads only a data: URL): ${how} ${see}`,
     )
     expect(problem('models/jaw.glb')).toBe(
-      `lysark/scenes/gripper.ts imports lysark/scenes/models/jaw.glb, which isn't code, without ?inline or ?raw: ${how} ${see}`,
+      `lysark/scenes/gripper.ts imports lysark/scenes/models/jaw.glb, which isn't code, without ?inline or ?raw: Vite makes such a file an ` +
+        `address in lysark dev and the editor and a data: URL only in the lecture file, or doesn't read it at all: ${how} ${see}`,
     )
     expect(problem('shared/parts.ts', '?worker')).toBe(
       `lysark/scenes/gripper.ts imports lysark/scenes/shared/parts.ts as a worker, which a lecture file opened from disk can't start: a scene's code runs in the page ${see}`,
     )
-    // a model's bytes as text would be broken
+    // a stylesheet holds on every slide
+    expect(problem('shared/look.css')).toMatch(
+      /^lysark\/scenes\/gripper\.ts imports lysark\/scenes\/shared\/look\.css, a stylesheet, whose rules would hold on every slide of the lecture, .* lysark\/custom\.css/,
+    )
+    // a model's bytes as text would be broken, and so would any binary file's
     expect(problem('models/jaw.glb', '?raw')).toBe(
       `lysark/scenes/gripper.ts imports lysark/scenes/models/jaw.glb as text (?raw): a model is brought as its bytes, with ?inline, and read with loadModel ${see}`,
+    )
+    expect(problem('models/part.fbx', '?raw')).toBe(
+      `lysark/scenes/gripper.ts imports lysark/scenes/models/part.fbx as text (?raw), but it isn't text: bring a binary file with ?inline and take its bytes from the data: URL ${see}`,
     )
 
     // the build asks for each import of the course's scene code, before Vite's own resolver, and stops on a problem
     writeFileSync(join(scenes, 'models', 'marker.glb'), readFileSync(join(ENGINE, 'test', 'course', 'lectures', 'looks', 'models', 'marker.glb')))
-    const plugin = sceneFilesPlugin({ courseRoot: root })
-    expect(plugin.enforce).toBe('pre')
-    const resolveId = plugin.resolveId as (this: unknown, id: string, importer?: string) => Promise<unknown>
-    const load = plugin.load as (this: unknown, id: string) => string | null
+    const [files, code] = sceneFilesPlugin({ courseRoot: root })
+    expect([files.enforce, code.enforce]).toEqual(['pre', undefined])
+    const resolveId = files.resolveId as (this: unknown, id: string, importer?: string) => Promise<unknown>
+    const load = files.load as (this: unknown, id: string) => string | null
     const error = vi.fn((message: string) => {
       throw new Error(message)
     })
-    const context = { resolve: async (id: string) => ({ id: `${slash(join(scenes, id.split('?')[0]))}${id.includes('?') ? `?${id.split('?')[1]}` : ''}` }), error }
+    const at = (from: string, id: string) => slash(join(from, '..', id.split('?')[0])) + (id.includes('?') ? `?${id.split('?')[1]}` : '')
+    const context = { resolve: async (id: string, from: string) => ({ id: at(from, id) }), error }
     // code and text as Vite resolves them
-    expect(await resolveId.call(context, 'shared/parts.ts', importer)).toEqual({ id: slash(join(scenes, 'shared/parts.ts')) })
-    expect(await resolveId.call(context, 'models/jaw.urdf?raw', importer)).toEqual({ id: `${slash(join(scenes, 'models/jaw.urdf'))}?raw` })
-    // a file with ?inline is made here, whatever its type: its bytes as a data: URL, a model's typed as its format
+    expect(await resolveId.call(context, './shared/parts.ts', importer)).toEqual({ id: slash(join(scenes, 'shared/parts.ts')) })
+    expect(await resolveId.call(context, './models/jaw.urdf?raw', importer)).toEqual({ id: `${slash(join(scenes, 'models/jaw.urdf'))}?raw` })
+    // a file with ?inline is made here, whatever its type: its bytes as a data: URL, a model's typed as its format.
+    // Its id ends so no plugin that goes by a file's ending (Vite's JSON, its CSS) takes the module
     const marker = slash(join(scenes, 'models/marker.glb'))
-    expect(await resolveId.call(context, 'models/marker.glb?inline', importer)).toBe(`\0lysark-inline:${marker}`)
+    expect(await resolveId.call(context, './models/marker.glb?inline', importer)).toBe(`\0lysark-inline:${marker}.lysark.js`)
     const watched: string[] = []
-    const made = load.call({ addWatchFile: (file: string) => watched.push(file) }, `\0lysark-inline:${marker}`)
+    const made = load.call({ addWatchFile: (file: string) => watched.push(file) }, `\0lysark-inline:${marker}.lysark.js`)
     expect(made).toBe(`export default ${JSON.stringify(`data:model/gltf-binary;base64,${readFileSync(marker).toString('base64')}`)}`)
     expect(watched).toEqual([marker])
-    expect(await resolveId.call(context, 'models/limits.json?inline', importer)).toBe(`\0lysark-inline:${slash(join(scenes, 'models/limits.json'))}`)
-    expect(load.call({ addWatchFile: () => undefined }, `\0lysark-inline:${slash(join(scenes, 'models/limits.json'))}`)).toBe(
+    const limits = slash(join(scenes, 'models/limits.json'))
+    expect(await resolveId.call(context, './models/limits.json?inline', importer)).toBe(`\0lysark-inline:${limits}.lysark.js`)
+    expect(load.call({ addWatchFile: () => undefined }, `\0lysark-inline:${limits}.lysark.js`)).toBe(
       `export default ${JSON.stringify(`data:application/octet-stream;base64,${Buffer.from('{}').toString('base64')}`)}`,
     )
     expect(load.call({}, '/elsewhere.ts')).toBeNull()
+    // only what an import of scene code asked for: never a file anyone names in an address to lysark dev
+    const secret = slash(join(root, 'secret.txt'))
+    writeFileSync(secret, 'SECRET')
+    expect(load.call({ addWatchFile: () => undefined }, `\0lysark-inline:${secret}.lysark.js`)).toBeNull()
     // a model is checked as a scene file's is
-    await expect(resolveId.call(context, 'models/jaw.glb?inline', importer)).rejects.toThrow(
+    await expect(resolveId.call(context, './models/jaw.glb?inline', importer)).rejects.toThrow(
       /^lysark\/scenes\/gripper\.ts imports lysark\/scenes\/models\/jaw\.glb: .+ \(docs\/course-scenes\.md, "Files a scene brings"\)$/,
     )
-    await expect(resolveId.call(context, 'models/big.glb?inline', importer)).rejects.toThrow(/which is 5\.000001 MB/)
-    await expect(resolveId.call(context, 'models/jaw.glb?url', `${importer}?t=1`)).rejects.toThrow(/as an address \(\?url\)/)
+    await expect(resolveId.call(context, './models/big.glb?inline', importer)).rejects.toThrow(/which is 5\.000001 MB/)
+    await expect(resolveId.call(context, './models/jaw.glb?url', `${importer}?t=1`)).rejects.toThrow(/as an address \(\?url\)/)
+    // an address on the network, or anything Vite leaves out of the lecture file
+    const network = /^lysark\/scenes\/gripper\.ts imports (https:\/\/cdn\.example\.org\/lib\.js|\/\/cdn\.example\.org\/lib\.js|lib), which isn't in the lecture file/
+    const outside = { resolve: async (id: string) => ({ id, external: true }), error }
+    await expect(resolveId.call(outside, 'https://cdn.example.org/lib.js', importer)).rejects.toThrow(network)
+    await expect(resolveId.call(outside, '//cdn.example.org/lib.js', importer)).rejects.toThrow(network)
+    await expect(resolveId.call(outside, 'lib', importer)).rejects.toThrow(network)
+
     // the engine's scenes, and the rest of the course, are Vite's alone
     const elsewhere = { resolve: vi.fn(), error }
+    const helper = join(root, 'lysark', 'helper.ts')
     expect(await resolveId.call(elsewhere, './models/big.glb?url', join(ENGINE, 'src', 'robotics', 'scenes', 'arm.ts'))).toBeNull()
     expect(await resolveId.call(elsewhere, './big.glb?url', join(root, 'lectures', 'a', 'slides.md'))).toBeNull()
+    expect(await resolveId.call(elsewhere, './scenes/shared/parts.ts?worker', helper)).toBeNull()
     expect(elsewhere.resolve).not.toHaveBeenCalled()
+    // but the course's own code a scene imports is a scene's, wherever it is in the course: its imports are checked too
+    expect(await resolveId.call(context, '../helper.ts', importer)).toEqual({ id: slash(helper) })
+    await expect(resolveId.call(context, './scenes/shared/parts.ts?worker', helper)).rejects.toThrow(
+      /^lysark\/helper\.ts imports lysark\/scenes\/shared\/parts\.ts as a worker/,
+    )
+    expect(await resolveId.call(context, './scenes/models/marker.glb?inline', helper)).toBe(`\0lysark-inline:${marker}.lysark.js`)
+    // not a package's, nor the engine's
+    const lib = join(root, 'node_modules', 'lib', 'index.js')
+    expect(await resolveId.call({ resolve: async () => ({ id: slash(lib) }), error }, 'lib', importer)).toEqual({ id: slash(lib) })
+    expect(await resolveId.call(elsewhere, './x.glb?url', lib)).toBeNull()
+    expect(await resolveId.call({ resolve: async () => ({ id: slash(join(ENGINE, 'src', 'api.ts')) }), error }, 'lysark/api', importer)).toEqual({
+      id: slash(join(ENGINE, 'src', 'api.ts')),
+    })
+    expect(await resolveId.call(elsewhere, './scene/models.ts?worker', join(ENGINE, 'src', 'api.ts'))).toBeNull()
   })
+
+  it("bring a model whose look the scene's code decides, and name it from the course, not the disk", async () => {
+    const root = course({ 'gripper.ts': '', 'gripper.yaml': 'anchors: [jaw]\n' })
+    const scenes = join(root, COURSE_SCENE_FOLDER)
+    mkdirSync(join(scenes, 'models'))
+    // metallic, as Blender leaves metallicFactor out at 1: the stage would show it near black, and the scene can give it a material
+    writeFileSync(join(scenes, 'models', 'steel.glb'), new Uint8Array(glb({ meshes: [{ material: 0 }], materials: [{ name: 'steel' }] })))
+    const sizes = [2048, 2048, 2048, 2048, 64]
+    const photos = glb({
+      meshes: sizes.map((_, k) => ({ uvs: true, material: k })),
+      materials: sizes.map((_, k) => ({ pbrMetallicRoughness: { baseColorTexture: { index: k } } })),
+      textures: sizes.map((side) => ({ bytes: jpeg(side, side), mimeType: 'image/jpeg' })),
+    })
+    writeFileSync(join(scenes, 'models', 'photos.glb'), new Uint8Array(photos))
+    writeFileSync(join(scenes, 'models', 'broken.stl'), new Uint8Array(binaryStl([[[0, 0, 0], [1, 0, 0], [Number.NaN, 1, 0]], ...UNIT_CUBE])))
+    const [files] = sceneFilesPlugin({ courseRoot: root })
+    const resolveId = files.resolveId as (this: unknown, id: string, importer?: string) => Promise<unknown>
+    const error = (message: string) => {
+      throw new Error(message)
+    }
+    const context = { resolve: async (id: string) => ({ id: `${slash(join(scenes, id.split('?')[0]))}?${id.split('?')[1]}` }), error }
+    const importer = join(scenes, 'gripper.ts')
+    expect(await resolveId.call(context, 'models/steel.glb?inline', importer)).toBe(`\0lysark-inline:${slash(join(scenes, 'models/steel.glb'))}.lysark.js`)
+    const total = resolveId.call(context, 'models/photos.glb?inline', importer)
+    await expect(total).rejects.toThrow(
+      /^lysark\/scenes\/gripper\.ts imports lysark\/scenes\/models\/photos\.glb: the model has 16,781,312 pixels of textures in all .* and export again \(docs/,
+    )
+    const message = await total.catch((thrown: Error) => thrown.message)
+    expect(message).not.toContain(slash(root))
+    expect(message).not.toMatch(/material:/)
+    // with no unit to read it in, points that aren't numbers are still refused
+    await expect(resolveId.call(context, 'models/broken.stl?inline', importer)).rejects.toThrow(
+      "lysark/scenes/gripper.ts imports lysark/scenes/models/broken.stl: the model's points aren't all numbers: export it again",
+    )
+  })
+
+  it("refuse what their code asks for as it runs, which no import shows the build", () => {
+    const problem = (code: string) => sceneCodeProblem(parseAst(code) as never)
+    expect(problem("const url = new URL('./x.bin', import.meta.url).href")).toMatch(/^uses import\.meta\.url, a file's address/)
+    expect(problem('const here = import.meta.url')).toMatch(/^uses import\.meta\.url/)
+    expect(problem("const w = new Worker(new URL('./w.ts', import.meta.url), { type: 'module' })")).toMatch(/^starts a worker \(new Worker\)/)
+    expect(problem('const w = new Worker(address)')).toMatch(/^starts a worker \(new Worker\), which loads its code from a file of its own/)
+    expect(problem('const w = new self.SharedWorker(address)')).toMatch(/^starts a worker \(new SharedWorker\)/)
+    expect(problem("const m = await import('./more.ts')")).toMatch(/^imports code as it runs \(import\(\)\)/)
+    expect(problem('const m = await import(where)')).toMatch(/^imports code as it runs/)
+    expect(problem("import * as lib from 'https://cdn.example.org/lib.js'")).toMatch(/^imports https:\/\/cdn\.example\.org\/lib\.js, an address on the network/)
+    expect(problem("export { x } from '//cdn.example.org/lib.js'")).toMatch(/^imports \/\/cdn\.example\.org\/lib\.js/)
+    // what only reads like one: a comment, a string, a name of its own, import.meta's other parts
+    expect(problem("// new Worker(new URL('./w.ts', import.meta.url))\nconst text = 'import(\"x\") new Worker()'")).toBeNull()
+    expect(problem("class Worker {}\nconst plain = new Map()\nconst env = import.meta.env\nimport { x } from './y.ts'")).toBeNull()
+  })
+
+  it('are checked by a real build, through a link to the course too', async () => {
+    const root = course({
+      'one.ts': [
+        "import limits from './models/limits.json?inline'",
+        "import marker from './models/marker.glb?inline'",
+        "import notes from './models/notes.txt?raw'",
+        "import { helper } from '../helper.ts'",
+        'export default { limits, marker, notes, helper }',
+      ].join('\n'),
+      'one.yaml': 'anchors: [a]\n',
+      'models/limits.json': '{"a":1}',
+      'models/notes.txt': 'hello',
+    })
+    const scenes = join(root, COURSE_SCENE_FOLDER)
+    writeFileSync(join(scenes, 'models', 'marker.glb'), readFileSync(join(ENGINE, 'test', 'course', 'lectures', 'looks', 'models', 'marker.glb')))
+    writeFileSync(join(root, 'lysark', 'helper.ts'), "import worker from './scenes/models/notes.txt?inline'\nexport const helper = worker\n")
+    /** the built code, or the build's error */
+    const built = async (courseRoot: string, entry: string) => {
+      const { build } = await import('vite')
+      try {
+        const out = await build({
+          configFile: false,
+          root: courseRoot,
+          cacheDir: join(root, '.vite'),
+          logLevel: 'silent',
+          plugins: [sceneFilesPlugin({ courseRoot })],
+          build: { write: false, minify: false, lib: { entry, formats: ['es'], fileName: 'out' } },
+        })
+        const outputs = (Array.isArray(out) ? out : [out]) as Array<{ output: Array<{ type: string; fileName: string; code?: string }> }>
+        const chunks = outputs.flatMap((o) => o.output)
+        return { files: chunks.map((c) => c.fileName), code: chunks.map((c) => c.code ?? '').join('\n') }
+      } catch (thrown) {
+        return { error: (thrown as Error).message }
+      }
+    }
+    const data = (type: string, text: string | Buffer) => `data:${type};base64,${Buffer.from(text).toString('base64')}`
+    const out = await built(root, join(scenes, 'one.ts'))
+    expect(out).toMatchObject({ files: ['out.mjs'] })
+    expect(out.code).toContain(data('application/octet-stream', '{"a":1}'))
+    expect(out.code).toContain(data('model/gltf-binary', readFileSync(join(scenes, 'models', 'marker.glb'))))
+    expect(out.code).toContain('"hello"')
+    // the helper's own import, as the scene's
+    expect(out.code).toContain(data('application/octet-stream', 'hello'))
+
+    // through a link to the course (a junction on Windows), Vite's ids are the real paths
+    const link = join(mkdtempSync(join(tmpdir(), 'lysark-link-')), 'course')
+    temp.push(join(link, '..'))
+    symlinkSync(root, link, 'junction')
+    const linked = await built(link, join(link, COURSE_SCENE_FOLDER, 'one.ts'))
+    expect(linked.code).toContain(data('model/gltf-binary', readFileSync(join(scenes, 'models', 'marker.glb'))))
+    writeFileSync(join(scenes, 'two.ts'), "import address from './models/marker.glb?url'\nexport default address\n")
+    expect((await built(link, join(link, COURSE_SCENE_FOLDER, 'two.ts'))).error).toMatch(
+      /lysark\/scenes\/two\.ts imports lysark\/scenes\/models\/marker\.glb as an address \(\?url\)/,
+    )
+
+    // and the code itself, after Vite has made it JavaScript and before it turns import.meta.url and workers into files
+    writeFileSync(join(scenes, 'three.ts'), "const where: string = new URL('./models/notes.txt', import.meta.url).href\nexport default where\n")
+    expect((await built(root, join(scenes, 'three.ts'))).error).toMatch(/lysark\/scenes\/three\.ts uses import\.meta\.url, a file's address/)
+    writeFileSync(join(scenes, 'four.ts'), "export const start = (): Worker => new Worker(new URL('./one.ts', import.meta.url))\n")
+    expect((await built(root, join(scenes, 'four.ts'))).error).toMatch(/lysark\/scenes\/four\.ts starts a worker \(new Worker\)/)
+  }, 30_000)
 
   it("are in the editor runtime's modules, their code from the course's folder", () => {
     const plugin = scenesPlugin({ engineRoot: ENGINE, courseRoot: TEST_COURSE })

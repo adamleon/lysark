@@ -5,8 +5,11 @@ Step 17 of [lysark-for-others-proposal.md](lysark-for-others-proposal.md), its f
 as they use the engine's. Its second part, the same day: a scene that fails doesn't stop the deck
 (below, "A scene that fails"). Its third part: the deck frees what any of a course scene's objects
 holds on the GPU, and `lysark check` counts every WebGL object left (below, "Freed and
-counted"). Writing lectures still needs nothing installed; writing a scene needs a clone of the
-course with Node, as `lysark dev` does.
+counted"), and fails a scene that leaves anything else running or on the page (below, "What else a
+scene leaves"). Its fourth part: a scene's code can bring files of its own, a model or a picture,
+with `?inline` or `?raw`, each at most 5 MB, and reads a model with `loadModel` from
+`lysark/api` (below, "Files a scene brings"). Writing lectures still needs nothing installed;
+writing a scene needs a clone of the course with Node, as `lysark dev` does.
 
 ## Where they are
 
@@ -92,45 +95,79 @@ dedupe the check passes; without it, it fails on that line.
 ## Files a scene brings
 
 A scene's code can bring files of its own, a model or a picture, usually from a folder inside
-`lysark/scenes/` (`lysark/scenes/models/`), which the build doesn't read as scenes. A lecture
-file opens from disk and can't load a file at run time, so each file goes into the lecture file
-as the scene imports it:
+`lysark/scenes/` (`lysark/scenes/models/`), which the build doesn't read as scenes. It brings a
+file one of two ways, which give its code the same value in `lysark dev`, in the editor and in the
+lecture file, where the file is part of the page:
 
-- **`?inline`**: its bytes, as a `data:` URL string, for a model or an image:
+- **`?inline`**: its bytes, as a `data:` URL string, for a model, an image or any binary file:
   `import markerFile from './models/marker.glb?inline'`. The engine makes it, whatever the
   file's type.
-- **`?raw`**: its text, for a text format (a URDF, a Collada file, an SVG).
+- **`?raw`**: its text, for a text file only (a URDF, a Collada `.dae`, an OBJ, an SVG). Vite
+  reads the file as UTF-8, which would break a binary file's bytes.
 
-**A model** (`.glb`, `.stl`) comes with `?inline` and is read with `loadModel` from
-`lysark/api`, in a `build()` that returns a promise: `const marker = await
-loadModel(markerFile)`. It gives the model's meshes on a group of their own, in the file's units
-and axes, with the file's own materials and textures; an STL has none, so give its mesh one. The
-build checks the file as it checks a scene file's model ([scene-files.md](scene-files.md),
-"Models"): at most 5 MB, its textures at most 2048 pixels on a side, no other file it asks for,
-and the rest; a problem stops the build, naming the scene's file and the model. `loadModel` reads
-the file as the engine reads a scene file's models, so a GLB's textures come from the file
-itself. three.js's own GLTFLoader would give them `blob:` addresses, which `lysark check`
-fails a lecture file on.
+**A model** (`.glb`, `.stl`) comes with `?inline` and is read with `loadModel` from `lysark/api`,
+in the scene's `build()`, which returns a promise: `const marker = await loadModel(markerFile)`.
+It gives the model's meshes on a group of their own, in the file's units and axes, with the file's
+own materials and textures, read as a scene file's model with `material: file` is
+([scene-files.md](scene-files.md), "A GLB's own materials: `material: file`"): a GLB's textures
+come from the file itself, where three.js's own GLTFLoader would give them `blob:` addresses,
+which `lysark check` fails a lecture file on. As there, a mesh the file gives no material, and an
+STL's, which has none, is grey, the theme's `--object-grey` when `loadModel` is called (so call it
+in `build()`, not as the scene's module loads), and every mesh casts and takes the stage's
+shadows. The scene's code can change any of it.
 
-**Other formats** a scene reads with three.js's loaders, from `three/addons/…` (the engine's
-three.js, as above), bringing the file with `?raw`, as robotics reads its robots' Collada and
-URDF files. A loader that then asks for another file by its address, a texture say, gets
-nothing in a lecture file opened from disk, and `lysark check` names the request.
+The build checks the file as one the lecture file must hold and the graphics card load: at most
+5 MB; nothing it asks for outside itself, and no compression, bones or GPU instancing
+([scene-files.md](scene-files.md), "Models"); its textures PNG or JPEG, at most 2048 pixels on a
+side and 16,777,216 pixels in all; and its points all numbers. A problem stops the build, naming
+the scene's file and the model. How the model would look on the stage isn't checked, as it is for
+a scene file's: a see-through or metallic material, or a texture without texture coordinates,
+passes, as the scene's code decides how the model looks and can give it materials of its own. Nor
+is its size: `loadModel` has no unit, so scale the group in the scene's code (an STL from CAD is
+usually in millimetres: `0.001`), as the test course's `parts` scene does. A course's scene has no
+`limits: off`.
 
-**What stops the build**, naming the scene's file and the one it imports:
+**Other formats** a scene reads with a three.js loader from `three/addons/…` (the engine's
+three.js, as above), with its `parse()`. A text format comes with `?raw`, as robotics brings its
+robots' Collada files. A binary one (an FBX, a binary PLY, a 3MF) comes with `?inline`, and the
+scene takes its bytes back from the `data:` URL:
+`Uint8Array.from(atob(file.slice(file.indexOf(',') + 1)), (c) => c.charCodeAt(0)).buffer`.
+three.js has no URDF loader: robotics reads its URDFs with the urdf-loader package, which
+`lysark/api` doesn't hand out, so a course that reads one adds the package to its own
+`package.json`. A loader that asks for another file by its address, a texture say, gets nothing
+in a lecture file opened from disk, and `lysark check` names the request.
+
+**What stops the build**, naming the scene's file and the one it imports, or what its code does:
 
 - a file over 5 MB, as for a scene file's model, whatever the file is (a JSON of data too);
-- `?url`, or a plain import of a file that isn't code, which is an address either way, or a
-  worker (`?worker`), which loads from one;
-- a model with `?raw`, whose bytes as text would be broken.
+- `?url`, or a plain import of a file that isn't code. In `lysark dev` and the editor that is the
+  dev server's address, and a `data:` URL only in the lecture file, so the scene would run one
+  way in one and another in the other; `loadModel` takes only a `data:` URL;
+- a worker (`?worker`, or `new Worker(…)` in the code), which loads its code from a file of its
+  own, and a lecture file opened from disk can't start one;
+- `import.meta.url` in the code, as in `new URL('./x.bin', import.meta.url)`: a file's address
+  again, which Vite would bring into the lecture file with no check;
+- `import()` in the code, which loads code as the scene runs: a scene imports what it needs at
+  its top, with `import … from`;
+- an import from an address on the network (`https://…`, `//…`), a CDN say, which a lecture file
+  opened without a network can't load: install the package in the course and import it by name;
+- a stylesheet (`import './look.css'`), whose rules would hold on every slide of the lecture, not
+  only the scene's: a course's own styles go in `lysark/custom.css`
+  ([course-files.md](course-files.md));
+- a file with `?raw` that isn't text, a model above all, whose bytes as text would be broken.
 
-Code a scene imports (its own modules, `lysark/api`, three.js's addons) isn't checked. The check
-holds a course's scene code; the engine's own scenes bring their files the same way, the largest,
-the Agilus robot's base, under 1 MB. In `lysark dev`, a change to a file brought with
-`?inline` loads the page again. The test course's `parts` scene brings a GLB with a texture,
-which `lysark check` loads on the `every-scene` lecture with no request and frees with the rest;
-a build of the test course was tried with each import above, and each refusal is in the plugin's
-tests (vite-plugin-scenes.test.ts).
+The check holds a course's scene code: the code in `lysark/scenes/`, and the course's own code it
+imports, wherever it is in the course (a helper in `lysark/`, say), whose imports are a scene's
+too. It finds them through a link as well: a Windows junction to the course, or a linked folder
+in `lysark/scenes/`. A package's own imports aren't checked; `lysark check` names any request one
+makes in the lecture file. And however it came to, a build that makes a file beside the lecture
+file, which the lecture file would load as it runs, stops, naming the file. The engine's own
+scenes bring their files the same way, the largest, the Agilus robot's base, under 1 MB. In
+`lysark dev`, a change to a file brought with `?inline` loads the page again. The test course's
+`parts` scene brings a GLB with a texture, which `lysark check` loads on the `every-scene` lecture
+with no request and frees with the rest. Each refusal is in the plugin's tests
+(vite-plugin-scenes.test.ts), the code's and a helper's through a real build, and one through a
+junction to the course.
 
 ## A scene that fails
 
@@ -193,7 +230,14 @@ three.js's objects, so the sweep frees what each kind holds:
   matrices and colours, a spot light's `map`) and a skeleton's bones;
 - an instanced mesh's matrices and colours, and each light's shadow map;
 - a point light's shadow depth, which three.js 0.185 never frees itself (it makes the texture
-  outside its own bookkeeping): the scene manager deletes it just before the sweep.
+  outside its own bookkeeping): the scene manager deletes it just before the sweep;
+- the materials three.js's shadow map draws every caster with, which it keeps for the page and
+  gives each caster's texture: three.js 0.185 changes their shader only when their version
+  changes, not their texture, and keeps the last texture when a caster has none, so a later
+  scene's shadow loaded a textured caster's texture onto the GPU again after the sweep, for good.
+  three hands each to the object it draws (`onBeforeShadow`), which the engine listens to, but
+  for an object with an `onBeforeShadow` of its own; the scene manager frees them just before
+  the sweep, and three makes them afresh (src/scene/shadow-depths.ts).
 
 **`lysark check` counts every WebGL object in the page**, of every kind (buffers, textures,
 framebuffers, renderbuffers, programs, shaders, vertex arrays, queries, samplers, transform
@@ -216,7 +260,9 @@ as one of them. The sweep frees those (src/scene/dispose.test.ts).
 The test course's second scene, `parts` (test/course/lysark/scenes/parts.ts), has one of every
 kind, each drawn, and a slide in the `every-scene` lecture, which engine CI checks. Tried both
 ways: without the instanced mesh's buffers freed, the check fails on "2 buffers"; without the
-point light's shadow depth deleted, on "2 textures", one for each time the check shows the scene.
+point light's shadow depth deleted, on "2 textures", one for each time the check shows the scene;
+and without the shadow map's materials freed, once the model the scene brings casts a shadow, on
+"1 texture", the model's, loaded again by the next scene's shadow.
 
 ## What else a scene leaves
 

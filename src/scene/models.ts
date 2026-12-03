@@ -4,13 +4,19 @@ import { STLLoader } from 'three/addons/loaders/STLLoader.js'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { modelFormat, type ModelFormat } from '../compiler/model-types'
 import { MATERIAL_FILE, WITHOUT_FILE_MATERIAL, type ModelLoader, type SceneObject } from '../engine/object-types'
+import { greyMaterial } from './objects'
 
 /**
  * Models from STL and GLB files (docs/scene-files.md, "Models"). This module
- * holds three.js's loaders, so only what shows models imports it: a deck with
- * a model in a scene it runs (vite-plugin-lecture.ts), the checks the build
- * and the editor panel share (model-check.ts), and the editor. Placing a
- * model on its object, and its colour, is src/scene/objects.ts's (fitModel).
+ * holds three.js's loaders. A deck gets modelLoader only when a scene it runs
+ * has a model (vite-plugin-lecture.ts); the checks the build and the editor
+ * panel share (model-check.ts) and the editor import it too. lysark/api hands
+ * out loadModel from it, so every scene and widget that imports the API
+ * reaches this module, and lysark dev loads the loaders with them; a lecture
+ * whose code never calls loadModel or parseModel leaves them out only because
+ * the build drops unused code (three's addons have no side effects). So
+ * nothing at this module's top level may use them. Placing a model on its
+ * object, and its colour, is src/scene/objects.ts's (fitModel).
  *
  * The files have been checked before they get here (model-check.ts), so
  * parsing needs no request, worker or wasm, and leaves only meshes whose GPU
@@ -65,19 +71,36 @@ const BROUGHT = /^data:model\/(gltf-binary|stl);base64,/
 /**
  * A model a course's scene brings (docs/course-scenes.md, "Files a scene
  * brings"): `file` is its .glb or .stl imported with ?inline, which the
- * build has checked as a scene file's model. Its meshes on a group of their
+ * build has checked (vite-plugin-scenes.ts). Its meshes on a group of their
  * own, in the file's own units and axes, with the file's own materials and
- * textures; an STL has none, and its mesh is three.js's default white until
- * the scene gives it one. Read as a scene file's models are, so a GLB's
- * textures come from the file itself, never from an address the lecture file
- * opened from disk couldn't load.
+ * textures, read as a scene file's models with material: file are, so a
+ * GLB's textures come from the file itself, never from an address the
+ * lecture file opened from disk couldn't load. As there, a mesh the file
+ * gives no material, and an STL's, which has none, is grey (one material
+ * for all of them, its colour the theme's when this is called: call it in
+ * the scene's build, not as its module loads), and every mesh casts and
+ * takes the stage's shadows; the scene's code can change both.
  */
 export async function loadModel(file: string): Promise<THREE.Group> {
   const brought = BROUGHT.exec(file)
   if (!brought) {
     throw new Error('loadModel takes a .glb or .stl the scene imports with ?inline (docs/course-scenes.md, "Files a scene brings")')
   }
-  return parseModel(decodeBase64(file.slice(brought[0].length)), brought[1] === 'stl' ? 'stl' : 'glb', { ownLook: true })
+  const stl = brought[1] === 'stl'
+  const model = await parseModel(decodeBase64(file.slice(brought[0].length)), stl ? 'stl' : 'glb', { ownLook: true })
+  let grey: THREE.Material | undefined
+  model.traverse((node) => {
+    const mesh = node as THREE.Mesh
+    if (!mesh.isMesh) return
+    if (stl || mesh.userData[WITHOUT_FILE_MATERIAL]) {
+      // GLTFLoader's default, never drawn, so nothing of it is on the GPU
+      mesh.material = grey ??= greyMaterial()
+      delete mesh.userData[WITHOUT_FILE_MATERIAL]
+    }
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+  })
+  return model
 }
 
 /**

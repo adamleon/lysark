@@ -481,6 +481,28 @@ scene makes; size limits for a course scene's files; type-checking course code.
   test course's `parts` scene brings the looks lecture's textured marker this way. Tried: with
   three's GLTFLoader in its place, `lysark check` fails every-scene on a `blob:` request; and in
   `lysark dev` a change to the marker loads the page again (the plugin watches the file).
+- What a review of part 4 found, fixed: the check missed a course reached through a link (Vite's
+  ids are real paths; a junction to the course turned it off, and `?inline` then failed), the
+  course's own code a scene imports outside `lysark/scenes/`, network imports, and what code asks
+  for with no import (`new URL(…, import.meta.url)`, `new Worker`, `import()`), which a second
+  plugin now refuses after Vite has made the code JavaScript (`this.parse`, so comments don't
+  count); `buildLecture` now stops on any file the build makes beside the page. An `?inline` id
+  now ends in `.lysark.js`, so Vite's JSON and CSS plugins leave it alone (`.json?inline` failed
+  the build), and `load` serves only what an import asked for (any file on disk could be read
+  through lysark dev). `?raw` of a file that isn't UTF-8 is refused, and a stylesheet. The reason
+  given for refusing `?url` was wrong: the single-file build inlines it, so it worked from disk;
+  the real one is that it is an address in dev and the editor and a `data:` URL only in the
+  lecture file. Decided on the way: a model a scene brings is checked for what loads offline and
+  fills the graphics card, not for how it would look on the stage (no metallic, see-through or
+  texture-coordinate refusal, no "material:" advice), as the scene's code owns its look (a
+  `brought` look in model-types.ts); its points must be numbers with no unit too; and
+  `loadModel` makes a mesh without a material, and an STL's, grey, with shadows, as a scene file's.
+  Found on the way: once the parts scene's marker cast a shadow, `lysark check` failed every-scene
+  on one texture. three.js 0.185's shadow map draws every caster with materials of its own, gives
+  them each caster's texture, but switches their shader only on a version change and keeps the
+  last texture when a caster has none, so the next scene's shadow loaded the swept texture again.
+  The engine now hears of those materials through `Object3D.prototype.onBeforeShadow` and frees
+  them before each sweep (src/scene/shadow-depths.ts), beside the point-shadow fix of part 3a.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**

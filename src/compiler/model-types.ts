@@ -52,9 +52,18 @@ export const MIN_MODEL_METRES = 0.001
  * and textures (`material: file`, a GLB only); `preset`, a colour written,
  * which replaces the file's; `default`, no `material:` line, which gives the
  * grey preset, but stops the build for a file with textures, so the lecturer
- * chooses between the two.
+ * chooses between the two. And `brought`, a model a course's scene brings and
+ * reads with loadModel (docs/course-scenes.md, "Files a scene brings"): the
+ * file's own look, as with `file`, but the scene's code owns it, so only what
+ * stops the file loading offline or overfills the graphics card is refused,
+ * not how it would look on the stage, and no message speaks of a material: line.
  */
-export type ModelLook = 'file' | 'preset' | 'default'
+export type ModelLook = 'file' | 'preset' | 'default' | 'brought'
+
+/** what the look checks read: the file's own materials and textures */
+export function ownLook(look: ModelLook): boolean {
+  return look === 'file' || look === 'brought'
+}
 
 /**
  * Whether the size limits hold for a model (decision 11 in
@@ -228,9 +237,13 @@ export function modelSizeProblem(bytes: number, format: ModelFormat, limits: Mod
 }
 
 /**
- * What a GLB with bones or GPU instancing gets: a skin's bone texture and
- * instancing's buffers outlive the scene, as dispose.ts frees neither. Told
- * from the JSON here, and from what the loader built in model-check.ts.
+ * What a GLB with bones or GPU instancing gets. Told from the JSON here, and
+ * from what the loader built in model-check.ts. dispose.ts frees what both
+ * hold on the GPU since step 17 (a bone texture, instanced buffers), which was
+ * the first reason; what stays: parseModel keeps a mesh's shape and look only,
+ * so a skin's bone weights are dropped and its mesh can't be drawn, and the
+ * outline look leaves both out (looks/outline.ts). Whether to allow instancing
+ * now is a question for when a lecture needs it.
  */
 export const MODEL_BONES_PROBLEM = `the model has bones (a skin), which a lecture can't show: apply the armature, or export without it`
 export const MODEL_INSTANCING_PROBLEM = `the model uses GPU instancing: export it without GPU instances`
@@ -300,7 +313,7 @@ const FILE_MATERIAL_EXTENSIONS = [
  */
 function readableExtension(name: string, look: ModelLook): boolean {
   if (name === 'KHR_mesh_quantization' || name === 'KHR_texture_transform' || name === 'KHR_lights_punctual') return true
-  if (look === 'file') return FILE_MATERIAL_EXTENSIONS.includes(name) || SEE_THROUGH_EXTENSIONS.includes(name)
+  if (ownLook(look)) return FILE_MATERIAL_EXTENSIONS.includes(name) || SEE_THROUGH_EXTENSIONS.includes(name)
   return name.startsWith('KHR_materials_') || name.startsWith('EXT_materials_') || (look === 'preset' && Object.hasOwn(TEXTURE_EXTENSIONS, name))
 }
 
@@ -360,7 +373,8 @@ function unshownTextures(json: Record<string, unknown>, used: Set<unknown>): str
  * would need a request, a worker, wasm or GPU memory dispose.ts doesn't
  * free is refused before GLTFLoader ever sees it. `look` is where the
  * model's look comes from: with `file`, its textures' images (their type and
- * size, read from their headers) and its materials are checked too. `src` is
+ * size, read from their headers) and its materials are checked too; with
+ * `brought`, its textures' images only. `src` is
  * the model's path as the scene file writes it, which a message about all
  * its textures together names. With `limits` off, the file's size and its
  * textures' pixels aren't limited; everything else is checked as ever.
@@ -457,8 +471,8 @@ export function modelBytesProblem(
   if (list(json.skins).length > 0 || nodes.some((node) => node?.skin !== undefined)) return MODEL_BONES_PROBLEM
   const instanced = nodes.some((node) => node?.extensions?.EXT_mesh_gpu_instancing !== undefined)
   if (used.has('EXT_mesh_gpu_instancing') || instanced) return MODEL_INSTANCING_PROBLEM
-  if (look === 'file') {
-    const own = ownLookProblem(json, used, binary, src, limits)
+  if (ownLook(look)) {
+    const own = ownLookProblem(json, used, binary, src, limits, look === 'brought')
     if (own) return own
   }
   // GLTFLoader only warns about a required extension it doesn't know, and shows the model wrong
@@ -592,10 +606,23 @@ export function jpegSize(data: Uint8Array): { width: number; height: number } | 
  * objects.ts makes it grey instead. `src` is the model's path, for the
  * message about all its textures together. With `limits` off, the images'
  * sides and their total aren't limited; their headers are still read, so a
- * broken or mislabelled image is still refused.
+ * broken or mislabelled image is still refused. A model a course's scene
+ * brings (`brought`) has its textures checked, as they load and fill the
+ * graphics card the same, but not its materials or texture coordinates,
+ * which are how the scene's code shows it, and no message suggests a
+ * material: line.
  */
-function ownLookProblem(json: Json, used: Set<unknown>, binary: Uint8Array | undefined, src: string | undefined, limits: ModelLimits): string | null {
+function ownLookProblem(
+  json: Json,
+  used: Set<unknown>,
+  binary: Uint8Array | undefined,
+  src: string | undefined,
+  limits: ModelLimits,
+  brought: boolean,
+): string | null {
   const notGlb = `the model isn't a binary glTF 2.0 file. Export it again as glTF Binary (.glb)`
+  // a scene file can write a colour instead; a course's scene has no material: line
+  const orColour = (colour: string) => (brought ? '' : `, or write a colour such as material: ${colour}`)
   const images = listOf(json.images)
   const textures = listOf(json.textures)
   const materials = listOf(json.materials)
@@ -632,7 +659,7 @@ function ownLookProblem(json: Json, used: Set<unknown>, binary: Uint8Array | und
       return (
         `the model's image ${name} is ${size.width} x ${size.height} pixels: a texture may be at most ${MAX_TEXTURE_PIXELS} ` +
         `pixels on a side. Scale the image down (in Blender's Image Editor, Image > Resize, then Image > Save) and export ` +
-        `again, or write a colour such as material: grey`
+        `again${orColour('grey')}`
       )
     }
     sizes.push(size)
@@ -700,7 +727,7 @@ function ownLookProblem(json: Json, used: Set<unknown>, binary: Uint8Array | und
       `${src === undefined ? 'the model' : `the model '${src}'`} has ${grouped(total)} pixels of textures in all (${held}); ` +
       `a model may have at most ${grouped(MAX_TEXTURE_TOTAL_PIXELS)}, four ${MAX_TEXTURE_PIXELS} x ${MAX_TEXTURE_PIXELS} textures' worth ` +
       `(about 90 MB of the graphics card's memory).${why} Use fewer textures or smaller ones (in Blender's Image Editor, Image > Resize, ` +
-      `then Image > Save) and export again, or write a colour such as material: grey`
+      `then Image > Save) and export again${orColour('grey')}`
     )
   }
 
@@ -720,6 +747,8 @@ function ownLookProblem(json: Json, used: Set<unknown>, binary: Uint8Array | und
     if (missing) return `the model's material ${name} uses a texture the file doesn't have: export it again`
     coordinates.push(read)
     const extensions = asJson(material?.extensions) ?? {}
+    // what follows is how it would look on the stage, which a course's scene's code decides itself
+    if (brought) continue
     if (material?.alphaMode === 'BLEND') {
       return `the model's material ${name} is see-through (blended, alpha mode BLEND), which the stage draws wrong or not at all: ${MODEL_BLEND_ADVICE}`
     }
@@ -757,7 +786,7 @@ function ownLookProblem(json: Json, used: Set<unknown>, binary: Uint8Array | und
       const attributes = asJson(primitive?.attributes) ?? {}
       for (const n of coordinates[index]) {
         // GLTFLoader reads TEXCOORD_0 to TEXCOORD_3
-        if (!isIndex(n, 4) || attributes[`TEXCOORD_${n}`] === undefined) {
+        if (!brought && (!isIndex(n, 4) || attributes[`TEXCOORD_${n}`] === undefined)) {
           return (
             `the model's mesh ${itemName(item, k)} has a texture but not the texture coordinates it uses (TEXCOORD_${String(n)}, a UV map): ` +
             `unwrap it in the program that made it, or write a colour such as material: grey`
@@ -768,6 +797,9 @@ function ownLookProblem(json: Json, used: Set<unknown>, binary: Uint8Array | und
   }
   return null
 }
+
+/** what a model whose points aren't all numbers gets, in any unit or none (model-check.ts) */
+export const MODEL_POINTS_PROBLEM = `the model's points aren't all numbers: export it again`
 
 /** a whole number with a comma between each three digits, as 16,777,216 */
 function grouped(value: number): string {
@@ -787,7 +819,7 @@ function rounded(value: number): string {
  */
 export function modelExtentProblem(maxSide: number, unit: ModelUnit): string | null {
   const metres = maxSide * MODEL_UNITS[unit]
-  if (!Number.isFinite(metres)) return `the model's points aren't all numbers: export it again`
+  if (!Number.isFinite(metres)) return MODEL_POINTS_PROBLEM
   if (metres > MAX_METRES) {
     return unit === 'm'
       ? `the model is ${rounded(metres)} m across, read in m. Is the file in millimetres? Write unit: mm`

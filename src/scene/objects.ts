@@ -126,6 +126,15 @@ function presetMaterial(spec: SceneObject, color: (token: string) => string): TH
 }
 
 /**
+ * The grey preset, its token read now: what a model's mesh without a material
+ * of its own gets, from a scene file (fitModel) or a course's scene
+ * (loadModel, src/scene/models.ts), as Blender shows one
+ */
+export function greyMaterial(color: (token: string) => string = sceneColor): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({ color: color('--object-grey'), ...SURFACE.grey })
+}
+
+/**
  * Hangs a model on its object's node, so that the node's origin, `at`, is the
  * middle of the underside of the model's bounding box, measured after `unit`
  * and `up` and before `rotate`, which turns the node (decision 7 in

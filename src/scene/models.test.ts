@@ -246,7 +246,9 @@ describe('models', () => {
       vi.stubGlobal('self', globalThis)
       vi.stubGlobal('fetch', fetch)
       vi.stubGlobal('createImageBitmap', createImageBitmap)
-      vi.stubGlobal('document', { createElementNS: (_ns: string, name: string) => (name === 'img' ? new FakeImage() : undefined) })
+      vi.stubGlobal('document', { documentElement: {}, createElementNS: (_ns: string, name: string) => (name === 'img' ? new FakeImage() : undefined) })
+      // the theme's grey, for a mesh loadModel makes grey
+      vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: (token: string) => (token === '--object-grey' ? '#808080' : '') }))
       vi.spyOn(URL, 'createObjectURL').mockImplementation(createObjectURL)
       return { fetch, createObjectURL, createImageBitmap }
     }
@@ -283,14 +285,36 @@ describe('models', () => {
       expect((plain.material as THREE.MeshStandardMaterial).color.getHexString()).toBe('0000ff')
       expect(watched.fetch).not.toHaveBeenCalled()
       expect(watched.createObjectURL).not.toHaveBeenCalled()
-      // an STL, in its own units, with three.js's default material for the scene to replace
+      // casting and taking the stage's shadows, as a scene file's model does
+      expect([box, plain].map((mesh) => [mesh.castShadow, mesh.receiveShadow])).toEqual([[true, true], [true, true]])
+      // an STL, in its own units, and grey, as a scene file's is
       const stl = await loadModel(`data:model/stl;base64,${base64(binaryStl())}`)
       expect(meshes(stl)).toHaveLength(1)
       expect(boxOf(stl).max.toArray()).toEqual([0.5, 1, 0.5])
+      expect((meshes(stl)[0].material as THREE.MeshStandardMaterial).color.getHexString()).toBe('808080')
+      expect((meshes(stl)[0].material as THREE.MeshStandardMaterial).metalness).toBe(0)
       // anything else: what it takes
       const takes = 'loadModel takes a .glb or .stl the scene imports with ?inline (docs/course-scenes.md, "Files a scene brings")'
       await expect(loadModel('models/arm.glb')).rejects.toThrow(takes)
       await expect(loadModel(`data:image/png;base64,${base64(label)}`)).rejects.toThrow(takes)
+    })
+
+    it("makes a course scene's mesh the file gives no material grey, its colour the theme's as it loads, one material for all", async () => {
+      browser()
+      let grey = '#808080'
+      vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: (token: string) => (token === '--object-grey' ? grey : '') }))
+      // three would give each GLTFLoader's default: fully metallic, near black on the stage
+      const bare = glb({ meshes: [{ name: 'a' }, { name: 'b', material: 0, translation: [2, 0, 0] }, { name: 'c', translation: [4, 0, 0] }], materials: [{ name: 'blue', pbrMetallicRoughness: { metallicFactor: 0 } }] })
+      const [a, b, c] = meshes(await loadModel(`data:model/gltf-binary;base64,${base64(bare)}`))
+      const material = a.material as THREE.MeshStandardMaterial
+      expect([material.color.getHexString(), material.metalness, material.roughness]).toEqual(['808080', 0, 0.7])
+      expect(c.material).toBe(material)
+      expect((b.material as THREE.MeshStandardMaterial).name).toBe('blue')
+      expect(a.userData).not.toHaveProperty(WITHOUT_FILE_MATERIAL)
+      // read when it loads, so a theme change (the print theme) is in the next scene built
+      grey = '#999999'
+      const [again] = meshes(await loadModel(`data:model/gltf-binary;base64,${base64(bare)}`))
+      expect((again.material as THREE.MeshStandardMaterial).color.getHexString()).toBe('999999')
     })
 
     it('leaves every image unloaded for a preset, and the attributes only the preset uses', async () => {

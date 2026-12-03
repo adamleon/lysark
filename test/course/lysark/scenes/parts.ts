@@ -36,7 +36,7 @@ async function build(): Promise<SceneInstance> {
   const marker = await loadModel(markerFile)
   const size = new THREE.Box3().setFromObject(marker).getSize(new THREE.Vector3())
   marker.scale.setScalar(0.15 / Math.max(size.x, size.y, size.z))
-  marker.position.set(0.45, 0, -0.3)
+  marker.position.set(0.07, 0, -0.3)
   marker.updateMatrixWorld(true)
   marker.position.y -= new THREE.Box3().setFromObject(marker).min.y
 
