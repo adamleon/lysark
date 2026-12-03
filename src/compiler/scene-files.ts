@@ -41,7 +41,7 @@ export interface SceneFile {
   path: string
   /** the name slides use in `scene:`, the file name without extension */
   name: string
-  /** the engine scene it builds on */
+  /** the scene it builds on, the engine's or the course's own */
   base: string
   views: Map<string, NamedView>
   poses: Map<string, NamedPose>
@@ -233,7 +233,7 @@ function readSceneFile(path: string, name: string, text: string): { file: SceneF
   })
   const root = doc.contents
   if (!isMap(root)) {
-    return fail(root, `a scene file is a YAML mapping, starting with 'base:' (the engine scene it builds on: ${sceneNames().join(', ')})`)
+    return fail(root, `a scene file is a YAML mapping, starting with 'base:' (the scene it builds on: ${sceneNames().join(', ')})`)
   }
   const pair = (map: { items: unknown[] }, key: string) =>
     map.items.find((p) => isScalar((p as Pair).key) && ((p as Pair).key as { value: unknown }).value === key) as Pair<Node, Node> | undefined
@@ -247,12 +247,12 @@ function readSceneFile(path: string, name: string, text: string): { file: SceneF
 
   const basePair = pair(root, 'base')
   const base = basePair && isScalar(basePair.value) ? basePair.value.value : undefined
-  if (!basePair) fail(root, `'base:' is missing: the engine scene this file builds on (${sceneNames().join(', ')})`)
+  if (!basePair) fail(root, `'base:' is missing: the scene this file builds on (${sceneNames().join(', ')})`)
   if (base === undefined || base === null || base === '') {
-    fail(basePair!.value ?? basePair!.key, `'base:' is empty or not a name: give the engine scene this file builds on (${sceneNames().join(', ')})`)
+    fail(basePair!.value ?? basePair!.key, `'base:' is empty or not a name: give the scene this file builds on (${sceneNames().join(', ')})`)
   }
   if (typeof base !== 'string' || !sceneNames().includes(base)) {
-    fail(basePair!.value ?? basePair!.key, `base '${String(base)}' is not one of the engine's scenes: ${sceneNames().join(', ')}`)
+    fail(basePair!.value ?? basePair!.key, `base '${String(base)}' is not a scene of the engine's or the course's: ${sceneNames().join(', ')}`)
   }
 
   const views = new Map<string, NamedView>()

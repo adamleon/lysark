@@ -1,12 +1,12 @@
 ---
 id: title
 ---
-# Every engine scene
+# Every scene
 
 Engine CI builds this lecture and `lysark check` runs it: one slide for each of the engine's
-scenes, which the check compares with the scene's description (docs/scene-catalogue.md), and a
-label on each of the scene's anchors. A test (vite-plugin-scenes.test.ts) fails when a scene is
-missing here.
+scenes and for each of the test course's own (lysark/scenes, docs/course-scenes.md), which the
+check compares with the scene's description (docs/scene-catalogue.md), and a label on each of
+the scene's anchors. A test (vite-plugin-scenes.test.ts) fails when a scene is missing here.
 
 ---
 id: pendulum
@@ -79,6 +79,24 @@ anchored:
     content: tool0
 ---
 ## agilus-duo
+
+---
+id: cart
+scene: cart
+joints:
+  x: 0.4
+camera:
+  lookAt: cart
+  offset: [0.4, 0.5, 1.2]
+anchored:
+  - anchor: cart
+    offset: [16, -16]
+    content: cart
+  - anchor: stop
+    offset: [16, -16]
+    content: stop
+---
+## cart, the test course's own
 
 ---
 id: end

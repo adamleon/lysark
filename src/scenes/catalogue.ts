@@ -43,5 +43,6 @@ export function sceneChannels(name: string): string[] | undefined {
 
 /** where a scene's code is, from the engine's folder: beside its description, as .ts */
 export function sceneModulePath(name: string): string | undefined {
+  // from the engine's folder, or the course's for a course's own scene (its description says)
   return scenes.get(name)?.path.replace(/\.ya?ml$/i, '.ts')
 }

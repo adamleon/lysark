@@ -429,11 +429,11 @@ export function addNamedEntry(source: string, section: 'views' | 'poses', name: 
   return restore(yaml.slice(0, lineEnd + 1) + block(indent, inner) + yaml.slice(lineEnd + 1))
 }
 
-/** a new scene file for the engine scene `scene`, with the view `name` */
+/** a new scene file for the scene `scene`, with the view `name` */
 export function newSceneFile(scene: string, name: string, view: CameraView): string {
   const { look, offset, spring } = viewValues(view)
   return (
-    `# This lecture's version of the engine scene '${scene}', with named camera views\n` +
+    `# This lecture's version of the scene '${scene}', with named camera views\n` +
     `# (docs/scene-files.md in the Lysark engine). A slide uses one with \`camera: ${name}\`.\n` +
     `base: ${scene}\n\nviews:\n  ${name}:\n    lookAt: ${look}\n    offset: ${offset}\n` +
     (spring ? `    spring: ${spring}\n` : '')

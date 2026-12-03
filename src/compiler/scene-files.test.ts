@@ -47,7 +47,7 @@ describe('readSceneFiles', () => {
       }
     }
     expect(problem('views:\n  a:\n    lookAt: [0, 0, 0]\n    offset: [1, 1, 1]\n')).toMatch(/^scenes\/agilus\.yaml, line 1: 'base:' is missing/)
-    expect(problem('base: agilu\n')).toMatch(/^scenes\/agilus\.yaml, line 1: base 'agilu' is not one of the engine's scenes: agilus, agilus-duo, arm, pendulum$/)
+    expect(problem('base: agilu\n')).toMatch(/^scenes\/agilus\.yaml, line 1: base 'agilu' is not a scene of the engine's or the course's: agilus, agilus-duo, arm, pendulum$/)
     expect(problem('base: agilus\nobjekts:\n  table: {}\n')).toMatch(/line 2: unknown key 'objekts'. Did you mean 'objects'\?/)
     expect(problem('base: agilus\nviews:\n  a:\n    lookAt: [0, 0, 0]\n')).toMatch(/line 3: view 'a' has no offset/)
     expect(problem('base: agilus\nviews:\n  a:\n    offset: [0, 0, 0]\n')).toMatch(/line 3: view 'a' has no lookAt/)
@@ -154,7 +154,7 @@ describe('scene file rules from review', () => {
 
   it('suggests the scene meant when a slide names a view in a scene that does not exist', () => {
     const message = problem({ 'scenes/celle.yaml': 'base: agilus\nviews:\n  o:\n    lookAt: [0, 0, 0]\n    offset: [1, 1, 1]\n' }, '---\nscene: cele\ncamera: o\n---\n# x\n')
-    expect(message).toMatch(/scene 'cele', which is neither one of the lecture's scene files nor an engine scene\. Did you mean 'celle'\?/)
+    expect(message).toMatch(/scene 'cele', which is neither one of the lecture's scene files nor a scene of the engine's or the course's\. Did you mean 'celle'\?/)
     expect(message).not.toMatch(/Create scenes/)
   })
 

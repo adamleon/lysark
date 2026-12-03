@@ -370,7 +370,24 @@ commit with its docs:
   frame in full (a robot built just before the slide), so the follow was cut short on a slow
   machine: a frame now counts as 0.1 s at most, as the trajectory's does.
 
-Step 17 (course scenes) starts.
+Step 17 (course scenes) starts, in five parts, each its own commit with its note: course scenes
+found and built; a scene whose build fails; `lysark check` freeing and counting what a course
+scene makes; size limits for a course scene's files; type-checking course code.
+- Part 1, course scenes found and built ([course-scenes.md](course-scenes.md)):
+  `<course>/lysark/scenes/<name>.ts` with `<name>.yaml` beside it, read by
+  `courseScenes` and merged with the engine's by `mergeScenes` (vite-plugin-scenes.ts); a
+  description says `course: true`, and `sceneCodePath` finds its code in the course's folder for
+  the lecture's deck and the editor runtime. Decided on the way, as plain defaults: every `.ts`
+  directly in the folder is a scene and needs its `.yaml` (and the other way round), so a
+  forgotten description is an error rather than a scene that silently isn't there; shared code
+  goes in a subfolder; a course scene with an engine scene's name wins with a warning in the
+  build log and a GitHub Actions annotation (`ciWarning`, scripts/ci-note.mjs).
+  `resolve.dedupe: ['three']` gives course code the engine's three.js, and `lysark check` fails on
+  three.js's "Multiple instances" warning, tried both ways on a stand-in course with its own
+  three.js. The test course's `cart` scene is in every-scene, so engine CI checks it built as a
+  course builds it, in `lysark dev`, and in the editor runtime. Messages say "a scene of the
+  engine's or the course's" where they said "engine scene". The demo's lecture file is byte for
+  byte as before.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**

@@ -57,7 +57,7 @@ import {
   type SaveAsChoices,
 } from './save-view'
 
-// the engine's scenes, from their descriptions (docs/scene-catalogue.md), its described
+// the scenes, the engine's and the course's own, from their descriptions (docs/scene-catalogue.md), the engine's described
 // widgets (docs/widgets.md), and its modules' slide keys and widgets (docs/registries.md):
 // the compiler asks them, so they are given before any lecture text is compiled
 useScenes(descriptions)

@@ -30,7 +30,7 @@ import { matchSlide, singleEdit } from './slide-match'
 
 type Change = { start: number; end: number; text: string }
 
-/** the joints a pose sets in the engine scene `scene`, in order, with their limits; [] for another scene */
+/** the joints a pose sets in the scene `scene`, in order, with their limits; [] for another scene */
 export { sceneJoints }
 
 /**
@@ -331,10 +331,10 @@ export function addNamedPose(source: string, name: string, q: number[], order: s
   })
 }
 
-/** a new scene file for the engine scene `scene`, with the pose `name` (every joint in `order`) */
+/** a new scene file for the scene `scene`, with the pose `name` (every joint in `order`) */
 export function newPoseSceneFile(scene: string, name: string, q: number[], order: string[]): string {
   return (
-    `# This lecture's version of the engine scene '${scene}', with named robot poses\n` +
+    `# This lecture's version of the scene '${scene}', with named robot poses\n` +
     `# (docs/scene-files.md in the Lysark engine). A slide uses one with \`joints: ${name}\`.\n` +
     `base: ${scene}\n\nposes:   # radians, every joint in order: ${order.join(', ')}\n  ${name}: ${qList(q)}\n`
   )
@@ -344,7 +344,7 @@ export function newPoseSceneFile(scene: string, name: string, q: number[], order
 export interface PoseAsChoices {
   /** the scene the slide names in `scene:` */
   scene: string
-  /** the engine scene it runs (its scene file's base), whose joints a pose sets */
+  /** the scene it runs (its scene file's base), whose joints a pose sets */
   base: string
   /** its scene file, or where a new one goes */
   path: string

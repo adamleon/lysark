@@ -82,12 +82,12 @@ Three things keep a description in step with its scene:
   there; and the scene has no channel the description doesn't name (from engine v2.21.0: the
   build checks slides' channel names against the description, so it must be complete). It prints
   `scenes as described: arm yes, …`, and a line for each difference, which fails the check.
-- engine CI builds `test/course/lectures/every-scene`, a slide for each engine scene with a
-  label on each anchor, and checks it, so a scene no engine lecture uses (agilus-duo) is
-  compared too. A test (`vite-plugin-scenes.test.ts`) fails when a scene is missing from it.
+- engine CI builds `test/course/lectures/every-scene`, a slide for each engine scene and for
+  the test course's own (`cart`, from step 17) with a label on each anchor, and checks it, so a
+  scene no engine lecture uses (agilus-duo) is compared too. A test (`vite-plugin-scenes.test.ts`) fails when a scene is missing from it.
 
-## What comes later
+## A course's own scenes
 
-A course's own scenes (step 17) will have their descriptions in the course's folder, and the
-catalogue will hold them with the engine's (`useScenes` takes them all). Until then only the
-engine's folders are read.
+From step 17 a course's own scenes have their descriptions beside their code in the course's
+`lysark/scenes/`, in the same form, and the catalogue holds them with the engine's:
+[course-scenes.md](course-scenes.md).

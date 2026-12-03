@@ -2,6 +2,8 @@ import { normalizePath, type Plugin } from 'vite'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readSceneDescriptions, type SceneDescription } from './src/compiler/scene-descriptions'
+import { comparable } from './vite-plugin-course'
+import { ciWarning } from './scripts/ci-note.mjs'
 import { useScenes } from './src/scenes/catalogue'
 import { useModules, type CompileModule } from './src/compiler/modules'
 import { readWidgetDescriptions, useWidgetDescriptions, type WidgetDescription } from './src/compiler/widget-descriptions'
@@ -9,11 +11,12 @@ import type { CompiledSlide } from './src/engine/slide-types'
 import robotics from './src/robotics/compile'
 
 /**
- * The scene catalogue in the build (docs/scene-catalogue.md). Each engine
- * scene has its description beside its code (`src/robotics/scenes/arm.yaml`
- * beside `arm.ts`); this reads them from the engine's folder, fills the
- * catalogue the compiler asks (src/scenes/catalogue.ts) for this process's
- * builds, and gives the page two modules made from them:
+ * The scene catalogue in the build (docs/scene-catalogue.md). Each scene has
+ * its description beside its code (`src/robotics/scenes/arm.yaml` beside
+ * `arm.ts`); this reads them from the engine's folders and from the course's
+ * own, `lysark/scenes/` (docs/course-scenes.md), fills the catalogue the
+ * compiler asks (src/scenes/catalogue.ts) for this process's builds, and gives
+ * the page two modules made from them:
  *
  * - `virtual:lysark-scene-descriptions`: the descriptions, for the tests and
  *   the editor runtime, which compile in the browser and fill their own
@@ -124,6 +127,9 @@ function yamlFiles(engineRoot: string, folders: string[]): Record<string, string
   return out
 }
 
+/** a course's own scenes, from its folder: each `<name>.ts` there with its `<name>.yaml` (docs/course-scenes.md) */
+export const COURSE_SCENE_FOLDER = 'lysark/scenes'
+
 /** the engine's scene descriptions' text, by path from its folder */
 export function engineSceneFiles(engineRoot: string): Record<string, string> {
   return yamlFiles(engineRoot, ENGINE_SCENE_FOLDERS)
@@ -132,6 +138,57 @@ export function engineSceneFiles(engineRoot: string): Record<string, string> {
 /** the engine's scenes, from their descriptions, checked */
 export function engineScenes(engineRoot: string): SceneDescription[] {
   return readSceneDescriptions(engineSceneFiles(engineRoot))
+}
+
+/**
+ * a course's own scenes, from their descriptions in `lysark/scenes/`, checked;
+ * none without the folder. Every `.ts` directly in it is a scene, and has its
+ * description beside it, as each description has its code: code the scenes
+ * share goes in a folder of its own inside it
+ */
+export function courseScenes(courseRoot: string): SceneDescription[] {
+  const dir = join(courseRoot, COURSE_SCENE_FOLDER)
+  if (!existsSync(dir)) return []
+  const files = readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => entry.name)
+    .sort()
+  const stem = (name: string) => name.replace(/\.(ya?ml|ts)$/i, '')
+  const yaml = files.filter((name) => /\.ya?ml$/i.test(name))
+  // a .d.ts says what a module is (a `?raw` import's, say), and isn't a scene
+  const code = files.filter((name) => /\.ts$/i.test(name) && !/\.d\.ts$/i.test(name))
+  for (const name of code) {
+    if (!yaml.some((other) => stem(other) === stem(name))) {
+      throw new Error(
+        `${COURSE_SCENE_FOLDER}/${name} has no ${stem(name)}.yaml beside it: each .ts in ${COURSE_SCENE_FOLDER} is a scene, and its ` +
+          `description says what slides can name in it (docs/course-scenes.md). Code the scenes share goes in a folder inside ${COURSE_SCENE_FOLDER}.`,
+      )
+    }
+  }
+  for (const name of yaml) {
+    if (!code.some((other) => stem(other) === stem(name))) {
+      throw new Error(`${COURSE_SCENE_FOLDER}/${name} has no ${stem(name)}.ts beside it: a scene's code is beside its description (docs/course-scenes.md)`)
+    }
+  }
+  return readSceneDescriptions(yamlFiles(courseRoot, [COURSE_SCENE_FOLDER])).map((description) => ({ ...description, course: true }))
+}
+
+/**
+ * the engine's scenes and the course's: a course scene with an engine scene's
+ * name takes its place, so an engine update that adds a scene never changes a
+ * course's lectures. `replaced` are those names, which the build warns about
+ */
+export function mergeScenes(engine: SceneDescription[], course: SceneDescription[]): { scenes: SceneDescription[]; replaced: string[] } {
+  const names = new Set(course.map((description) => description.name))
+  return {
+    scenes: [...engine.filter((description) => !names.has(description.name)), ...course],
+    replaced: engine.filter((description) => names.has(description.name)).map((description) => description.name),
+  }
+}
+
+/** where a scene's code is, a path from the disk's root, for an import: beside its description, in the engine's folder or the course's */
+export function sceneCodePath(description: SceneDescription, { engineRoot, courseRoot }: { engineRoot: string; courseRoot: string }): string {
+  return normalizePath(join(description.course ? courseRoot : engineRoot, description.path.replace(/\.ya?ml$/i, '.ts')))
 }
 
 /** the engine's described widgets, checked, by type */
@@ -144,8 +201,13 @@ export function widgetBuilderPath(description: WidgetDescription): string {
   return description.path.replace(/\.ya?ml$/i, '.ts')
 }
 
-export function scenesPlugin({ engineRoot }: { engineRoot: string }): Plugin {
-  const descriptions = engineScenes(engineRoot)
+/**
+ * `courseRoot`: the course's folder, whose `lysark/scenes/` has its own scenes;
+ * without a course it is the engine's, which has none
+ */
+export function scenesPlugin({ engineRoot, courseRoot = engineRoot }: { engineRoot: string; courseRoot?: string }): Plugin {
+  const { scenes: descriptions, replaced } = mergeScenes(engineScenes(engineRoot), courseScenes(courseRoot))
+  const roots = { engineRoot, courseRoot }
   const widgets = engineWidgets(engineRoot)
   // the build's own compiles ask the catalogue from now on (vite-plugin-slides.ts, vite-plugin-lecture.ts),
   // and know the described widgets and the modules' slide keys and widgets
@@ -156,6 +218,15 @@ export function scenesPlugin({ engineRoot }: { engineRoot: string }): Plugin {
 
   return {
     name: 'lysark-scenes',
+
+    configResolved(config) {
+      // once a build has its logger: a course scene in an engine scene's place
+      for (const name of replaced) {
+        const text = `${COURSE_SCENE_FOLDER}/${name}.yaml takes the place of the engine's scene '${name}': slides that name '${name}' run the course's (docs/course-scenes.md)`
+        config.logger.warn(text)
+        ciWarning(`the course's scene '${name}'`, text)
+      }
+    },
 
     resolveId(id) {
       const ids = [DESCRIPTIONS_MODULE, SCENES_MODULE, WIDGET_DESCRIPTIONS_MODULE, WIDGETS_MODULE, MODULES_RUNTIME, MODULES_COMPILE, MODULES_EDITOR]
@@ -183,22 +254,31 @@ export function scenesPlugin({ engineRoot }: { engineRoot: string }): Plugin {
         return [...imports, `export const modules = [${names.join(', ')}]`].join('\n')
       }
       if (id !== resolved(SCENES_MODULE)) return null
-      const code = (d: SceneDescription) => JSON.stringify(normalizePath(join(engineRoot, d.path.replace(/\.ya?ml$/i, '.ts'))))
       return [
-        ...descriptions.map((d, i) => `import scene${i} from ${code(d)}`),
+        ...descriptions.map((d, i) => `import scene${i} from ${JSON.stringify(sceneCodePath(d, roots))}`),
         `export const modules = { ${descriptions.map((d, i) => `${JSON.stringify(d.name)}: scene${i}`).join(', ')} }`,
       ].join('\n')
     },
 
     configureServer(server) {
-      // a description changed in lysark dev: the build's catalogue and these
-      // modules are made from it once, so start the dev server afresh
-      const folders = [...ENGINE_SCENE_FOLDERS, ...ENGINE_WIDGET_FOLDERS].map((folder) => normalizePath(join(engineRoot, folder)))
-      for (const folder of folders) server.watcher.add(folder)
-      server.watcher.on('change', (file) => {
-        const path = normalizePath(file)
-        if (/\.ya?ml$/i.test(path) && folders.some((folder) => path.startsWith(`${folder}/`))) void server.restart()
-      })
+      // a description changed, came or went in lysark dev, or a course scene's code
+      // came or went: the build's catalogue and these modules are made from them
+      // once, so start the dev server afresh. A change in a scene's code is Vite's
+      // own: the page loads again
+      const folders = [...ENGINE_SCENE_FOLDERS, ...ENGINE_WIDGET_FOLDERS].map((folder) => join(engineRoot, folder))
+      const course = join(courseRoot, COURSE_SCENE_FOLDER)
+      for (const folder of [...folders, course]) server.watcher.add(normalizePath(folder))
+      const inside = (path: string, folder: string) => path.startsWith(`${comparable(folder)}/`)
+      const changed = (event: string, file: string) => {
+        const path = comparable(file)
+        const yaml = /\.ya?ml$/i.test(path)
+        const engine = yaml && folders.some((folder) => inside(path, folder))
+        // directly in lysark/scenes: a description, or a scene's code coming or going
+        const own = inside(path, course) && !path.slice(comparable(course).length + 1).includes('/')
+        const ours = own && (yaml || (event !== 'change' && /\.ts$/i.test(path)))
+        if (engine || ours) void server.restart()
+      }
+      server.watcher.on('all', changed)
     },
   }
 }

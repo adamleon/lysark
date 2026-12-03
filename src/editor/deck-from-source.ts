@@ -2,7 +2,7 @@ import { modelObjectKey } from '../compiler/model-types'
 import { lectureObjects, readSceneFiles } from '../compiler/scene-files'
 import { defineDeck } from '../engine/deck'
 import { modelLoader } from '../scene/models'
-// every engine scene by name, found by their descriptions (vite-plugin-scenes.ts)
+// every scene by name, the engine's and the course's own, found by their descriptions (vite-plugin-scenes.ts)
 import { modules as ALL_SCENES } from 'virtual:lysark-scenes'
 // and every engine module, as the panel can show any lecture (docs/features.md), and every
 // described widget's builder (docs/widgets.md)

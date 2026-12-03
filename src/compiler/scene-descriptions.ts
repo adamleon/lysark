@@ -22,6 +22,8 @@ export interface SceneDescription {
   name: string
   /** where the description is, from the engine's (or the course's) folder: the scene's code is beside it, as .ts */
   path: string
+  /** a course's own scene, in its `lysark/scenes/` (docs/course-scenes.md): its path is from the course's folder */
+  course?: true
   /** the joints, in order: a pose written as a list sets them in this order */
   joints: JointInfo[]
   /**

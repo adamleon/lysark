@@ -56,8 +56,9 @@ poses:                       # q in radians
   vri: { joint_4: 1.2, joint_6: -0.8 }             # only these two joints
 ```
 
-- **`base`** (required): the engine scene, one of `arm`, `pendulum`, `agilus`, `agilus-duo`. A file
-  with only `base: agilus` is exactly the engine scene, but for the objects another of the
+- **`base`** (required): the scene, one of the engine's `arm`, `pendulum`, `agilus`, `agilus-duo`,
+  or one of the course's own ([course-scenes.md](course-scenes.md)). A file with only
+  `base: agilus` is exactly that scene, but for the objects another of the
   lecture's files with that base may add (see [Objects](#objects)).
 - **`views`**: names, each a whole camera:
   - `lookAt`: the point the camera looks at, `[x, y, z]`, or the name of an anchor of the scene
@@ -123,7 +124,8 @@ poses:                       # q in radians
 
 ## Which scene
 
-`scene: X` uses the lecture's `scenes/X.yaml` if there is one, and otherwise the engine scene `X`.
+`scene: X` uses the lecture's `scenes/X.yaml` if there is one, and otherwise the scene `X`, the
+engine's or the course's own ([course-scenes.md](course-scenes.md)).
 The file's name is the name slides use, and its `base` is the scene that runs. So
 `scenes/celle.yaml` with `base: agilus` lets slides say `scene: celle` and get the KUKA with that
 file's views. Usually the file is simply named after its base, as `scenes/agilus.yaml` is.
@@ -625,8 +627,8 @@ The build (and the panel) names the file, the line and what to do. For example:
 - `slides.md, line 12: slide 4 names the camera view 'verktoy', which scenes/agilus.yaml doesn't
   have. Did you mean 'verktøy'? Its views: tittel, nært, verktøy.`
 - A misspelled `scene:`: `slides.md, line 12: slide 4 names the camera view 'oversikt' in scene
-  'agilsu', which is neither one of the lecture's scene files nor an engine scene. Did you mean
-  'agilus'?`
+  'agilsu', which is neither one of the lecture's scene files nor a scene of the engine's or the
+  course's. Did you mean 'agilus'?`
 - `scenes/agilus.yaml, line 7: view 'nært' has no offset: where the camera is, [x, y, z] from the
   point it looks at`
 - `scenes/agilus.yaml, line 17: pose 'q0' sets joint_2 to 1.2, outside its limits, -3.316 to

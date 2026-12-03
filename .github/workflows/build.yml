@@ -94,8 +94,9 @@ jobs:
           # pieces of 3 KB, so each of its small video and audio files is in several (docs/media.md)
           LYSARK_PIECE_BYTES=3072 npx --no lysark build course-files
           npx --no lysark check dist/course-files.html
-          # a slide for each engine scene, which lysark check compares with
-          # the scene's description (docs/scene-catalogue.md)
+          # a slide for each engine scene and for the test course's own (cart,
+          # lysark/scenes/cart.ts), which lysark check compares with the scene's
+          # description (docs/scene-catalogue.md, docs/course-scenes.md)
           npx --no lysark build every-scene
           npx --no lysark check dist/every-scene.html
           # every way a trajectory runs, with the robotics widgets, and what
@@ -113,11 +114,13 @@ jobs:
 
       # lysark dev, which no build runs, opened in Chromium: for the demo, whose
       # course has no lysark/ folder, and for the test course, which has every
-      # file in it (scripts/check-dev.mjs)
+      # file in it (scripts/check-dev.mjs), and its scene of its own, whose code
+      # the every-scene lecture's deck imports from the course (docs/course-scenes.md)
       - name: Check lysark dev
         run: |
           node scripts/check-dev.mjs lectures/demo
           node scripts/check-dev.mjs test/course/lectures/course-files
+          node scripts/check-dev.mjs test/course/lectures/every-scene
 
       - uses: actions/upload-artifact@v4
         with:

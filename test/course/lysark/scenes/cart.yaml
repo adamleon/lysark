@@ -1,0 +1,6 @@
+# The test course's own scene, a cart on a rail (cart.ts beside it, docs/course-scenes.md):
+# what slides can name in it, as an engine scene's description says it.
+joints:
+  x: { min: -0.6, max: 0.6 }
+anchors: [cart, stop]
+parents: [cart]

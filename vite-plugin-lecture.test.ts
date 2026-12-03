@@ -3,6 +3,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deckModuleCode, lectureTitle } from './vite-plugin-lecture'
+import { useScenes } from './src/scenes/catalogue'
+import { engineScenes } from './vite-plugin-scenes'
 
 describe('deckModuleCode', () => {
   let lecture: string
@@ -43,6 +45,22 @@ describe('deckModuleCode', () => {
       },
     })
     expect(code).toContain('import scene0 from "/engine/src/robotics/scenes/arm.ts"')
+  })
+
+  it("imports a course's own scene from the course's folder, and carries its description's path from there", () => {
+    const descriptions = engineScenes(import.meta.dirname)
+    const arm = descriptions.find((d) => d.name === 'arm')!
+    useScenes([...descriptions.filter((d) => d.name !== 'arm'), { ...arm, path: 'lysark/scenes/arm.yaml', course: true }])
+    try {
+      writeFileSync(join(lecture, 'slides.md'), '---\nscene: arm\n---\n# x\n')
+      const code = deckModuleCode(ENGINE, lecture, '/course')
+      expect(code).toContain('import scene0 from "/course/lysark/scenes/arm.ts"')
+      expect(JSON.parse(/described: (\{.*\}) \}\)$/.exec(code)![1]).arm.path).toBe('lysark/scenes/arm.yaml')
+      // the engine's own code still comes from the engine
+      expect(code).toContain('import { defineDeck } from "/engine/src/engine/deck.ts"')
+    } finally {
+      useScenes(descriptions)
+    }
   })
 
   it("brings the engine's modules its slides use, for the page to install, and no other (docs/features.md)", () => {

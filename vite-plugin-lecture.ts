@@ -2,9 +2,9 @@ import { normalizePath, type Plugin, type ViteDevServer } from 'vite'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { compileLecture } from './src/compiler/compile-slides'
-import { sceneDescription, sceneModulePath, sceneNames } from './src/scenes/catalogue'
+import { sceneDescription, sceneNames } from './src/scenes/catalogue'
 import { lectureSceneFiles } from './vite-plugin-slides'
-import { moduleImports, modulesUsedBy, widgetBuilderPath } from './vite-plugin-scenes'
+import { moduleImports, modulesUsedBy, sceneCodePath, widgetBuilderPath } from './vite-plugin-scenes'
 import { widgetDescriptions } from './src/compiler/widget-descriptions'
 
 /**
@@ -12,7 +12,8 @@ import { widgetDescriptions } from './src/compiler/widget-descriptions'
  *
  * A lecture folder holds no code, so this plugin generates its deck module in
  * memory: it reads the `scene:` names from `slides.md` and emits static imports
- * of just those engine scenes, plus the compiled slides. Static imports keep
+ * of just those scenes, the engine's or the course's own, plus the compiled
+ * slides. Static imports keep
  * the student file free of dynamic import() (lysark-design.md §9).
  *
  * In dev, `lecture` may be null: then `/` shows a list of the lectures in
@@ -20,6 +21,8 @@ import { widgetDescriptions } from './src/compiler/widget-descriptions'
  */
 export interface LectureOptions {
   engineRoot: string
+  /** the course's folder, whose `lysark/scenes/` has its own scenes (the engine's without a course) */
+  courseRoot?: string
   lecturesRoot: string
   lecture: string | null
 }
@@ -75,10 +78,10 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 }
 
-/** the generated deck module of the lecture in lectureDir (exported for its tests) */
-export function deckModuleCode(engineRoot: string, lectureDir: string): string {
+/** the generated deck module of the lecture in lectureDir, a lecture of the course in courseRoot (exported for its tests) */
+export function deckModuleCode(engineRoot: string, lectureDir: string, courseRoot = engineRoot): string {
   const slidesPath = join(lectureDir, 'slides.md')
-  // a scene file names the engine scene it builds on: the slides then name that one
+  // a scene file names the scene it builds on (the engine's or the course's): the slides then name that one
   const { slides, objects, models, media } = compileLecture(readFileSync(slidesPath, 'utf8'), lectureSceneFiles(lectureDir))
   // the scenes there are, from their descriptions (docs/scene-catalogue.md, vite-plugin-scenes.ts)
   const known = new Set<string>(sceneNames())
@@ -94,7 +97,8 @@ export function deckModuleCode(engineRoot: string, lectureDir: string): string {
     used.push(slide.scene)
   }
   const engine = (rel: string) => JSON.stringify(normalizePath(join(engineRoot, rel)))
-  const imports = used.map((name, i) => `import scene${i} from ${engine(sceneModulePath(name)!)}`)
+  // each scene's code from its own folder, the engine's or the course's (vite-plugin-scenes.ts)
+  const imports = used.map((name, i) => `import scene${i} from ${JSON.stringify(sceneCodePath(sceneDescription(name)!, { engineRoot, courseRoot }))}`)
   // what each scene's description says it has, which lysark check compares with the scene as it runs
   const described = Object.fromEntries(
     used.map((name) => {
@@ -189,7 +193,7 @@ export function lecturePlugin(opts: LectureOptions): Plugin {
       // it has compiled successfully
       this.addWatchFile(normalizePath(join(current, 'slides.md')))
       server?.watcher.add(current)
-      return deckModuleCode(opts.engineRoot, current)
+      return deckModuleCode(opts.engineRoot, current, opts.courseRoot)
     },
 
     transformIndexHtml(html) {

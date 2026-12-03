@@ -292,7 +292,7 @@ function named<T>(
     const guess = closest(sceneName, names)
     throw new Error(
       `${where} names ${what} in scene '${sceneName}', which is neither one of the lecture's scene files ` +
-        `nor an engine scene. ` +
+        `nor a scene of the engine's or the course's. ` +
         (guess ? `Did you mean '${guess}'? ` : '') +
         `Scenes: ${names.join(', ')}.`,
     )
@@ -821,10 +821,10 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
     if (frontmatter.id !== undefined && typeof frontmatter.id !== 'string') {
       throw new Error(`slides: slide ${slideNo} 'id' must be a string`)
     }
-    // `scene: X` is the lecture's scenes/X.yaml if it has one, otherwise the engine scene X
+    // `scene: X` is the lecture's scenes/X.yaml if it has one, otherwise the scene X (the engine's, or the course's own)
     const sceneFile = typeof frontmatter.scene === 'string' ? scenes.get(frontmatter.scene) : undefined
     const scene = sceneFile ? sceneFile.base : (frontmatter.scene as string | undefined)
-    // the scene the slide names, as said in its errors: with a scene file, that isn't the engine scene that runs
+    // the scene the slide names, as said in its errors: with a scene file, that isn't the scene that runs
     const sceneSaid = () =>
       sceneFile && frontmatter.scene !== scene ? `the scene '${frontmatter.scene as string}' (${sceneFile.path}, built on '${scene}')` : `the scene '${scene}'`
     // a channel the slide names is one its scene has: a joint or another channel of its description
@@ -844,7 +844,7 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
       // scene-run boundary (§3): targets never leak across it (§4.3, §4.1)
       if (scene !== undefined) {
         if (sealedScenes.has(scene)) {
-          // name what the slide wrote: with a scene file, that isn't the engine scene that runs
+          // name what the slide wrote: with a scene file, that isn't the scene that runs
           const written = frontmatter.scene as string
           const named = sceneFile ? `'${written}' (${sceneFile.path}, built on '${scene}')` : `'${scene}'`
           const last = lastSlideOf.get(scene)

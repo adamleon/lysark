@@ -88,16 +88,16 @@ export default defineConfig(({ command, mode }) => {
     plugins: editor
       ? [
           apiPlugin({ engineRoot: ENGINE_ROOT }),
-          scenesPlugin({ engineRoot: ENGINE_ROOT }),
+          scenesPlugin({ engineRoot: ENGINE_ROOT, courseRoot: COURSE_ROOT }),
           coursePlugin({ courseRoot: COURSE_ROOT, engineRoot: ENGINE_ROOT }),
           katexWoff2Only(),
         ]
       : [
           apiPlugin({ engineRoot: ENGINE_ROOT }),
-          scenesPlugin({ engineRoot: ENGINE_ROOT }),
+          scenesPlugin({ engineRoot: ENGINE_ROOT, courseRoot: COURSE_ROOT }),
           coursePlugin({ courseRoot: COURSE_ROOT, engineRoot: ENGINE_ROOT }),
           slidesPlugin({ courseRoot: COURSE_ROOT }),
-          lecturePlugin({ engineRoot: ENGINE_ROOT, lecturesRoot: LECTURES_ROOT, lecture: LECTURE }),
+          lecturePlugin({ engineRoot: ENGINE_ROOT, courseRoot: COURSE_ROOT, lecturesRoot: LECTURES_ROOT, lecture: LECTURE }),
           katexWoff2Only(),
           favicon(),
           ...(command === 'build'
@@ -106,11 +106,18 @@ export default defineConfig(({ command, mode }) => {
         ],
     ...(editor
       ? {
-          resolve: { alias: { 'virtual:lysark-deck': join(ENGINE_ROOT, 'src', 'editor', 'deck-from-source.ts') } },
           // the scene meshes make one large chunk; it loads once, from the course site
           build: { rollupOptions: { input: join(ENGINE_ROOT, 'editor.html') }, chunkSizeWarningLimit: 8000 },
         }
       : {}),
+    // one three.js, the engine's, wherever the importer is: a course's scene that
+    // imports three (or three/addons) itself gets the engine's copy, not one in the
+    // course's own node_modules, which would make a second three.js whose objects
+    // the engine's renderer doesn't know (docs/course-scenes.md)
+    resolve: {
+      dedupe: ['three'],
+      ...(editor ? { alias: { 'virtual:lysark-deck': join(ENGINE_ROOT, 'src', 'editor', 'deck-from-source.ts') } } : {}),
+    },
     // the engine runs from inside the course's node_modules, so its own source
     // isn't crawled for dependencies; list them so dev doesn't re-optimize mid-load
     // (the STL and GLB loaders are src/scene/models.ts's, for a lecture with models)

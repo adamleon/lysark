@@ -332,6 +332,10 @@ expect(
   scripts.some((f) => /language:\s*"nb"|"language":\s*"nb"/.test(readFileSync(join(editorDir, 'assets', f), 'utf8'))),
   "the editor runtime has the course's settings",
 )
+// the course's own scene (lysark/scenes/cart.ts, docs/course-scenes.md): its code, whose root
+// is named scene:cart, and its description, by its path from the course
+const code = scripts.map((f) => readFileSync(join(editorDir, 'assets', f), 'utf8')).join('\n')
+expect(code.includes('scene:cart') && code.includes('lysark/scenes/cart.yaml'), "the editor runtime has the course's own scene, cart, and its description")
 const styles = readdirSync(join(editorDir, 'assets'))
   .filter((f) => f.endsWith('.css'))
   .map((f) => readFileSync(join(editorDir, 'assets', f), 'utf8'))

@@ -1,6 +1,7 @@
 // Single-file offline acceptance test (lysark-design.md §9b): load a student
 // file over a real file:// URL — no server — step every slide, and assert ZERO
-// console errors, uncaught exceptions, or (attempted) network requests. This is
+// console errors, uncaught exceptions, or (attempted) network requests, and one
+// three.js in the file. This is
 // the automated form of "double-click on a clean machine": if any stray fetch /
 // dynamic import / external asset slipped in, file:// makes it fail loudly and
 // this catches it.
@@ -19,6 +20,12 @@ const MIN_KATEX_FACES = 16
  */
 const SHADOW_PROGRAMS = ['MeshDepthMaterial', 'MeshDistanceMaterial']
 
+/**
+ * what three.js says when a second copy of it runs in the page: a course scene
+ * that got a three.js of its own (docs/course-scenes.md), whose objects the
+ * engine's renderer doesn't know. It warns rather than throws
+ */
+const SECOND_THREE = /Multiple instances of Three\.js being imported/
 /**
  * Runs in the page before its own scripts: when the deck exposes
  * window.__lysark (src/main.ts, before the first frame is drawn), notes how
@@ -115,6 +122,7 @@ export async function checkOffline(file) {
   const fileUrl = pathToFileURL(htmlPath).href
 
   const consoleErrors = []
+  const secondThree = []
   const pageErrors = []
   const requests = [] // any network request at all is suspect under file://
 
@@ -123,6 +131,7 @@ export async function checkOffline(file) {
     const page = await browser.newPage()
     page.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push(msg.text())
+      if (msg.type() === 'warning' && SECOND_THREE.test(msg.text())) secondThree.push(msg.text())
     })
     page.on('pageerror', (err) => pageErrors.push(err.message))
     let mediaBlobs = 0
@@ -267,6 +276,7 @@ export async function checkOffline(file) {
 
     const ok =
       consoleErrors.length === 0 &&
+      secondThree.length === 0 &&
       pageErrors.length === 0 &&
       requests.length === 0 &&
       [...compared.values()].every((problems) => problems.length === 0) &&
@@ -284,7 +294,11 @@ export async function checkOffline(file) {
         : []),
       ...[...compared].flatMap(([name, problems]) => problems.map((problem) => `  ${name}: ${problem}`)),
       gpu.line,
+      ...(secondThree.length > 0
+        ? ['three.js: two copies in the file, the engine\'s and another; a course scene that imports three must get the engine\'s (docs/course-scenes.md)']
+        : []),
       ...consoleErrors.map((e) => `  console.error: ${e}`),
+      ...secondThree.map((e) => `  console.warn: ${e}`),
       ...pageErrors.map((e) => `  pageerror: ${e}`),
       ...requests.map((r) => `  request: ${r}`),
     ]

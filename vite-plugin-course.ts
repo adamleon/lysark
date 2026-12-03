@@ -57,7 +57,7 @@ export function courseTheme(courseRoot: string): Theme {
  * have the disk's case while the roots here have the case typed in the shell
  * (`cd c:\users\...`), so an exact comparison could miss and drop the theme
  */
-const comparable = (path: string): string => {
+export const comparable = (path: string): string => {
   const normal = normalizePath(path.split('?')[0])
   return process.platform === 'win32' ? normal.toLowerCase() : normal
 }

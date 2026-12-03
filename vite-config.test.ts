@@ -30,6 +30,30 @@ describe('the build config', () => {
   })
   afterAll(() => rmSync(outside, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
 
+  // the build's three.js is the engine's, also for a course scene that imports three itself
+  // beside a three.js of the course's own (docs/course-scenes.md): two would be two
+  // three.js, whose objects the other's renderer doesn't know
+  it.each([
+    ['serve', undefined],
+    ['build', undefined],
+    ['serve', 'editor'],
+    ['build', 'editor'],
+  ] as const)('gives a course scene the engine’s three.js, not the course’s own (%s, mode %s)', async (command, mode) => {
+    const own = join(outside, 'node_modules', 'three')
+    mkdirSync(join(own, 'examples', 'jsm', 'loaders'), { recursive: true })
+    writeFileSync(
+      join(own, 'package.json'),
+      JSON.stringify({ name: 'three', version: '0.0.1', type: 'module', main: 'own.js', exports: { '.': './own.js', './addons/*': './examples/jsm/*' } }),
+    )
+    writeFileSync(join(own, 'own.js'), 'export const REVISION = "own"\n')
+    writeFileSync(join(own, 'examples', 'jsm', 'loaders', 'STLLoader.js'), 'export class STLLoader {}\n')
+    const config = await resolveConfig({ configFile: join(ENGINE_ROOT, 'vite.config.ts'), logLevel: 'silent', mode }, command)
+    const resolve = config.createResolver()
+    const engineThree = join(ENGINE_ROOT, 'node_modules', 'three').replace(/\\/g, '/')
+    expect((await resolve('three', importer))?.replace(/\\/g, '/')).toBe(`${engineThree}/build/three.module.js`)
+    expect((await resolve('three/addons/loaders/STLLoader.js', importer))?.replace(/\\/g, '/')).toBe(`${engineThree}/examples/jsm/loaders/STLLoader.js`)
+  })
+
   // the lecture's dev server and build, and the editor runtime's (`--mode editor`)
   it.each([
     ['serve', undefined],

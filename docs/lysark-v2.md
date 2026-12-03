@@ -709,6 +709,14 @@ agilus-duo's ghost joints in its description (`channels:`). A minor tag: the eng
 scene's `defaults`, which the type has always declared writable ([api.md](api.md)); the
 extension stays 0.4.4.
 
+- 17, its first part (2026-12-03): a course's own scenes, `lysark/scenes/<name>.ts` with its
+  description beside it, written against `lysark/api`; a course's scene with an engine scene's
+  name takes its place with a build warning; one three.js, the engine's, for course code too,
+  which `lysark check` now holds a lecture file to; the test course's own scene, `cart`, in
+  engine CI: [course-scenes.md](course-scenes.md). The rest of step 17 (a scene whose build
+  fails, freeing and counting what a course scene makes, its files' size limits, type-checking)
+  follows, each its own part.
+
 ## 7. Postponed
 
 Each item waits until a real lecture needs it. Details are in the archived review notes, except

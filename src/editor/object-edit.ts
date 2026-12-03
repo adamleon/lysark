@@ -23,7 +23,7 @@ export interface ObjectPlace {
 type Change = { start: number; end: number; text: string }
 
 /**
- * The scene file of `files` that has the objects of the engine scene `base`
+ * The scene file of `files` that has the objects of the scene `base`
  * (only one file per base may have them), and their names in the file's
  * order; null if none has any, or the scene files don't read.
  */
