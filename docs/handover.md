@@ -170,7 +170,8 @@ cache throwing out shapes it was drawing; all fixed, the last three with unit te
 the shader, which no unit test runs). A third found the sliver rule taking a thin rod's sides too,
 which left a long rod no line along its length; fixed, with the KUKA's corners unchanged, and a
 fourth made that fix measure a needle against its shape's size, not its distance from the model's
-origin, which a re-centred KUKA showed. How it works: [looks.md](looks.md). Not tagged.
+origin, which a re-centred KUKA showed. How it works: [looks.md](looks.md). Released as engine
+v2.19.0.
 
 **After step 15 (2026-12-03):** the author's answers: the look names and `toon outline` are
 fine; CLAUDE.md's colour rule now says the scenes' lights and materials read their tokens with
@@ -1218,7 +1219,9 @@ v2.18.0 (the author's yes, 2026-12-02: "tag it and go for step 15"); robotics is
 and general code doesn't import it. The author's questions from 2026-11-30 are answered (YAML
 theme, one course setting file, yes to the media `blob:`). Step 15's named looks
 ([looks.md](looks.md)) are built on 2026-12-02, the proposals steps 13 and 14 raised on
-2026-12-03, and step 16's public API ([api.md](api.md)) on 2026-12-03; none of it is tagged yet.
+2026-12-03, and step 16's public API ([api.md](api.md)) on 2026-12-03, released together as
+engine v2.19.0 (2026-12-03, on the author's "Tag and push as you feel"; the extension stays
+0.4.4, and the course stays on v2.14.1 until the author moves it).
 Next: step 17, course scenes, which rests on the rule that a course repo may hold code (still
 "proposed" in lysark-v2.md section 8), and on the author's choice of how course code is
 type-checked (api.md). A media limit above 100 MB waits
