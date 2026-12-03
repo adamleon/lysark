@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compileForEditor, updateTargets } from './editor-compile'
+import { compileForEditor, scenesRun, updateTargets } from './editor-compile'
 
 const deck = (offset2: string, title1 = '# One') =>
   `---\nscene: arm\ncamera:\n  lookAt: [0, 0.5, 0]\n  offset: [1, 1, 1]\n---\n${title1}\n` +
@@ -29,6 +29,19 @@ describe('compileForEditor', () => {
 
   it('shows placeholders without a map', () => {
     expect(JSON.stringify(compileForEditor(lecture))).not.toContain('base64')
+  })
+})
+
+describe('scenesRun', () => {
+  it("is the scenes the lecture's slides and scene files run, and no others", () => {
+    const all = { arm: 'arm', pendulum: 'pendulum', cart: 'cart', crane: 'crane' }
+    const slides = compileForEditor('---\nscene: arm\n---\n## A\n\n---\n---\n## B\n\n---\nscene: arm\n---\n## C\n')
+    // a course scene no slide runs isn't registered: its id, if wrong, stops no lecture but its own
+    expect(scenesRun(all, slides, {})).toEqual({ arm: 'arm' })
+    // a scene file's objects are a scene's the deck must have (defineDeck)
+    expect(scenesRun(all, slides, { cart: [] })).toEqual({ arm: 'arm', cart: 'cart' })
+    // one the slides name that isn't there stays out, and defineDeck says so as before
+    expect(scenesRun(all, compileForEditor('---\nscene: kart\n---\n## A\n'), {})).toEqual({})
   })
 })
 

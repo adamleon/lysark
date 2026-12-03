@@ -9,8 +9,9 @@ needed.
 
 ## In short
 
-A lecture can have a file `scenes/<name>.yaml` next to its `slides.md`. It says which of the
-engine's scenes it builds on, and gives camera views and robot poses names. A slide then writes
+A lecture can have a file `scenes/<name>.yaml` next to its `slides.md`. It says which scene it
+builds on, the engine's or the course's own ([course-scenes.md](course-scenes.md)), and gives
+camera views and robot poses names. A slide then writes
 the name where it wrote numbers before:
 
 ```markdown
@@ -787,7 +788,8 @@ at an object in `scenes/celle-b.yaml` when both build on `agilus`, and so can a 
 `scene: agilus`, as the object is in the scene on all of them. Another scene's objects don't
 count. Letter case must match (`xA` isn't `xa`), and a name every JavaScript object has
 (`constructor`, `__proto__`, `toString`) is no anchor. A `scene:` that is neither a scene file nor
-an engine scene is its own error, which the build gives instead (`uses unknown scene`).
+a scene of the engine's or the course's is its own error, which the build gives instead (`uses
+unknown scene`).
 
 ### Channel names are checked too
 

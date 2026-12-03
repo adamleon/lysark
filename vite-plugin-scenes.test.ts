@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { compileLecture } from './src/compiler/compile-slides'
@@ -105,6 +105,39 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
     )
   })
 
+  it("want a scene's code to end in .ts in lower case, which is how it is imported", () => {
+    // cart.TS passed on Windows and macOS, and the import of cart.ts then failed on Linux
+    expect(() => courseScenes(course({ 'cart.TS': '', 'cart.yaml': 'anchors: [cart]\n' }))).toThrow(
+      "lysark/scenes/cart.TS: a scene's code ends in .ts, in lower case (docs/course-scenes.md)",
+    )
+    // a description's ending can be in either case: its code is found by the stem
+    expect(courseScenes(course({ 'cart.ts': '', 'cart.YAML': 'anchors: [cart]\n' })).map((d) => d.path)).toEqual(['lysark/scenes/cart.YAML'])
+  })
+
+  it('read only the descriptions they checked: a folder named like one is code the scenes share', () => {
+    const root = course({ 'cart.ts': '', 'cart.yaml': 'anchors: [cart]\n', 'models.yaml/rope.ts': '', 'wheels.ts/axle.ts': '' })
+    expect(courseScenes(root).map((d) => d.name)).toEqual(['cart'])
+  })
+
+  // a link counts as the file it links to, for the check as for the reading. Windows only lets an
+  // administrator, or developer mode, make a link to a file: there the test says so and stops
+  const linked = (() => {
+    const root = course({ 'shared/cart.ts': '', 'cart.yaml': 'anchors: [cart]\n' })
+    try {
+      symlinkSync(join(root, COURSE_SCENE_FOLDER, 'shared', 'cart.ts'), join(root, COURSE_SCENE_FOLDER, 'cart.ts'), 'file')
+      return root
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EPERM') throw error
+      return null
+    }
+  })()
+  it.runIf(linked !== null)('count a link to a file as the file, and one that links to nothing as missing', () => {
+    expect(courseScenes(linked!).map((d) => d.name)).toEqual(['cart'])
+    const root = course({ 'cart.yaml': 'anchors: [cart]\n' })
+    symlinkSync(join(root, 'nowhere.ts'), join(root, COURSE_SCENE_FOLDER, 'cart.ts'), 'file')
+    expect(() => courseScenes(root)).toThrow("lysark/scenes/cart.yaml has no cart.ts beside it")
+  })
+
   it('name the description with a problem, and two of them with one name are an error', () => {
     expect(() => courseScenes(course({ 'crane.ts': '', 'crane.yaml': 'anchor: [hook]\n' }))).toThrow(
       /^lysark\/scenes\/crane\.yaml, line 1: 'anchor' isn't part of a scene's description/,
@@ -139,6 +172,12 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
       expect(sceneDescription('arm')).toMatchObject({ path: 'lysark/scenes/arm.yaml', course: true, anchors: ['hook'] })
       const load = plugin.load as (id: string) => string
       expect(load(`\0${SCENES_MODULE}`)).toContain(`import scene3 from ${JSON.stringify(slash(join(root, 'lysark', 'scenes', 'arm.ts')))}`)
+
+      // the warning names the course's description as it is, .yml too
+      const yml = scenesPlugin({ engineRoot: ENGINE, courseRoot: course({ 'arm.ts': '', 'arm.yml': 'anchors: [hook]\n' }) })
+      warn.mockClear()
+      ;(yml.configResolved as (config: unknown) => void)({ logger: { warn } })
+      expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^lysark\/scenes\/arm\.yml takes the place of the engine's scene 'arm'/))
     } finally {
       useScenes(engineScenes(ENGINE))
     }
@@ -186,6 +225,12 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
       expect(restarts('add', join(scenes, 'shared', 'rope.ts'))).toBe(0)
       expect(restarts('add', join(scenes, 'shared', 'rope.yaml'))).toBe(0)
       expect(restarts('add', join(scenes, 'cart.stl'))).toBe(0)
+      // a module's types, and a folder named like a description or a scene's code
+      expect(restarts('add', join(scenes, 'assets.d.ts'))).toBe(0)
+      expect(restarts('addDir', join(scenes, 'models.yaml'))).toBe(0)
+      expect(restarts('unlinkDir', join(scenes, 'wheels.ts'))).toBe(0)
+      // a cart.TS coming, which courseScenes says must be cart.ts, at once
+      expect(restarts('add', join(scenes, 'crane.TS'))).toBe(1)
       expect(restarts('change', join(TEST_COURSE, 'lysark', 'theme.yaml'))).toBe(0)
       // the engine's descriptions, as before, and now when one comes or goes too
       expect(restarts('change', join(ENGINE, 'src', 'robotics', 'scenes', 'arm.yaml'))).toBe(1)

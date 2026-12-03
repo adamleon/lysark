@@ -62,6 +62,20 @@ function imagePlaceholder(src: string): string {
 }
 
 /**
+ * The scenes of `all` the lecture runs: its slides', and those its scene files
+ * place objects in. The editor runtime has every scene, the course's included
+ * (src/editor/deck-from-source.ts), and registers only these, as a lecture's own
+ * file has only its slides' (vite-plugin-lecture.ts): a course scene whose code
+ * is wrong (its id isn't its name) then stops only the lectures that run it, in
+ * the panel as in the file. A slide that names another scene loads the panel
+ * afresh (updateTargets), which asks again.
+ */
+export function scenesRun<T>(all: Record<string, T>, slides: readonly CompiledSlide[], objects: Record<string, unknown>): Record<string, T> {
+  const run = new Set([...slides.flatMap((slide) => (slide.scene ? [slide.scene] : [])), ...Object.keys(objects)])
+  return Object.fromEntries(Object.entries(all).filter(([name]) => run.has(name)))
+}
+
+/**
  * Copy the cameras, joints and the parts of slide keys that may change in
  * place (a trajectory's ends: slide-keys.ts, `inPlace`) of `fresh` into
  * `running` (the deck's own slide objects, which the engine reads when it

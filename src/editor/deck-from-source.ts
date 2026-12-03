@@ -8,7 +8,7 @@ import { modules as ALL_SCENES } from 'virtual:lysark-scenes'
 // described widget's builder (docs/widgets.md)
 import { modules as ENGINE_MODULES } from 'virtual:lysark-modules/runtime'
 import { widgets as ENGINE_WIDGETS } from 'virtual:lysark-widgets'
-import { compileForEditor } from './editor-compile'
+import { compileForEditor, scenesRun } from './editor-compile'
 
 /**
  * The editor runtime's deck: compiled in the browser from the lecture text the
@@ -42,13 +42,17 @@ const leftOut = new Set(
   [...sceneFiles.values()].flatMap((file) => file.objects.filter((object) => leftOutKeys.has(modelObjectKey({ file: file.path, object: object.name })))),
 )
 
+const slides = compileForEditor(files['slides.md'] ?? WAITING, window.__LYSARK_IMAGES__, files)
+// the scene files' objects. The scene manager reads this same record when it first builds a
+// scene; runtime.ts (placeObjects) writes a new at or rotate into it in place, and loads the
+// panel afresh for any other change to them
+const objects = lectureObjects(sceneFiles)
+
 export default defineDeck({
-  scenes: ALL_SCENES,
-  slides: compileForEditor(files['slides.md'] ?? WAITING, window.__LYSARK_IMAGES__, files),
-  // the scene files' objects. The scene manager reads this same record when it first builds a
-  // scene; runtime.ts (placeObjects) writes a new at or rotate into it in place, and loads the
-  // panel afresh for any other change to them
-  objects: lectureObjects(sceneFiles),
+  // the scenes the lecture runs, so a course scene that is wrong stops only its own lectures
+  scenes: scenesRun(ALL_SCENES, slides, objects),
+  slides,
+  objects,
   // a model the panel left out (it says why) isn't among the files, or its object is in leftOut:
   // the object stays an empty node. Any change to a model object but its place loads the panel
   // afresh, which reads the file again

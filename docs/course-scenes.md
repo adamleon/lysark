@@ -35,7 +35,12 @@ A scene is written against `lysark/api` ([api.md](api.md)) and nothing else of t
 file's default export is `{ id, build }`, where `id` is the scene's name and `build()` returns
 the scene: its root object, its anchors, its channels (a `PidChannel` for each joint), its
 defaults, and `serialize`, `restore` and `dispose`. The page checks that `id` is the name, and
-stops with an error if it isn't.
+stops with an error if it isn't: the lecture file of a lecture that runs the scene, and the VS
+Code panel showing one, as only those have the scene. A copied scene whose `id` is still the
+one it was copied from stops only them. A scene whose code throws as it is imported, before any
+of it runs (a statement outside `build()` that fails), is different in the panel: the panel has
+every scene of the course, so it stops the panel for every lecture until it is fixed. In the
+lecture files it stops only those of lectures that run the scene, which `lysark check` fails.
 
 ```ts
 import { buildStage, PID, PidChannel, sceneColor, THREE, type SceneModule } from 'lysark/api'
@@ -67,6 +72,10 @@ the theme's tokens, read with `sceneColor()` when it builds.
   engine's scene 'arm': slides that name 'arm' run the course's". So an engine update that adds a
   scene of the same name never changes what a course's lectures show.
 - **Two of a course's descriptions with one name** (`cart.yaml` and `cart.yml`) stop the build.
+- **A scene's code ends in `.ts` in lower case**: `cart.TS` stops the build, naming the file.
+  The lecture imports `cart.ts`, which on Linux (course CI) isn't `cart.TS`.
+- **A link counts as the file it links to**, and one that links to nothing as missing. A folder
+  is never a scene, whatever its name (`models.yaml/` is a folder of shared files).
 
 ## One three.js
 
@@ -136,9 +145,11 @@ failing at once, another scene after it shown as usual, a faster key past the fa
 
 ## Messages
 
-Messages that said "engine scene" now say "scene": a scene file's `base:` and a slide's `scene:`
-name a scene of the engine's or the course's, and an unknown one is "not a scene of the engine's
-or the course's", with the names there are.
+Messages that said "engine scene" now say "scene". An unknown scene in a scene file's `base:` is
+"not a scene of the engine's or the course's", with the names there are. An unknown scene in a
+slide's `scene:` is "uses unknown scene 'X'", with the names there are, from the build and in
+the panel; when that slide also names a view or a pose, the scene is "neither one of the
+lecture's scene files nor a scene of the engine's or the course's".
 
 ## Still to come in step 17
 

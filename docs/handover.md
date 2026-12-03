@@ -387,7 +387,15 @@ scene makes; size limits for a course scene's files; type-checking course code.
   three.js. The test course's `cart` scene is in every-scene, so engine CI checks it built as a
   course builds it, in `lysark dev`, and in the editor runtime. Messages say "a scene of the
   engine's or the course's" where they said "engine scene". The demo's lecture file is byte for
-  byte as before.
+  byte as before. A review found, and the next commit fixed: `cart.TS` passed the check and then
+  failed to import on Linux (it is now an error naming the file); a folder named `models.yaml`
+  crashed the build and a link to a scene's file was missed by the check (the check and the
+  reading now use one list of files, a link counting as its file); the replacement warning named
+  `arm.yaml` for an `arm.yml`; and the editor runtime registered every scene, so one course
+  scene with a wrong `id` stopped the panel for every lecture (it now registers the scenes the
+  lecture runs, `scenesRun`, as a lecture file does). Two docs quoted messages wrongly. Left as
+  it is, written down in course-scenes.md: a course scene that throws as it is imported stops
+  the panel for every lecture, as the panel imports every scene.
 - Part 2, a scene that fails ([course-scenes.md](course-scenes.md), "A scene that fails"): the
   scene manager's transition catches a scene that can't be brought in or put away, sweeps what
   was active, removes the snapshot, hides the canvas, and crosses a boundary next

@@ -1,5 +1,5 @@
 import { normalizePath, type Plugin } from 'vite'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { readSceneDescriptions, type SceneDescription } from './src/compiler/scene-descriptions'
 import { comparable } from './vite-plugin-course'
@@ -149,14 +149,21 @@ export function engineScenes(engineRoot: string): SceneDescription[] {
 export function courseScenes(courseRoot: string): SceneDescription[] {
   const dir = join(courseRoot, COURSE_SCENE_FOLDER)
   if (!existsSync(dir)) return []
-  const files = readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => entry.name)
+  // the files directly in it, a link counting as what it links to, as reading it and Vite's import
+  // do (one that links to nothing is missing). A folder is never a scene, whatever its name: it
+  // has code the scenes share
+  const files = readdirSync(dir)
+    .filter((name) => statSync(join(dir, name), { throwIfNoEntry: false })?.isFile())
     .sort()
   const stem = (name: string) => name.replace(/\.(ya?ml|ts)$/i, '')
   const yaml = files.filter((name) => /\.ya?ml$/i.test(name))
+  // a scene's code is imported as `<name>.ts` (sceneCodePath), which on Linux isn't cart.TS
+  const upper = files.find((name) => /\.ts$/i.test(name) && !/\.ts$/.test(name))
+  if (upper) {
+    throw new Error(`${COURSE_SCENE_FOLDER}/${upper}: a scene's code ends in .ts, in lower case (docs/course-scenes.md)`)
+  }
   // a .d.ts says what a module is (a `?raw` import's, say), and isn't a scene
-  const code = files.filter((name) => /\.ts$/i.test(name) && !/\.d\.ts$/i.test(name))
+  const code = files.filter((name) => /\.ts$/.test(name) && !/\.d\.ts$/.test(name))
   for (const name of code) {
     if (!yaml.some((other) => stem(other) === stem(name))) {
       throw new Error(
@@ -170,7 +177,9 @@ export function courseScenes(courseRoot: string): SceneDescription[] {
       throw new Error(`${COURSE_SCENE_FOLDER}/${name} has no ${stem(name)}.ts beside it: a scene's code is beside its description (docs/course-scenes.md)`)
     }
   }
-  return readSceneDescriptions(yamlFiles(courseRoot, [COURSE_SCENE_FOLDER])).map((description) => ({ ...description, course: true }))
+  // the descriptions just checked, and no others
+  const texts = Object.fromEntries(yaml.map((name) => [`${COURSE_SCENE_FOLDER}/${name}`, readFileSync(join(dir, name), 'utf8')]))
+  return readSceneDescriptions(texts).map((description) => ({ ...description, course: true }))
 }
 
 /**
@@ -222,7 +231,9 @@ export function scenesPlugin({ engineRoot, courseRoot = engineRoot }: { engineRo
     configResolved(config) {
       // once a build has its logger: a course scene in an engine scene's place
       for (const name of replaced) {
-        const text = `${COURSE_SCENE_FOLDER}/${name}.yaml takes the place of the engine's scene '${name}': slides that name '${name}' run the course's (docs/course-scenes.md)`
+        // the course's description, which is the one with the name now (.yaml or .yml)
+        const path = descriptions.find((description) => description.name === name)!.path
+        const text = `${path} takes the place of the engine's scene '${name}': slides that name '${name}' run the course's (docs/course-scenes.md)`
         config.logger.warn(text)
         ciWarning(`the course's scene '${name}'`, text)
       }
@@ -270,12 +281,16 @@ export function scenesPlugin({ engineRoot, courseRoot = engineRoot }: { engineRo
       for (const folder of [...folders, course]) server.watcher.add(normalizePath(folder))
       const inside = (path: string, folder: string) => path.startsWith(`${comparable(folder)}/`)
       const changed = (event: string, file: string) => {
+        // a file, not a folder (addDir, unlinkDir), even one named like a description
+        if (event !== 'add' && event !== 'change' && event !== 'unlink') return
         const path = comparable(file)
         const yaml = /\.ya?ml$/i.test(path)
         const engine = yaml && folders.some((folder) => inside(path, folder))
-        // directly in lysark/scenes: a description, or a scene's code coming or going
+        // directly in lysark/scenes: a description, or a scene's code coming or going (a cart.TS
+        // too, which courseScenes then says must be cart.ts)
         const own = inside(path, course) && !path.slice(comparable(course).length + 1).includes('/')
-        const ours = own && (yaml || (event !== 'change' && /\.ts$/i.test(path)))
+        const code = /\.ts$/i.test(path) && !/\.d\.ts$/i.test(path)
+        const ours = own && (yaml || (event !== 'change' && code))
         if (engine || ours) void server.restart()
       }
       server.watcher.on('all', changed)
