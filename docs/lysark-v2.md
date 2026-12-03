@@ -692,9 +692,15 @@ author's yes (2026-12-02): steps 12 to 14, robotics as a module; the extension s
   for code outside the engine core, with the engine's own three.js; robotics reaches the engine
   only through it and an internal door for its compile and editor halves, and a test holds it
   to that. The exported names are pinned by a test, and the versioning rule is written down.
-  How course code is type-checked is a proposal for the author: [api.md](api.md). Released
+  How course code is type-checked was a proposal for the author, decided on 2026-12-03 and built
+  with step 17: [api.md](api.md). Released
   as engine v2.19.0 (2026-12-03), with step 15 and the fixes of the step 13 and 14 proposals,
   on the author's "Tag and push as you feel"; the extension stays 0.4.4.
+
+Released as engine v2.20.0 (2026-12-03), after the author's answers to step 16's list (section
+8): the dependency updates, katex 0.19.1, a playing trajectory holding the end of its leg in the
+PDF (`EngineHost.printing`, a minor tag), and the course-code rule held by a test; the extension
+stays 0.4.4.
 
 ## 7. Postponed
 

@@ -277,7 +277,7 @@ marker, which now shows time, sits near the start of a leg in either picture. Pa
   - idle's put-back (features.md).
 - **The proposals below**, each a yes or no.
 - **For the author to do:**
-  - move the course to v2.19.0;
+  - move the course to v2.19.0 (now v2.20.0);
   - delete the merged branch `baneplanlegging-lecture` and the worktree `modest-volhard-d22092`
     (local only; its commit is replaced on main, config and docs/typecheck.md).
 
@@ -302,6 +302,17 @@ section 8:
   `EngineHost.printing` in the API).
 
 The choices made overnight stand (no answer), and the proposals below are still open.
+
+**Engine v2.20.0 (2026-12-03)**, on the author's "Tag and push as you feel": the dependency
+updates, katex 0.19.1, the trajectory's hold in the PDF and the course-code rule's test. Before
+it, the browser checks passed on main (Firefox's editor check headless: headed Firefox failed at
+random points this morning, for last night's build too), and the PDFs were made twice. Pages 11
+to 15 of Baneplanlegging, its profile and comparison slides, are now the same in both exports
+(they differed by 0.25-0.73 %), and show the end of each leg; its other pages are as before. A
+review of the hold found the new print-theme check couldn't pass (it sampled before the slide's
+text was in, and asked for a marker on a slide without a plot); fixed, and checked to fail with
+the hold switched off. The extension stays 0.4.4. Moving the course from v2.14.1 now also brings
+these (the Update engine workflow, from the course repo's Actions tab, with `v2.20.0`).
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -1329,7 +1340,8 @@ theme, one course setting file, yes to the media `blob:`). Step 15's named looks
 2026-12-03, and step 16's public API ([api.md](api.md)) on 2026-12-03, released together as
 engine v2.19.0 (2026-12-03, on the author's "Tag and push as you feel"; the extension stays
 0.4.4, and the course stays on v2.14.1 until the author moves it).
-The author answered step 16's list on 2026-12-03 (above). Next: step 17, course scenes, with
+The author answered step 16's list on 2026-12-03 (above), and engine v2.20.0 has what came of it.
+Next: step 17, course scenes, with
 the declarations for type-checking course code (api.md) and the fix for a failed change of
 scene (proposals below) built with it. A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
