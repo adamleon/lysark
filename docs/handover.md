@@ -199,9 +199,10 @@ built (a slide's features stop only once the next slide is entered); yes to `@ty
 build all the step 13 and 14 proposals, then go on down the work order, deciding as I go and
 keeping a list of what is the author's to decide. Type-checking the root plugins is done:
 `@types/node` 24.19.2 (the Node 24 that CI runs, pinned to a release older than two weeks) is a
-dev dependency, which courses don't install (`--omit=dev`), and `tsconfig.node.json` covers
-`vite-plugin-*.ts`, `vite.config.ts` and the root tests; `npm run typecheck` and engine CI run
-both configs. It found no error.
+dev dependency, which courses don't get (npm never installs a dependency's dev dependencies),
+and `tsconfig.node.json` covers `vite-plugin-*.ts`, `vite.config.ts` and the root tests;
+`npm run typecheck` and engine CI run both configs. It found no error. How it works is in
+[typecheck.md](typecheck.md).
 
 **The step 13 and 14 proposals, built (2026-12-03):** each its own commit with its note, checked
 by the unit tests, the check lectures and the browser gate (engine CI's checks, check-dev and
@@ -241,10 +242,12 @@ agent trying to refute it, found nothing wrong in the runtime or the compiler's 
 - docs: the type-check proposal's sizes (35 MB, not 28), the channel-name proposal put back in
   the list below (it went with the anchor bullet), and three wrong pointers.
 
-**Engine v2.19.0 (2026-12-03)**, on the author's "Tag and push as you feel": step 15's last
-parts, the step 13 and 14 proposals and step 16. Engine CI passed on the release commit
-4764a4d (run 47015669134). The extension stays 0.4.4, and the course stays on v2.14.1 until the
-author moves it. What moving it changes was checked on a copy of the course: Baneplanlegging
+**Engine v2.19.0 (2026-12-03)**, on the author's "Tag and push as you feel": all of step 15
+(v2.18.0 has none of it) and the fixes after it, the step 13 and 14 proposals and step 16.
+Before it, the local browser gate (21 checks) passed on the final branch, and engine CI passed
+on the release commit 4764a4d (run 47015669134). The extension stays 0.4.4, and the course
+stays on v2.14.1 until the author moves it (the course repo's Update engine workflow, from its
+Actions tab). What moving it changes was checked on a copy of the course: Baneplanlegging
 builds with v2.19.0 (36 KB larger, 4,294,782 bytes) and passes `lysark check`, which now also
 finds both its scenes as described. Its PDF, made twice with each engine, is the same on the
 text slides. Pages 3 and 4 (the `bane` and `ptp` slider slides) now show the robot settled at
