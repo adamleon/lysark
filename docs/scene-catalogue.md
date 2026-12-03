@@ -27,7 +27,9 @@ anchors: [base, end_effector]
 | `parents` | the anchors an object in a scene file can hang on (`parent:`); all of them unless it says. agilus-duo has `parents: []`: both its anchors are on the robot a slide can draw as the ghost, and an object on it would turn ghost too |
 
 A scene may have more than its description names: agilus-duo's ghost joints (`ghost_joint_1` to
-6) are channels a trajectory's comparison moves, not a slide, so they aren't in it.
+6) are channels a trajectory's comparison moves, not a slide, so they aren't in it. Every slide in
+the scene puts them back where the scene is built with them all the same, as it does every
+channel (from engine v2.21.0, lysark-design.md §4.3).
 
 ## Who reads them
 

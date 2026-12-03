@@ -29,12 +29,12 @@ The engine's three features:
 - **anchored** (`src/features/anchored.ts`): the labels on a slide's anchors. They show once the
   view is still.
 - **idle** (`src/features/idle.ts`): `idle:` sweeps its channels' setpoints around the pose the
-  slide set. It is moving while it runs. Leaving the slide puts back the setpoints the sweep
-  started from, so the next slide's pose doesn't depend on how long the idle slide showed, and the
-  idle slide sweeps around its own pose when it is shown again. A joint the next slide sets (its
-  own joints, carried ones, or the scene's defaults, `slideJoints` in `src/engine/slide-engine.ts`)
-  keeps that slide's target. Why this happens at the next slide's start rather than at stop is
-  under the order, below.
+  slide set. It is moving while it runs. Leaving the slide needs nothing put back: the next slide
+  sets every joint of its scene, since every joint has a default (lysark-design.md §4.3,
+  `fillDefaults` in `src/engine/scene-manager.ts`). So the next slide's pose doesn't depend on how
+  long the idle slide showed, and the idle slide sweeps around its own pose when it is shown
+  again. (Until engine v2.21.0 a joint no slide named kept its last setpoint, and idle put its
+  sweeps back itself, at the next slide's start.)
 
 ## The order
 
@@ -51,11 +51,11 @@ faster one overtook doesn't enter anything.
 
 So a feature's `stop` runs after the next slide's joints are set, and, when the next slide is in
 another scene or none, after the scene was put away (its state saved for when it comes back). A
-feature that hands back what it changed has to allow for both, as idle does: its `stop` only notes
-the setpoints each channel it swept is owed, and the next `start` with that channel's scene gives
-them back, except to a channel that slide sets. Within a scene that is the very next slide. Across
-a boundary it is the first slide in that scene again, after the scene's saved state, which has
-the sweep's last setpoints, has been restored.
+feature's `stop` must therefore leave the setpoints alone: they are the next slide's already. It
+needn't hand back the setpoints it moved either, since the next slide in the scene sets every
+joint, and every channel's gains, when it is entered. A feature that changes anything else on
+the scene (the trajectory's playback, the duo's solid robot) undoes it itself, at `stop` or at
+the next `start`.
 
 A frame (`src/main.ts`) runs in this order: `frame` for each feature, the motion step,
 `afterMotion` for each, the render, then `afterRender` for each, and last the slide's widgets
@@ -174,14 +174,17 @@ photograph in.
 How the page knows: the PDF export runs the deck in the print theme (src/theme.ts), and main.ts
 tells the modules so as it installs them (`printing` on the host, src/engine/modules.ts, in
 `lysark/api`). Robotics gives it to the trajectory feature. `?theme=print` in `lysark dev`
-shows the same, as a preview of the PDF. Leaving the slide releases the joints as on screen:
-their setpoints are still `from`, so the next slide's page doesn't change.
+shows the same, as a preview of the PDF. Leaving the slide releases the joints as on screen, and
+the next slide sets every joint (lysark-design.md §4.3), so the next slide's page doesn't change.
 
 ## Checks
 
 - Unit tests: the hook's order and the still rule (`features.test.ts`), idle on its own and in a
   lecture run by the slide engine, the scene manager and the features, across a scene boundary
-  and back (`idle.test.ts`),
+  and back (`idle.test.ts`), every slide of a lecture with idle, trajectories and two scenes
+  setting the setpoints and gains its deep link does, however it was reached, with joints and
+  gains moved by hand on the way or not (`src/robotics/trajectory/arrival.test.ts`), the scene
+  manager filling in the defaults (`scene-manager.test.ts`),
   the slide engine entering a slide once, before its widgets (`slide-engine.test.ts`), the
   widget builders (`widgets.test.ts`), and the trajectory's timing, samples and playback, the
   path parameter under `time` and the time under `auto`, and when its slide's labels show, with
@@ -190,8 +193,9 @@ their setpoints are still `from`, so the next slide's page doesn't change.
   for the page and for uPlot (`src/robotics/trajectory/widgets.test.ts`).
 - The check lecture `test/course/lectures/trajectories`: a slide for each kind of trajectory
   and each robotics widget. `scripts/check-trajectories.mjs` steps through it in a browser and
-  checks the widgets, the traces, idle and that leaving it puts its setpoints back (the slide
-  `after-idle`), the playback, the path slider and the toggle; since 2026-12-03 also the labels
+  checks the widgets, the traces, idle and that the slide after it (`after-idle`) puts every joint
+  where it puts it, also after the trajectories ran (from engine v2.21.0; `toggle-alone` too,
+  both robots), the playback, the path slider and the toggle; since 2026-12-03 also the labels
   of a profile with a dwell and without one (`no-dwell`), the curve's marker at the time under
   `auto` (`profile`: the robot is at the cubic's s of it), the markers and the comparison's title
   under `time` (`time-markers`: the curve's marker where the comparison's is, the joints graph's

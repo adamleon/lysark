@@ -17,6 +17,23 @@ const SNAPSHOT_FADE_MS = 350
 const CANVAS_FADE_MS = 280
 
 /**
+ * Every channel gets a default, once, right after the scene is built (spec
+ * §4.3): a joint the scene's `defaults.joints` leaves out defaults to the
+ * setpoint it was built with, and a channel its `defaultGains` leaves out to
+ * the gains it was built with; what the scene declares wins. Every slide in the
+ * scene then sets every joint and every channel's gains when it is entered, so a
+ * slide looks the same however it was reached: a joint no slide names doesn't
+ * keep what an idle sweep, a slider, the debug panel or a jog left it at.
+ */
+export function fillDefaults(instance: SceneInstance): void {
+  const channels = Object.entries(instance.channels)
+  const joints = Object.fromEntries(channels.map(([name, ch]) => [name, ch.setpoint]))
+  instance.defaults = { ...instance.defaults, joints: { ...joints, ...instance.defaults.joints } }
+  const gains = Object.fromEntries(channels.map(([name, ch]) => [name, { kp: ch.pid.kp, ki: ch.pid.ki, kd: ch.pid.kd }]))
+  instance.defaultGains = { ...gains, ...instance.defaultGains }
+}
+
+/**
  * Owns the scene lifecycle (spec §4.1): at most one scene's GPU resources
  * alive at a time. Within a range nothing reloads; across a boundary the
  * outgoing scene is serialized and GPU-swept (CPU graph retained for fast
@@ -139,6 +156,7 @@ export class SceneManager {
     let instance = this.instances.get(sceneId)
     if (!instance) {
       instance = await module.build()
+      fillDefaults(instance)
       const objects = this.objects[sceneId] ?? []
       // models are parsed here, after suspendActive has swept the outgoing
       // scene, and parsing makes CPU data only: two scenes' GPU resources are

@@ -35,8 +35,8 @@ joints:
 ---
 ## After idle
 
-Idle swept joint_1 and joint_4 around -0.3. This slide sets joint_4 to 0.3, which it keeps, and
-neither it nor the scene sets joint_1, so leaving idle puts joint_1 back where idle found it.
+Idle swept joint_1, and joint_4 around -0.3. This slide sets joint_4 to 0.3, and neither it nor
+the scene names joint_1, so joint_1 goes where the scene is built with it.
 
 ---
 id: joint-space

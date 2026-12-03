@@ -193,8 +193,9 @@ export class SlideEngine {
 /**
  * The joints a slide sets on its scene's channels when it is entered: the
  * scene's defaults, then the slide's cumulative declared targets over them
- * (spec §4.3). A joint neither names stays where it is. Idle reads it too, to
- * put back only the setpoints the slide leaves alone (src/features/idle.ts).
+ * (spec §4.3). The defaults name every channel (the scene manager fills in
+ * those the scene leaves out, src/engine/scene-manager.ts), so a slide sets
+ * every joint, and looks the same however it was reached.
  */
 export function slideJoints(slide: CompiledSlide, scene: SceneInstance): Record<string, number> {
   return { ...scene.defaults.joints, ...slide.effective.joints }

@@ -545,9 +545,9 @@ From engine v2.8.0.
 
   A joint you moved is written to two decimals, inside its limits. One you didn't keeps the value
   the slide gives it (or the scene's), or the limit if that value is outside it. A joint that
-  neither the slide nor the scene sets is written where the robot holds it, to two decimals (after
-  an `idle:` slide, where the idle found it: leaving that slide puts its setpoints back,
-  docs/features.md). The panel then says which other slides change with the save.
+  neither the slide nor the scene's description sets has the scene's default all the same: where
+  the scene is built with it (from engine v2.21.0, lysark-design.md §4.3), and P writes that. The
+  panel then says which other slides change with the save.
 
   A save that would leave the slides with an error is refused, and the panel says why. For
   example, joints can't be added to a mapping pose that is one end of a trajectory, since both ends
@@ -555,11 +555,11 @@ From engine v2.8.0.
   of its scene can't hold (in `agilus-duo`, the other robot's `ghost_joint_*`) can only be saved
   into the slide itself (P, or "Only this slide").
 - **Which joints are marked:** a joint away from where the slide puts it (its own joints, carried
-  ones, a pose, or the scene's), and a joint you moved with the sliders that no slide puts
-  anywhere. The robot keeps such a joint where you left it on the next slides too, until a slide
-  puts it somewhere, so it stays marked there, and P there writes it as well. A joint you didn't
-  touch keeps coming from where it did. A slide's own slider can move a joint too; it is marked if
-  the slide puts that joint somewhere.
+  ones, a pose, or the scene's; a joint none of them name, where the scene is built with it). A
+  move belongs to the slide shown: the next slide puts every joint where it puts it, so nothing
+  you moved is marked there, and a slide you come back to starts from its own pose again. (Until
+  engine v2.21.0 a joint no slide put anywhere stayed where you left it on the next slides, marked
+  there too.) A slide's own slider can move a joint too, and that marks it the same way.
 - **A slide whose robot moves by itself** (a `trajectory:`, or `idle:`) can't be posed: the sliders
   are off there, and P saves nothing.
 - As with views, the change is unsaved until you save it (File > Save All), Ctrl+Z in the file

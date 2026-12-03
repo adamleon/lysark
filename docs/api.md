@@ -49,6 +49,14 @@ into the PDF (`EngineHost.printing`), so a feature that moves on its own can hol
 as the trajectory does (docs/features.md, "In the PDF"). A field added to a type the engine
 hands out: a minor tag.
 
+From engine v2.21.0 a scene's `SceneInstance` needs to name in `defaults.joints` and
+`defaultGains` only what differs from how its channels are built: once `build()` returns, the
+scene manager fills in every other channel, with the setpoint and the gains it was built with
+(lysark-design.md §4.3), by assigning new objects to the two properties. They must therefore be
+writable, as the type has always declared them; an instance that is frozen, or has them as
+getters only, fails as its scene is built. A minor tag: the type is unchanged, and code that
+already named every channel sees the same defaults.
+
 `THREE` is the engine's own three.js. Code that takes three.js from the API draws with the
 three.js the engine was tested with, and its objects are the ones the engine's renderer knows;
 a course doesn't install three.js itself. Robotics takes it from the API too.

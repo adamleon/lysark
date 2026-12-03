@@ -229,13 +229,6 @@ let savedPose: {
 } | null = null
 /** P waits this long for the last pose saved to come back in the text, then saves anyway */
 const POSE_PENDING_MS = 10_000
-/**
- * the joints moved with the sliders, per scene, and where to: the engine
- * leaves a joint that no slide sets where it is, so such a move stays on the
- * next slides, and P writes it there. It is forgotten once the joint is
- * elsewhere (a slide, idle or a trajectory moved it) or its pose is saved.
- */
-const jogged = new Map<string, Map<string, number>>()
 /** a pose is being read and written (between P and VS Code's answer) */
 let savingPose = false
 
@@ -342,24 +335,16 @@ async function updateInPlace(files: Record<string, string>): Promise<boolean> {
       const info = joints.find((j) => j.name === joint)
       const value = nextJoints![joint]
       if (!channel || !info) continue
+      // where the slide put it when it was entered: every joint has a default (src/engine/scene-manager.ts)
       const was = nowJoints?.[joint] ?? active?.defaults.joints?.[joint]
-      const carried = i !== pose.slide && (was === undefined || Math.abs(channel.setpoint - was) < 1e-9)
+      const carried = i !== pose.slide && was !== undefined && Math.abs(channel.setpoint - was) < 1e-9
       if (poseValue(channel.setpoint, info) === value || carried) channel.setpoint = value
     }
     lysark()?.ensureTicking()
   }
   const poseExpect = savedPose?.expect
-  if (savedPose && ((poseExpect && files[poseExpect.path] === poseExpect.text) || (posesSlideShown && fromSavedPose))) {
-    // the joints saved are written now: moves with the sliders not made since are done
-    const moved = jogged.get(savedPose.scene)
-    const joints = sceneJoints(savedPose.scene)
-    for (const [joint, value] of Object.entries(savedPose.values)) {
-      const at = moved?.get(joint)
-      const info = joints.find((j) => j.name === joint)
-      if (at !== undefined && info && poseValue(at, info) === value) moved!.delete(joint)
-    }
-    savedPose = null
-  }
+  // the saved pose is used up once its edit's text has come (or it was put on the slide shown)
+  if (savedPose && ((poseExpect && files[poseExpect.path] === poseExpect.text) || (posesSlideShown && fromSavedPose))) savedPose = null
   if (placing.length > 0) placeObjects(deck, placing, files)
   return true
 }
@@ -953,28 +938,22 @@ function showSaved(text: string): void {
 
 /**
  * Whether P writes this joint on the slide shown: it is away from where the
- * slide puts it (its own joints, carried ones, a pose, the scene's), or the
- * slide puts it nowhere and the sliders moved it.
+ * slide puts it (its own joints, carried ones, a pose, the scene's; every joint
+ * has a default, src/engine/scene-manager.ts).
  */
 function jointMoved(slide: LysarkHandle['engine']['current'], active: NonNullable<LysarkHandle['sceneManager']['active']>, name: string): boolean {
   const channel = channelNamed(active.channels, name)
   if (!channel) return false
   const target = slide.effective.joints?.[name] ?? active.defaults.joints?.[name]
-  if (target !== undefined) return Math.abs(channel.setpoint - target) > 1e-9
-  // no slide puts it anywhere: moved if the sliders left it where it is
-  const moved = jogged.get(slide.scene ?? '')
-  const at = moved?.get(name)
-  if (at === undefined) return false
-  if (Math.abs(channel.setpoint - at) < 1e-9) return true
-  moved!.delete(name) // something else has moved it since
-  return false
+  return target !== undefined && Math.abs(channel.setpoint - target) > 1e-9
 }
 
 /**
  * Move a joint at once, as a teach pendant jogs it, whatever gains the slide
- * teaches with (inside the sliders' limits), and remember the move.
+ * teaches with (inside the sliders' limits). The next slide puts it where it
+ * puts it, as it does every joint.
  */
-function jog(scene: string, active: NonNullable<LysarkHandle['sceneManager']['active']>, joint: JointInfo, value: number): void {
+function jog(active: NonNullable<LysarkHandle['sceneManager']['active']>, joint: JointInfo, value: number): void {
   const channel = channelNamed(active.channels, joint.name)
   if (!channel) return
   const v = Math.min(Math.max(value, Math.ceil(joint.min * 100 - 1e-6) / 100), Math.floor(joint.max * 100 + 1e-6) / 100)
@@ -982,8 +961,6 @@ function jog(scene: string, active: NonNullable<LysarkHandle['sceneManager']['ac
   channel.x = v
   channel.v = 0
   channel.pid.reset()
-  if (!jogged.has(scene)) jogged.set(scene, new Map())
-  jogged.get(scene)!.set(joint.name, v)
 }
 
 /** the drag of the robot's tool in the scene, if a module gives one (robotics, for the arm and the KUKA) */
@@ -1011,7 +988,7 @@ const jointPanel = createJointPanel((): PanelState => {
         max: Math.floor(j.max * 100 + 1e-6) / 100,
         get: () => channel.setpoint,
         set: (value: number) => {
-          jog(slide.scene!, active, j, value)
+          jog(active, j, value)
           dragRest = null // the pose set by hand is the one to lean back to
           L.ensureTicking()
         },
@@ -1111,7 +1088,7 @@ function moveTool(
   if (!step) return drag.tool().distanceTo(target)
   for (const joint of sceneJoints(scene)) {
     const value = step.joints[joint.name]
-    if (value !== undefined && Math.abs(value - before[joint.name]) > 1e-6) jog(scene, active, joint, value)
+    if (value !== undefined && Math.abs(value - before[joint.name]) > 1e-6) jog(active, joint, value)
   }
   L.ensureTicking()
   return step.left

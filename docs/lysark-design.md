@@ -171,6 +171,14 @@ Two positioning modes per overlay element:
   forward, backward, or entering mid-range via restore — always drives toward the destination
   slide's effective state. This is what makes motion reversible: backward navigation re-applies
   the previous slide's effective targets, which include every channel any earlier slide set.
+- **Every channel has a default.** A joint the scene's defaults leave out defaults to the setpoint
+  its channel is built with, and a channel the scene's `defaultGains` leave out to the gains it is
+  built with: the scene manager fills them in once the scene is built (`fillDefaults`,
+  src/engine/scene-manager.ts). So entering a slide sets every joint and every channel's gains,
+  and a slide looks the same however it was reached: a joint no slide names doesn't keep what an
+  idle sweep, a trajectory, a slider, the debug panel or the editor's jog left it at. (Until
+  engine v2.21.0 such a joint stayed where it was, and idle put its own sweeps back to make up
+  for it.)
 - Fragments (step-wise bullet reveals) are overlay-only in v1, authored with an explicit
   `<!-- pause -->` marker line in the slide body (§8); scene targets are per-slide, not
   per-fragment. Next/prev advances through fragments before slides, and in reverse when going
@@ -268,6 +276,10 @@ interface SceneInstance {
 
 Channels expose `measured`, `setpoint`, and derived values (e.g. `error`) so plots can bind to any
 of them (§8).
+
+In the code the defaults are on the instance, `defaults` and `defaultGains`, and need name only
+what differs from how the channels are built: the scene manager fills in every other channel
+(§4.3) by assigning new objects to both, so both must be writable properties.
 
 ## 8. Content authoring model
 

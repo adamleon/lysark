@@ -17,9 +17,16 @@ export interface SceneInstance {
   root: THREE.Object3D
   anchors: Record<string, THREE.Object3D>
   channels: Record<string, PidChannel>
-  /** effective-target base for slide 1 of the scene's range (§4.3) */
+  /**
+   * effective-target base for every slide of the scene's range (§4.3). A joint
+   * its `joints` leave out defaults to the setpoint the channel is built with:
+   * the scene manager fills them in, by assigning a new object, once the scene is built
+   */
   defaults: SlideTargets
-  /** gains restored on every slide enter, before widget overrides */
+  /**
+   * gains restored on every slide enter, before widget overrides. A channel left
+   * out keeps the gains it is built with: the scene manager fills them in, as the joints
+   */
   defaultGains: Record<string, GainDefaults>
   serialize(): unknown
   restore(state: unknown): void

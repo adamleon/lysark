@@ -9,8 +9,9 @@
 // - every widget the slide has is on the page (a widget whose builder gives up
 //   is left out without an error: a joints graph without samples, say);
 // - the traces: both on the two slider slides, none anywhere else;
-// - idle moves its joints' setpoints, and leaving it puts back those the next
-//   slide doesn't set, also when a slide without a scene came between;
+// - idle moves its joints' setpoints; the slide after it puts those it
+//   doesn't set back where the scene is built with them, also when a slide
+//   without a scene came between, and after the trajectories ran;
 // - a trajectory plays: the joints get their playback once eased to the start,
 //   a profile moves them by itself, and the path slider moves them;
 // - a profile's anchored label shows, with a dwell (the motion settles in it)
@@ -22,7 +23,8 @@
 //   quantity it shows;
 // - the toggle swaps which robot of agilus-duo is the ghost, and a toggle on a
 //   slide without a trajectory starts at the first robot, whatever the toggle
-//   before it was left at;
+//   before it was left at, its joints (both robots') where the scene is built
+//   with them, not where the comparison left them;
 // - leaving a trajectory's slide for one without a scene frees its playback
 //   and traces;
 // - in the PDF's print theme, a profile (with a dwell and without), a time
@@ -102,9 +104,26 @@ try {
       .then(() => true)
       .catch(() => false)
 
-  // where idle will find joint_1, which no slide sets: where the scene is built with it
+  /**
+   * the joints of the scene shown that aren't where the slide puts them: every joint has a
+   * default, the setpoint the scene is built with unless its own defaults say otherwise
+   * (src/engine/scene-manager.ts), and the slide's joints go over them
+   */
+  const astray = () =>
+    page.evaluate(() => {
+      const L = window.__lysark
+      const active = L.sceneManager.active
+      const put = { ...active.defaults.joints, ...L.engine.current.effective.joints }
+      return Object.entries(active.channels)
+        .filter(([name, ch]) => ch.setpoint !== put[name])
+        .map(([name, ch]) => `${name} at ${ch.setpoint}, put at ${put[name]}`)
+    })
+
+  // where the slide after idle puts joint_1, which no slide sets: where the scene is built with it
   await show('after-idle')
   const found = (await state()).joint1?.setpoint
+  const builtWith = await page.evaluate(() => window.__lysark.sceneManager.active.defaults.joints.joint_1)
+  check(typeof found === 'number' && found === builtWith, "after-idle: joint_1, which no slide sets, is at the scene's default for it", [found, builtWith])
 
   // idle: the setpoints move, the label is there
   await show('idle')
@@ -116,12 +135,12 @@ try {
   const labels = () => page.evaluate(() => document.querySelectorAll('.anchor-label').length)
   check((await labels()) === 1, 'idle: the anchored label is built', await labels())
 
-  // leaving idle puts joint_1 back where idle found it, and joint_4 keeps the next slide's 0.3
+  // after idle, joint_1 is back at the scene's default, and joint_4 at the next slide's 0.3
   // (idle swept it around its own slide's -0.3); the same after a slide without a scene, which
   // puts the scene away with idle's setpoints
   await show('after-idle')
   a = await state()
-  check(a.joint1?.setpoint === found && a.joint4?.setpoint === 0.3, 'after-idle: joint_1 is back where idle found it, joint_4 at the slide\'s 0.3', [found, a.joint1?.setpoint, a.joint4?.setpoint])
+  check(a.joint1?.setpoint === found && a.joint4?.setpoint === 0.3, "after-idle: joint_1 is back at the scene's default, joint_4 at the slide's 0.3", [found, a.joint1?.setpoint, a.joint4?.setpoint])
   await show('idle')
   await page.waitForTimeout(700)
   await show('title')
@@ -129,7 +148,7 @@ try {
   a = await state()
   check(
     a.joint1?.setpoint === found && a.joint4?.setpoint === 0.3,
-    'after-idle, by way of the title: joint_1 is back where idle found it, joint_4 at the slide\'s 0.3',
+    "after-idle, by way of the title: joint_1 is back at the scene's default, joint_4 at the slide's 0.3",
     [found, a.joint1?.setpoint, a.joint4?.setpoint],
   )
 
@@ -245,6 +264,12 @@ try {
     markers,
   )
 
+  // the trajectories have left joint_1 and the others elsewhere: the slide after idle puts every
+  // joint where it puts it, as it did when the lecture came to it first
+  await show('after-idle')
+  let off = await astray()
+  check(off.length === 0, 'after-idle, after the trajectories: every joint where the slide puts it', off)
+
   // a slide without a scene frees the playback and the traces
   await show('between')
   a = await state()
@@ -273,6 +298,9 @@ try {
   const button = await page.evaluate(() => document.querySelector('.slide-content.shown .widget-toggle-btn')?.textContent ?? null)
   // the test course's words are Norwegian (test/course/lysark/course.yaml): "Fremhevet: cubic"
   check(/: cubic$/.test(button ?? '') && a.robot0Scale === 1, 'toggle-alone: the toggle starts with robot 0 solid', [button, a.robot0Scale])
+  // and both robots are where the scene is built with them, not where the comparison left them
+  off = await astray()
+  check(off.length === 0, "toggle-alone: both robots' joints where the scene is built with them", off)
 
   await show('end')
   a = await state()

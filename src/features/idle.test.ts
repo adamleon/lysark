@@ -45,86 +45,22 @@ describe('idle', () => {
     expect(channels.b.setpoint).toBeCloseTo(1)
   })
 
-  it('stops when the slide is left, and the next slide in the scene finds the setpoints the sweep started from', () => {
+  it('stops when the slide is left, and leaves the setpoints to the next slide: its joints set every one', () => {
     const idle = createIdle()
     const channels = { a: channel(0.4), b: channel(-1) }
     const robot = scene(channels)
     idle.start!({ slide: slide({ a: { amp: 1, freq: 0.25, phase: 0 }, b: { amp: 1, freq: 0.5, phase: Math.PI / 2, center: 2 } }), scene: robot, boundary: false, now: 0 })
     idle.frame!(1000, 0)
     expect(channels.a.setpoint).toBeCloseTo(1.4)
+    // the slide engine enters the next slide: its joints first, then the features
+    channels.a.setpoint = 0.4
+    channels.b.setpoint = -1
     idle.stop!()
     expect(idle.moving!()).toBe(false)
     idle.start!({ slide: slide(), scene: robot, boundary: false, now: 1000 })
-    // b's back where the slide put it, not at its center
-    expect(channels.a.setpoint).toBe(0.4)
-    expect(channels.b.setpoint).toBe(-1)
     idle.frame!(1500, 0)
     expect(channels.a.setpoint).toBe(0.4)
-  })
-
-  it("leaves a joint the next slide sets at that slide's target: the engine has set it before the features stop", () => {
-    const idle = createIdle()
-    // the scene's defaults set b, the idle slide sets b over them, the next slide sets a
-    const channels = { a: channel(0.4), b: channel(0.5), c: channel(0) }
-    const robot = scene(channels, { b: -1 })
-    const sweep = { amp: 0.3, freq: 0.25, phase: 0 }
-    idle.start!({ slide: slide({ a: sweep, b: sweep, c: sweep }, { b: 0.5 }), scene: robot, boundary: false, now: 0 })
-    idle.frame!(1000, 0)
-    // the slide engine enters the next slide: its joints first (the scene's b, its own a), then the features
-    channels.a.setpoint = 1.5
-    channels.b.setpoint = -1
-    idle.stop!()
-    idle.start!({ slide: slide(undefined, { a: 1.5 }), scene: robot, boundary: false, now: 1000 })
-    expect(channels.a.setpoint).toBe(1.5)
     expect(channels.b.setpoint).toBe(-1)
-    expect(channels.c.setpoint).toBe(0) // which nothing sets: where the sweep found it
-  })
-
-  it('puts back the setpoints of a scene put away when the scene comes back, and not on a slide of another scene or of none', () => {
-    const idle = createIdle()
-    const channels = { a: channel(0.4), b: channel(-1) }
-    const robot = scene(channels)
-    const other = { a: channel(2) }
-    idle.start!({ slide: slide({ a: { amp: 1, freq: 0.25, phase: 0 }, b: { amp: 1, freq: 0.25, phase: 0 } }), scene: robot, boundary: false, now: 0 })
-    idle.frame!(1000, 0)
-    // the scene manager puts the scene away, saving its state, before the features stop;
-    // a frame can come between (the next scene's models are read), and the sweep goes on
-    const saved = { a: channels.a.setpoint, b: channels.b.setpoint }
-    idle.frame!(1200, 0)
-    idle.stop!()
-    idle.start!({ slide: slide(), scene: scene(other), boundary: true, now: 1200 })
-    expect(other.a.setpoint).toBe(2)
-    idle.stop!()
-    idle.start!({ slide: slide(), scene: null, boundary: true, now: 1300 })
-    idle.stop!()
-    // the scene comes back with its state saved, then the slide's joints: b
-    channels.a.setpoint = saved.a
-    channels.b.setpoint = 0.7
-    idle.start!({ slide: slide(undefined, { b: 0.7 }), scene: robot, boundary: true, now: 1400 })
-    expect(channels.a.setpoint).toBe(0.4)
-    expect(channels.b.setpoint).toBe(0.7)
-    // owed once: a slide after it that the sweep's slide didn't lead to leaves a alone
-    channels.a.setpoint = 0.9
-    idle.stop!()
-    idle.start!({ slide: slide(), scene: robot, boundary: false, now: 1500 })
-    expect(channels.a.setpoint).toBe(0.9)
-  })
-
-  it('shown again after its scene was put away, sweeps around its own pose, not where the last sweep ended', () => {
-    const idle = createIdle()
-    const channels = { a: channel(0.4) }
-    const robot = scene(channels)
-    const intro = slide({ a: { amp: 1, freq: 0.25, phase: 0 } })
-    idle.start!({ slide: intro, scene: robot, boundary: false, now: 0 })
-    idle.frame!(1000, 0)
-    const saved = channels.a.setpoint
-    idle.stop!()
-    idle.start!({ slide: slide(), scene: null, boundary: true, now: 1000 })
-    idle.stop!()
-    channels.a.setpoint = saved // the scene's saved state, restored
-    idle.start!({ slide: intro, scene: robot, boundary: true, now: 2000 })
-    idle.frame!(2000, 0) // t = 0
-    expect(channels.a.setpoint).toBe(0.4)
   })
 
   it('does nothing on a slide without idle or without a scene, and warns about a channel the scene hasn\'t', () => {
@@ -223,7 +159,8 @@ function lecture(slides: CompiledSlide[]) {
 }
 
 describe('idle in a lecture: the slide engine, the scene manager and the features', () => {
-  // the demo's agilus-intro and agilus-joint: idle sweeps j1, which nothing sets, and j2, which the scene's defaults and the next slide set
+  // the demo's agilus-intro and agilus-joint: idle sweeps j1, which no slide sets (it goes where the scene
+  // is built with it), and j2, which the scene's defaults and the next slide set
   const sweep = { j1: { amp: 0.5, freq: 0.07, phase: 0 }, j2: { amp: 0.22, freq: 0.06, phase: 1.6 } }
   const slides = [
     deckSlide('title'),
