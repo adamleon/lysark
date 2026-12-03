@@ -126,6 +126,14 @@ in `src/robotics/trajectory/feature.ts`, the builders in `src/robotics/trajector
   `compare` plot's marker shows it.
 - which robot of a comparison is solid: the `toggle` sets it.
 
+The state starts afresh as each slide is entered: s and the time at 0, the time running, the
+first robot solid. It does so on every slide, one without a trajectory too, so a `toggle` or a
+`path` widget there doesn't start with what the last trajectory slide left (until 2026-12-03 only
+a slide with a trajectory started afresh). The scene follows: on entering a slide, a two-robot
+scene (agilus-duo) shows the first robot solid, so a slide there without a toggle doesn't keep
+the robot the last toggle made solid either. A toggle then shows each choice in the scene as it
+is made.
+
 ## Checks
 
 - Unit tests: the hook's order and the still rule (`features.test.ts`), idle on its own and in a
@@ -134,7 +142,8 @@ in `src/robotics/trajectory/feature.ts`, the builders in `src/robotics/trajector
   the slide engine entering a slide once, before its widgets (`slide-engine.test.ts`), the
   widget builders (`widgets.test.ts`), and the trajectory's timing, samples and playback, the
   path parameter under `time`, and when its slide's labels show, with and without a dwell, over
-  6 s of frames (`src/robotics/trajectory/trajectory.test.ts`).
+  6 s of frames (`src/robotics/trajectory/trajectory.test.ts`); the robotics widgets over the
+  trajectory's state, on a stand-in for the page (`src/robotics/trajectory/widgets.test.ts`).
 - The check lecture `test/course/lectures/trajectories`: a slide for each kind of trajectory
   and each robotics widget. `scripts/check-trajectories.mjs` steps through it in a browser and
   checks the widgets, the traces, idle and that leaving it puts its setpoints back (the slide

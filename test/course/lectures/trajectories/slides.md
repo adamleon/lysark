@@ -7,7 +7,7 @@ Engine CI builds this lecture, runs `lysark check` on it, and runs `scripts/chec
 which looks at what each slide's trajectory, idle and widgets do as the lecture runs. Every way a
 trajectory can run is here: a slider in joint space and in task space with both traces, a time
 profile on its own, with a dwell and without one, and two profiles compared on agilus-duo, with
-each of the six robotics widgets.
+each of the six robotics widgets, and a toggle on a slide without a trajectory.
 
 ---
 id: idle
@@ -183,6 +183,22 @@ widgets:
     labels: [cubic, quintic]
 ---
 ## Two profiles compared
+
+---
+id: toggle-alone
+scene: agilus-duo
+layout: graph
+camera:
+  lookAt: [-1.1, 0.55, 0]
+  offset: [0.6, 1.5, 3.2]
+widgets:
+  - type: toggle
+    label: solid
+    labels: [cubic, quintic]
+---
+## A toggle without a trajectory
+
+It starts at the first robot, whichever the slide before left solid.
 
 ---
 id: end

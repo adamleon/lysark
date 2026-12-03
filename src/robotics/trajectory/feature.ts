@@ -38,7 +38,7 @@ import { createTraces } from './traces'
 export interface TrajectoryState extends TimeClock {
   /** the path parameter s: the curve's and the joints graph's markers show it; the playback sets it (`auto`, `time`), the path widget does (`slider`) */
   s: number
-  /** which robot the comparison toggle shows solid; back to the first on entering a slide with a trajectory */
+  /** which robot the comparison toggle shows solid; back to the first on entering any slide */
   solid: number
   /** `control: time`: whether the transport runs the time (`time` in TimeClock) */
   running: boolean
@@ -108,18 +108,24 @@ export function createTrajectory(world: THREE.Object3D): { feature: Feature; sta
   }
 
   function start({ slide, scene, now }: SlideEntry): void {
-    if (!slide.trajectory || !scene) return
-    const next = slide.trajectory
-    const built: TrajTrack[] = [buildTrack(next, scene, next.profile, (n) => n)]
-    if (next.compare) built.push(buildTrack(next, scene, next.compare, (n) => `ghost_${n}`))
-    spec = next
-    tracks = built
+    // the widgets' state starts afresh on every slide, also one without a
+    // trajectory: a toggle or a path widget there doesn't start with what the
+    // last trajectory slide left
     state.s = 0
     state.solid = 0
     state.running = true // `time` slides auto-play on entry; the transport can pause
     state.time = 0
     state.dir = 1
     state.dwell = 0
+    // and a two-robot scene shows the first robot solid, the choice the toggle starts with,
+    // also on a slide without a toggle
+    ;(scene as RobotScene | null)?.setSolid?.(0)
+    if (!slide.trajectory || !scene) return
+    const next = slide.trajectory
+    const built: TrajTrack[] = [buildTrack(next, scene, next.profile, (n) => n)]
+    if (next.compare) built.push(buildTrack(next, scene, next.compare, (n) => `ghost_${n}`))
+    spec = next
+    tracks = built
 
     // task-space (Lin): precompute the straight tool line xA→xB (world) via FK;
     // also used, with FK, to draw the reference paths

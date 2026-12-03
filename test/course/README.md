@@ -13,8 +13,8 @@ slide for each engine scene, with a label on each of its anchors, which `lysark 
 with the scene's description (docs/scene-catalogue.md); `vite-plugin-scenes.test.ts` fails when
 an engine scene has no slide there. `trajectories` has every way a trajectory runs (a slider in
 joint space and in task space, a profile on its own with a dwell and without one, two profiles
-compared on agilus-duo) with
-the six robotics widgets, and idle; `scripts/check-trajectories.mjs` checks what each slide does
+compared on agilus-duo) with the six robotics widgets, a toggle on a slide without a
+trajectory, and idle; `scripts/check-trajectories.mjs` checks what each slide does
 as it runs. `looks` has the named looks on each kind of material a look meets (docs/looks.md);
 `scripts/check-looks.mjs` checks what each slide's look does to its scene as it draws. CI copies this folder, installs the packed engine into it as a course installs it,
 builds the four lectures and runs `lysark check` on them, builds the editor runtime, runs

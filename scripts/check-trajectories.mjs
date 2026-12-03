@@ -16,7 +16,9 @@
 // - a profile's anchored label shows, with a dwell (the motion settles in it)
 //   and without one (it never settles: once the camera has arrived);
 // - under `control: time` the curve's and the joints graph's markers move;
-// - the toggle swaps which robot of agilus-duo is the ghost;
+// - the toggle swaps which robot of agilus-duo is the ghost, and a toggle on a
+//   slide without a trajectory starts at the first robot, whatever the toggle
+//   before it was left at;
 // - leaving a trajectory's slide for one without a scene frees its playback
 //   and traces;
 //
@@ -214,6 +216,13 @@ try {
   await page.click('.slide-content.shown .widget-toggle-btn')
   await page.waitForTimeout(200)
   check((await state()).robot0Scale !== 1, 'compare: the toggle turns robot 0 into the ghost', (await state()).robot0Scale)
+
+  // a toggle on a slide without a trajectory starts at the first robot all the same
+  await show('toggle-alone')
+  a = await state()
+  const button = await page.evaluate(() => document.querySelector('.slide-content.shown .widget-toggle-btn')?.textContent ?? null)
+  // the test course's words are Norwegian (test/course/lysark/course.yaml): "Fremhevet: cubic"
+  check(/: cubic$/.test(button ?? '') && a.robot0Scale === 1, 'toggle-alone: the toggle starts with robot 0 solid', [button, a.robot0Scale])
 
   await show('end')
   a = await state()
