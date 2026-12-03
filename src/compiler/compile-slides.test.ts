@@ -558,6 +558,13 @@ describe('compileSlides — channel names (docs/scene-catalogue.md)', () => {
     expect(problem('---\nscene: arm\nanchored:\n  - anchor: base\n    vector: { symbol: q, joints: [joint1, joint5] }\n---\nx')).toMatch(
       /^slides\.md, line 5: slide 1's anchored: vector's joints: names the channel 'joint5', which the scene 'arm' doesn't have/,
     )
+    // written as blocks, each name is on a line of its own, and the error is there
+    expect(problem('---\nscene: arm\nanchored:\n  - anchor: base\n    vector:\n      symbol: q\n      joints:\n        - joint1\n        - joint5\n---\nx')).toMatch(
+      /^slides\.md, line 9: slide 1's anchored: vector's joints: names the channel 'joint5'/,
+    )
+    expect(problem('---\nscene: arm\nanchored:\n  - anchor: base\n    vector:\n      symbol: q\n      joints: [joint1, joint5]\n---\nx')).toMatch(
+      /^slides\.md, line 7: slide 1's anchored: vector's joints: names the channel 'joint5'/,
+    )
   })
 
   it("refuses a trajectory's joint the scene hasn't, and a comparison on a scene without a second robot", () => {
@@ -568,6 +575,19 @@ describe('compileSlides — channel names (docs/scene-catalogue.md)', () => {
       "slides.md, line 5: slide 1's trajectory compares two robots, but its scene has no second robot: no channel 'ghost_joint1' " +
         "to move as the other robot's joint1. The scene agilus-duo has two robots.",
     )
+    // written as a block, the misspelled joint is on a line of its own, and the error is there
+    expect(problem('---\nscene: arm\ntrajectory:\n  control: slider\n  from:\n    joint1: 0\n    jiont2: 0\n  to:\n    joint1: 1\n    jiont2: 1\n---\nx')).toMatch(
+      /^slides\.md, line 7: slide 1's trajectory: names the channel 'jiont2'/,
+    )
+    // on agilus-duo, a comparison's ends name the first robot's joints: compare: moves the other's
+    const duo = (ends: string) => `---\nscene: agilus-duo\ntrajectory:\n  profile: cubic\n  compare: quintic\n  duration: 1\n${ends}---\nx`
+    expect(problem(duo('  from: { joint_1: 0 }\n  to: { joint_1: 1 }\n'))).toBe('no error')
+    expect(problem(duo('  from:\n    joint_1: 0\n    ghost_joint_1: 0\n  to:\n    joint_1: 1\n    ghost_joint_1: 1\n'))).toBe(
+      "slides.md, line 9: slide 1's trajectory compares two robots, so its from: and to: name the first robot's joints. " +
+        "'ghost_joint_1' is the other robot's, which compare: moves itself, as the twin of 'joint_1'.",
+    )
+    // without a comparison, a trajectory may move the other robot's joints
+    expect(problem('---\nscene: agilus-duo\ntrajectory:\n  control: slider\n  from: { ghost_joint_1: 0 }\n  to: { ghost_joint_1: 1 }\n---\nx')).toBe('no error')
   })
 
   it("takes the scene's other channels, as agilus-duo's ghost joints, and leaves a scene without a description to its own error", () => {

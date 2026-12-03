@@ -354,14 +354,16 @@ try {
   }
   // idle in the PDF: no sweep. Its joints stay where the slide puts them (it has no center):
   // joint_1 at the scene's default, joint_4 at the slide's -0.3; the motion settles there, and
-  // the label shows, as it does once the motion has settled
+  // the label shows, as it does once the motion has settled. joint_1 starts where the trajectory
+  // slides left the scene, 1.5 rad away, and takes about 3.4 s to settle: the wait leaves room
+  // for a slow runner
   await printed.evaluate(() => {
     const L = window.__lysark
     L.engine.goTo(L.engine.opts.slides.findIndex((s) => s.id === 'idle'), 'forward')
   })
   await printed.waitForFunction(() => !window.__lysark.sceneManager.busy && !window.__lysark.engine.entering && window.__lysark.engine.current.id === 'idle', null, { timeout: 15000 })
   const idleSettled = await printed
-    .waitForFunction(() => window.__lysark.motion.settled(), null, { timeout: 4000 })
+    .waitForFunction(() => window.__lysark.motion.settled(), null, { timeout: 10000 })
     .then(() => true)
     .catch(() => false)
   const idleLabel = await printed

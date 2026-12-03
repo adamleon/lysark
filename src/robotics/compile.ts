@@ -255,10 +255,21 @@ function parseTrajectory(raw: unknown, { slideNo, lineOf, pose, channel, hasChan
   }
   const spec = validateTrajectory(raw, slideNo)
   if (!spec) return undefined
-  // the joints it moves are the scene's (docs/scene-catalogue.md); both ends name the same ones
-  for (const name of Object.keys(spec.from)) channel(name, 'trajectory.from')
-  // a comparison moves the other robot's joints too, ghost_<joint> (agilus-duo)
-  const lone = spec.compare !== undefined ? Object.keys(spec.from).find((name) => !hasChannel(`ghost_${name}`)) : undefined
+  // the joints it moves are the scene's (docs/scene-catalogue.md); both ends name the same ones.
+  // An end that is a pose has no line of its own for a joint, and its name's line is given
+  for (const name of Object.keys(spec.from)) channel(name, `trajectory.from.${name}`)
+  if (spec.compare === undefined) return spec
+  // a comparison moves the other robot's joints too, ghost_<joint> (agilus-duo), so its ends name
+  // the first robot's: the second's would be driven by both of its tracks
+  const twin = Object.keys(spec.from).find((name) => name.startsWith('ghost_') && hasChannel(name.slice('ghost_'.length)))
+  if (twin !== undefined) {
+    throw new Error(
+      `slides.md, line ${lineOf(`trajectory.from.${twin}`)}: slide ${slideNo}'s trajectory compares two robots, so its from: ` +
+        `and to: name the first robot's joints. '${twin}' is the other robot's, which compare: moves itself, ` +
+        `as the twin of '${twin.slice('ghost_'.length)}'.`,
+    )
+  }
+  const lone = Object.keys(spec.from).find((name) => !hasChannel(`ghost_${name}`))
   if (lone !== undefined) {
     throw new Error(
       `slides.md, line ${lineOf('trajectory.compare')}: slide ${slideNo}'s trajectory compares two robots, but its scene has no ` +

@@ -545,9 +545,10 @@ From engine v2.8.0.
 
   A joint you moved is written to two decimals, inside its limits. One you didn't keeps the value
   the slide gives it (or the scene's), or the limit if that value is outside it. A joint that
-  neither the slide nor the scene's description sets has the scene's default all the same: where
-  the scene is built with it (from engine v2.21.0, lysark-design.md §4.3), and P writes that. The
-  panel then says which other slides change with the save.
+  neither the slide nor the scene's code (its `defaults`) sets has a default all the same, where
+  the scene is built with it (from engine v2.21.0, lysark-design.md §4.3): a list pose and a new
+  pose get that, and P, which writes only the joints you moved, leaves it out. The panel then
+  says which other slides change with the save.
 
   A save that would leave the slides with an error is refused, and the panel says why. For
   example, joints can't be added to a mapping pose that is one end of a trajectory, since both ends
@@ -791,11 +792,11 @@ an engine scene is its own error, which the build gives instead (`uses unknown s
 From engine v2.21.0 (a proposal from v2.13.1, the author's yes). Every channel a slide names must
 be one its scene has: a joint of the scene, or one of its other channels (agilus-duo's
 `ghost_joint_1` … `ghost_joint_6`; [scene-catalogue.md](scene-catalogue.md)). That is a name in
-the slide's `joints:` block, under `idle:`, in a slider's or a plot's `bind:` (the name before a
-field: `joint2` in `joint2.setpoint`), in an anchored vector's `joints:`, and in a trajectory's
-`from:` and `to:`. Before, a misspelled one only warned in the browser's console, which the panel
-doesn't show, and the joint just didn't move. Now it stops the build at its own line, with the
-closest name and the scene's channels:
+the slide's `joints:` block, under `idle:`, in a slider's `bind:`, in a plot's `bind:` (the name
+before its field: `joint2` in `joint2.setpoint`), in an anchored vector's `joints:`, and in a
+trajectory's `from:` and `to:`. Before, a misspelled one only warned in the browser's console,
+which the panel doesn't show, and the joint just didn't move. Now it stops the build at its own
+line (a pose's at the line that names the pose), with the closest name and the scene's channels:
 
 - `slides.md, line 7: slide 2's joints: names the channel 'jiont_2', which the scene 'agilus'
   doesn't have. Did you mean 'joint_2'? Its channels are: joint_1, joint_2, joint_3, joint_4,
@@ -805,7 +806,8 @@ closest name and the scene's channels:
 - A trajectory that compares two profiles (`compare:`) moves the other robot too, so its scene
   must have one: `slides.md, line 9: slide 5's trajectory compares two robots, but its scene has
   no second robot: no channel 'ghost_joint_1' to move as the other robot's joint_1. The scene
-  agilus-duo has two robots.`
+  agilus-duo has two robots.` Its `from:` and `to:` name the first robot's joints, since
+  `compare:` moves the other's itself: on agilus-duo, a `ghost_joint_1` there is an error too.
 
 As with anchors, letter case must match, and a name every JavaScript object has (`__proto__`,
 `constructor`) is no channel: `__proto__` in `joints:` or `idle:` used to vanish without a word.

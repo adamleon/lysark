@@ -12,7 +12,7 @@ import { launchChromium } from './browser.mjs'
 // full-resolution capture: CSS viewport × deviceScaleFactor = screenshot pixels
 const VIEWPORT = { width: 1600, height: 900 }
 const SCALE = 2
-const MAX_SETTLE_MS = 4000 // §9c fallback: unstable-gain / idle slides never settle
+const MAX_SETTLE_MS = 4000 // §9c fallback: a slide whose motion never settles (unstable gains); idle and a playing trajectory hold still in the print theme
 const REVEAL_MS = 550 // let the overlay fade-in + anchor reveal finish after settle
 
 export async function exportPdf(file, outFile, log = () => {}) {

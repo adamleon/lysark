@@ -314,6 +314,34 @@ text was in, and asked for a marker on a slide without a plot); fixed, and check
 the hold switched off. The extension stays 0.4.4. Moving the course from v2.14.1 now also brings
 these (the Update engine workflow, from the course repo's Actions tab, with `v2.20.0`).
 
+**The author's answers (2026-12-03, late morning)** to the proposals: the choices made
+overnight stand; yes to every joint having a default (the fix "from the idle fix") and to idle
+holding still in the PDF; yes to checking channel names at build time, with how to treat
+agilus-duo's `ghost_` channels left to me; the failed change of scene is built with step 17;
+the rest of the proposals stay. Robotics' `label` check wasn't understood, so it is asked again,
+in plain words (it stays below). Built, each its own commit with its docs:
+- 7a0d43c, every joint has a default: right after a scene is built, the engine fills its
+  `defaults.joints` with each channel's setpoint as built, and its default gains the same way,
+  under what the scene says itself (`fillDefaults`, src/engine/scene-manager.ts; lysark-design.md
+  §4.3). Every slide then sets every joint, so a slide looks the same however it is reached:
+  Baneplanlegging's `tittel` reached backward sweeps around 0 again. Idle's put-back and the
+  editor's fallbacks for a joint no slide names are gone with it. A test compares every slide of
+  the test course's `trajectories` lecture with its deep link, from every other slide and four
+  ways of arriving (src/robotics/trajectory/arrival.test.ts); it fails without the fill.
+- 53d3c8b, idle holds still in the PDF: in the print theme each channel `idle:` sweeps stays at
+  its sweep's centre, and idle doesn't count as moving, so the export photographs a still robot
+  and an idle slide's page is the same in every export (features.md, "In the PDF").
+  check-trajectories checks it and fails with the hold switched off.
+- 1b2d933, channel names checked at build time: every channel a slide names (`joints:`,
+  `idle:`, a slider's or plot's `bind:`, an anchored vector's `joints:`, a trajectory's `from:`
+  and `to:`) must be one of its scene's, with a "Did you mean" (docs/scene-files.md, "Channel
+  names are checked too"). Before, a wrong name only warned in the browser's console, which the
+  panel doesn't show. agilus-duo's ghost joints are listed in its description under a new key,
+  `channels:`, rather than allowed by their `ghost_` prefix: a name is a channel exactly when the
+  description says so, and `lysark check` now fails a description that leaves out a channel of
+  its scene. A trajectory's comparison on a scene with no ghost channels is now a build error
+  (it warned in the console and moved one robot). Every lecture builds as before.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
@@ -971,22 +999,8 @@ Proposals (not built):
   of slides is at minimum priority.
 - From step 3: in the panel, change slides with history.replaceState instead of a new
   `#n` entry, so browser Back in github.dev doesn't step through preview slides.
-- From the trajectory's hold in the PDF (2026-12-03): an `idle:` slide is still photographed
-  wherever its sweep is after the export's 4 s wait, so its page differs between exports, as a
-  looping trajectory's did. Idle could hold where its sweep started (the setpoints it found) in
-  the print theme, through the same `printing` flag (features.md, "In the PDF"). Not built: the
-  author's yes was for trajectories.
 - From step 13: a task-space comparison would copy the first robot into the ghost (one IK
   solution for both tracks); unreachable today, as agilus-duo has no IK.
-- From v2.13.1, left when the anchor check was built (2026-12-03): check a slide's channel names
-  (`joints:`, a slider's or plot's `bind:`, `idle:`, a trajectory's and an anchored vector's
-  `joints:`) against the scene's description at build time, as the anchor names are
-  (docs/scene-catalogue.md; docs/scene-files.md, "Anchor names are checked too"). First it must be
-  settled how to treat agilus-duo's `ghost_` channels, which the description doesn't list. It
-  would also catch `__proto__` as a name in `joints:` or `idle:`, which the compiler drops without
-  a word today (since v2.13.2 the runtime warns about every other such name). Today a wrong name
-  only warns in the browser's console, which the panel doesn't show. It turns a warning into a
-  build error, so it is the author's call.
 - From the review of the panel's errors (2026-12-03), a failed change of scene. When the scene of
   a slide fails to build, `SceneManager.doTransition` (src/engine/scene-manager.ts) has already
   put the old scene's last picture over the canvas and put the old scene away, and nothing
@@ -1010,61 +1024,20 @@ Proposals (not built):
   described `plot` widget checks it (`type: text`). Fix: require a string in
   src/robotics/compile.ts for all six. No lecture has such a label; it is a new build error, so
   the author's call.
-- From the idle fix (2026-12-03), the same kind of problem as idle's, not fixed with it:
-  - a joint that neither the scene's defaults nor any slide sets carries a later slide's target
-    back to an earlier slide when navigating backward (the sparse targets of lysark-design.md
-    section 4.3);
-  - a trajectory sets its joints' setpoints to `from` and plays back past them
-    (src/robotics/trajectory/feature.ts), so when its slide is left, a joint the next slide
-    doesn't set (its own joints, carried ones or the scene's defaults) moves back to `from`
-    rather than staying where the playback left it.
-
-  Both are real on main (checked 2026-12-03 with probes that run the scene manager, the slide
-  engine, idle and the real trajectory feature).
-  - **What breaks.** A joint without a scene default keeps the last value anything wrote to it:
-    a later slide, a slider, a trajectory's `from`, the editor's J jog, or an earlier visit to
-    the scene. agilus has defaults only for joint_2, 3 and 5, and agilus-duo has none.
-  - **Where it shows today.**
-    - Baneplanlegging: `tittel`, reached back from `konfigurasjon` or by a jump from any
-      trajectory slide, sweeps joint_1 around 0.3, -1.2 or -1.5 instead of 0. Forward order
-      and the PDF are not affected.
-    - The test course's `trajectories` lecture: `toggle-alone` after `compare` shows both robots
-      at compare's `from`, and `after-idle` reached backward has joint_1 at -1.2.
-    - The demo can't reach it through its slides.
-  - **Fix (recommended; it settles both):** every slide sets every channel. Right after
-    `module.build()` in `SceneManager.activate` (src/engine/scene-manager.ts), the scene's
-    `defaults.joints` is filled with each channel's setpoint as built, under the module's own
-    defaults. Restore doesn't recompute it. The scene's PID gains (`defaultGains`) can be
-    filled the same way, for a course scene that leaves a channel out.
-
-    A slide then looks the same however it is reached. A probe deck with every kind of slide,
-    arrived at every way, had 195 mismatches today and none with the fix, and idle's tests
-    still pass. It changes the documented rule "a joint neither names stays where it is", which
-    is why it is the author's call:
-    - a J jog no longer carries to the next slides;
-    - Save pose writes the build value for a joint no slide names;
-    - `toggle-alone` in the test course shows the robots' build pose.
-
-    Idle's put-back (src/features/idle.ts) and the editor's fallbacks for a joint no slide
-    names (`jointMoved`, and the `jogged` map and `carried` branch in `updateInPlace`) can no
-    longer be reached, and are removed in a follow-up commit. Docs to update:
-    - lysark-design.md 4.3 and 7;
-    - features.md ("The order", idle);
-    - scene-files.md (the jog);
-    - scene-catalogue.md (the ghost joints);
-    - api.md: the engine fills `defaults`, so it must be a writable data property;
-    - the comments in scene-types.ts, slide-engine.ts, idle.ts and check-trajectories.mjs.
-
-    Check it with a unit test that compares each slide with its deep link from every arrival
-    (idle.test.ts's harness), and with check-trajectories showing `after-idle` and
-    `toggle-alone` again after the trajectory slides.
-  - **The alternative, for the trajectory alone:** a feature's `stop` owes the setpoints it
-    changed, and one put-back runs between the stops and the starts. Idle's put-back moves
-    there, and the trajectory owes each joint the setpoint it had before `from`.
-
-    It keeps the "stays where it is" rule, but it leaves the first problem as it is. It also
-    grows the API: `Feature.stop(exit?)` with an optional parameter is a minor tag, and a
-    required one would be a major tag (api.md). Four test calls of `stop()` change with it.
+- From the idle hold in the PDF (2026-12-03), on screen: a slide whose camera looks at an
+  anchor its `idle:` keeps moving never ends its camera flight. The flight follows the anchor
+  (`afterMotion`, src/features/camera.ts) and ends only once every camera channel is within
+  2e-3 of its target and slower than 2e-3 per second (`settledNow`,
+  src/scene/camera-controller.ts), which a target that never stops never allows. While the camera
+  flies the scene counts as settling, so the slide's anchored labels never appear, and the orbit
+  controls get the view back only when the presenter clicks the scene. Only the test course's `trajectories` lecture has such a
+  slide (`idle`: `lookAt: tool0` with joint_1 and joint_4 sweeping, and a label on tool0); its
+  label appeared only when the slide was entered straight after a scene-less one, by luck of the
+  first frame. The PDF isn't affected (idle holds still there). Fix: a flight follows its anchor
+  for at most about 2 s, then hands the view back to the orbit controls where it is, as a settled
+  flight does. The camera then stops following a robot that keeps moving, which is how a view
+  without an anchor behaves already. Check it with a camera test that moves the anchor every
+  frame, and a browser check that the idle slide's label appears.
 
 The **framework** (M1–M7 + theme + Agilus mesh) is complete. On top of it, the
 **first real lecture** — *Baneplanlegging* (trajectory planning, AIS2105, Norwegian)

@@ -50,13 +50,13 @@ const COLUMN_LINE = /^<!--\s*column\s*-->\s*$/
 interface RawSlide {
   frontmatter: Record<string, unknown>
   body: string
-  /** the line in slides.md (1-based) where a top-level frontmatter key is written */
+  /** the line in slides.md (1-based) where a frontmatter key is written: 'id', or a nested one's own, 'trajectory.from.joint1' */
   lineOf: (key: string) => number
 }
 
 /**
- * `nested`: the keys whose own keys get their lines too (slide-keys.ts), as
- * 'camera.lookAt'; for a list, its entries' keys, as 'anchored.0.anchor'
+ * `nested`: the keys whose own keys get their lines too, at every depth (slide-keys.ts), as
+ * 'camera.lookAt' and 'trajectory.from.joint1'; a list's entries by number, as 'anchored.0.anchor'
  */
 function splitSlides(source: string, nested: string[]): RawSlide[] {
   // fences tolerate trailing whitespace (the classic invisible authoring error)
@@ -72,31 +72,43 @@ function splitSlides(source: string, nested: string[]): RawSlide[] {
     const counter = new LineCounter()
     const doc = parseDocument(yaml.join('\n'), { lineCounter: counter })
     const keyLines = new Map<string, number>()
-    if (isMap(doc.contents)) {
-      for (const item of doc.contents.items as Pair[]) {
-        const key = item.key as { value?: unknown; range?: [number, number, number] } | null
-        if (isScalar(key) && key.range) keyLines.set(String(key.value), counter.linePos(key.range[0]).line)
-        // a nested key's own keys (a trajectory's from: and to:, which may name poses): their errors point at their own lines
-        if (isScalar(key) && nested.includes(String(key.value)) && isMap(item.value)) {
-          for (const inner of item.value.items as Pair[]) {
-            const k = inner.key as { value?: unknown; range?: [number, number, number] } | null
-            if (isScalar(k) && k.range) keyLines.set(`${String(key.value)}.${String(k.value)}`, counter.linePos(k.range[0]).line)
-          }
+    type Ranged = { value?: unknown; range?: [number, number, number] } | null
+    // a nested key's own keys and entries, at every depth, by path: 'trajectory.from.joint1',
+    // 'anchored.0.anchor', 'anchored.0.vector.joints.1'. Their errors point at their own lines
+    const record = (path: string, node: unknown): void => {
+      if (isMap(node)) {
+        for (const inner of node.items as Pair[]) {
+          const k = inner.key as Ranged
+          if (!isScalar(k) || !k.range) continue
+          const at = `${path}.${String(k.value)}`
+          keyLines.set(at, counter.linePos(k.range[0]).line)
+          record(at, inner.value)
         }
-        // a nested list's entries' own keys (an anchored: entry's anchor:), by the entry's number
-        if (isScalar(key) && nested.includes(String(key.value)) && isSeq(item.value)) {
-          item.value.items.forEach((entry, n) => {
-            if (!isMap(entry)) return
-            for (const inner of entry.items as Pair[]) {
-              const k = inner.key as { value?: unknown; range?: [number, number, number] } | null
-              if (isScalar(k) && k.range) keyLines.set(`${String(key.value)}.${n}.${String(k.value)}`, counter.linePos(k.range[0]).line)
-            }
-          })
-        }
+      } else if (isSeq(node)) {
+        node.items.forEach((entry, n) => {
+          const range = (entry as Ranged)?.range
+          if (range) keyLines.set(`${path}.${n}`, counter.linePos(range[0]).line)
+          record(`${path}.${n}`, entry)
+        })
       }
     }
-    // a nested key not written (or not found) falls back to its top-level key's line
-    const lineOf = (key: string) => r.yamlStart + (keyLines.get(key) ?? keyLines.get(key.split('.')[0]) ?? 1)
+    if (isMap(doc.contents)) {
+      for (const item of doc.contents.items as Pair[]) {
+        const key = item.key as Ranged
+        if (!isScalar(key) || !key.range) continue
+        keyLines.set(String(key.value), counter.linePos(key.range[0]).line)
+        if (nested.includes(String(key.value))) record(String(key.value), item.value)
+      }
+    }
+    // a key not written (or not found) falls back to the nearest key it is under: a pose's joint
+    // to the pose's name (trajectory.from), a key the slide doesn't have to the slide's first line
+    const lineOf = (key: string): number => {
+      for (let at = key; ; at = at.slice(0, at.lastIndexOf('.'))) {
+        const line = keyLines.get(at)
+        if (line !== undefined) return r.yamlStart + line
+        if (!at.includes('.')) return r.yamlStart + 1
+      }
+    }
     return { frontmatter: frontmatter as Record<string, unknown>, body: lines.slice(r.bodyStart, r.bodyEnd).join('\n'), lineOf }
   })
 }
@@ -910,7 +922,7 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
       anchored = validateAnchored(frontmatter.anchored, slideNo)
       anchored.forEach((entry, n) => {
         isAnchor(entry.anchor, 'labels', lineOf(`anchored.${n}.anchor`))
-        if (entry.kind === 'vector') for (const name of entry.channels) isChannel(name, `anchored.${n}.vector`, "anchored: vector's joints:")
+        if (entry.kind === 'vector') entry.channels.forEach((name, i) => isChannel(name, `anchored.${n}.vector.joints.${i}`, "anchored: vector's joints:"))
       })
     }
     // the keys after the built-in ones, each on the slides it may be on
