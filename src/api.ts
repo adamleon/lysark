@@ -4,10 +4,12 @@
  * (src/robotics/) imports the engine through this file and api-internal.ts only,
  * and course code (steps 17 and 18) will import this file alone.
  *
- * It holds what robotics needed when it moved, and nothing designed ahead of a
- * user. The engine's tags version it: removing or renaming an export, or
- * changing what one takes or gives, is a major tag; adding one is a minor tag.
- * The names are pinned by src/api.test.ts.
+ * It holds what robotics needed when it moved, and the types of what those take
+ * and give, so code can name them; nothing designed ahead of a user. The
+ * engine's tags version it (docs/api.md): removing or renaming an export, or
+ * changing what one takes or gives in a way that can break code using it, is a
+ * major tag; adding one is a minor tag. The names are pinned by
+ * src/api.test.ts, which reads only the two export forms used below.
  */
 
 // three.js, the engine's own copy: a course's code draws with the three.js the

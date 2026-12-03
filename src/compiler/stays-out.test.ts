@@ -1,3 +1,4 @@
+import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 /**
@@ -35,21 +36,39 @@ function resolveImport(from: string, rel: string): string | undefined {
 /**
  * each module's value imports (not type-only): packages by name, src files by
  * path. A re-export counts as an import: `lysark/api` (src/api.ts) hands out
- * three.js and the engine's parts that way (docs/api.md)
+ * three.js and the engine's parts that way (docs/api.md), and that name is
+ * followed to src/api.ts, as the build maps it. The statements are read with
+ * TypeScript's parser: a pattern over the text can run from one statement into
+ * the next (`export type X = …` and the import after it) and take a value
+ * import for a type-only one.
  */
 function importsOf(path: string): { packages: string[]; files: string[] } {
   const packages: string[] = []
   const files: string[] = []
-  for (const m of SOURCES.get(path)!.matchAll(/^(?:import|export)\s+(type\s+)?(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/gm)) {
-    const [, typeOnly, spec] = m
+  for (const { spec, typeOnly } of moduleImports(path, SOURCES.get(path)!)) {
     // a stylesheet (katex/dist/katex.min.css) is CSS, not the package's code
     if (typeOnly || /\.css(\?|$)/.test(spec)) continue
-    if (spec.startsWith('.')) {
+    if (spec === 'lysark/api') files.push('api.ts')
+    else if (spec.startsWith('.')) {
       const file = resolveImport(path, spec.replace(/\?.*$/, ''))
       if (file) files.push(file)
     } else packages.push(spec.split('/')[0].startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0])
   }
   return { packages, files }
+}
+
+/** a module's `import … from` and `export … from` statements: what each names, and whether the whole statement is type-only */
+function moduleImports(path: string, text: string): { spec: string; typeOnly: boolean }[] {
+  const file = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, false, path.endsWith('.js') ? ts.ScriptKind.JS : ts.ScriptKind.TS)
+  const found: { spec: string; typeOnly: boolean }[] = []
+  for (const statement of file.statements) {
+    if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
+      found.push({ spec: statement.moduleSpecifier.text, typeOnly: !!statement.importClause?.isTypeOnly })
+    } else if (ts.isExportDeclaration(statement) && statement.moduleSpecifier && ts.isStringLiteral(statement.moduleSpecifier)) {
+      found.push({ spec: statement.moduleSpecifier.text, typeOnly: statement.isTypeOnly })
+    }
+  }
+  return found
 }
 
 /** the first of `heavy` a module leads to, and the way there, or null */
@@ -92,6 +111,29 @@ describe('the compiler stays out of the lecture file', () => {
     expect(compileSide).toContain('robotics/compile.ts')
     expect(compileSide.map((path) => leadsTo(path, PAGE_PACKAGES)?.join(' -> ') ?? null)).toEqual(compileSide.map(() => null))
     expect(leadsTo('robotics/ik.ts', PAGE_PACKAGES)).toEqual(['robotics/ik.ts', 'api.ts', 'three'])
+  })
+
+  it('reads imports by statement, and follows lysark/api by name', () => {
+    // the review of step 16's case: a type alias above a value import
+    expect(moduleImports('x.ts', "export type Pose = number[]\n\nimport { solve } from '../ik'\n")).toEqual([{ spec: '../ik', typeOnly: false }])
+    expect(
+      moduleImports('x.ts', "import type { A } from './a'\nimport { type B } from './b'\nexport type { C } from './c'\nexport * as D from 'd'\nimport './e'\n"),
+    ).toEqual([
+      { spec: './a', typeOnly: true },
+      { spec: './b', typeOnly: false },
+      { spec: './c', typeOnly: true },
+      { spec: 'd', typeOnly: false },
+      { spec: './e', typeOnly: false },
+    ])
+    expect(leadsTo('api.ts', PAGE_PACKAGES)).toEqual(['api.ts', 'three'])
+    // a compile half that took a value from the API by its name (the build's config loader
+    // would fail on it in Node anyway, before this test runs)
+    SOURCES.set('stand-in/compile.ts', "import { PID } from 'lysark/api'\n")
+    try {
+      expect(leadsTo('stand-in/compile.ts', PAGE_PACKAGES)).toEqual(['stand-in/compile.ts', 'api.ts', 'three'])
+    } finally {
+      SOURCES.delete('stand-in/compile.ts')
+    }
   })
 
   it('finds the way when there is one', () => {

@@ -49,11 +49,18 @@ function crossings(): string[] {
  */
 const DOORS = ['api.ts', 'api-internal.ts']
 
-/** 'robotics/x.ts -> engine/y.ts' for each relative import (or type merge) from robotics' code to the engine past the doors */
+/**
+ * 'robotics/x.ts -> engine/y.ts' for each relative import (or type merge) from
+ * robotics' code to the engine past the doors. A file list Vite fills in
+ * (`import.meta.glob`) could reach any file unseen, so robotics' code has none
+ * ('robotics/x.ts -> import.meta.glob'); the build finds its scenes and its
+ * halves by folder (vite-plugin-scenes.ts) instead.
+ */
 function reaches(): string[] {
   const found = new Set<string>()
   for (const { path, text } of SOURCES) {
     if (!path.startsWith('robotics/') || /\.test\.ts$/.test(path)) continue
+    if (/\bimport\.meta\.glob\b/.test(text)) found.add(`${path} -> import.meta.glob`)
     const dir = path.split('/').slice(0, -1).join('/')
     for (const m of text.matchAll(/(?:\bfrom|\bimport|\bdeclare module)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
       const target = joinPath(dir, m[1].replace(/\?.*$/, ''))

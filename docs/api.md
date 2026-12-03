@@ -7,8 +7,8 @@ within a few bytes of before (the names the bundler picks).
 
 ## The two doors
 
-- **`lysark/api`** (`src/api.ts`) is the public door. Course code (steps 17 and 18) will import
-  this alone, and the engine's tags version it (below).
+- **`lysark/api`** (`src/api.ts`) is the public door. Course code (steps 17 and 18) will reach
+  the engine through this alone, and the engine's tags version it (below).
 - **The internal door** (`src/api-internal.ts`) is what the engine's own modules use besides it:
   the compiler's checks and hooks for a module's compile half, and the editor's hooks for its
   editor half. It isn't in package.json's `exports` and it is outside the versioning promise.
@@ -21,7 +21,11 @@ Collada loader and geometry utilities, urdf-loader, uPlot) it imports as before.
 
 ## What is in it
 
-What robotics needed when it moved, and nothing designed ahead of a user, as the proposal says:
+What robotics needed when it moved, and nothing designed ahead of a user, as the proposal says.
+Robotics uses each value; ten of the types it doesn't name itself (`PidParams`,
+`PidChannelOptions`, `EngineHost`, `Features`, `WidgetBuilder`, `WidgetContext`, `WidgetHandle`,
+`Slider`, `SliderOptions`, `SlideTargets`), but each is what one of the values takes or gives, so
+its shape is promised with that value anyway, and naming it lets code write it down:
 
 | Group | Values | Types |
 | --- | --- | --- |
@@ -32,7 +36,10 @@ What robotics needed when it moved, and nothing designed ahead of a user, as the
 | a compiled slide | | `CompiledSlide`, `SlideTargets`, `WidgetSpec`, `WidgetSpecs` |
 
 `src/api.test.ts` pins these names, so adding, removing or renaming one fails it until the list
-is changed too, and the list's change is the reminder of which tag the release needs.
+is changed too, and the list's change is the reminder of which tag the release needs. It reads
+the names from `api.ts`'s text, which therefore uses only two forms, `export * as X from` and
+`export [type] { … } from`; any other `export` there (`export type * from`, an
+`export interface`) fails the test, since it could add names the test can't list.
 
 `THREE` is the engine's own three.js. Code that takes three.js from the API draws with the
 three.js the engine was tested with, and its objects are the ones the engine's renderer knows;
@@ -53,11 +60,20 @@ the extension were checked), and `bin` is not affected.
 
 The build (`vite.config.ts`) maps the name `lysark/api` to this engine's `src/api.ts` wherever
 the importing file is. A course's code and the engine therefore share one copy of every engine
-module: one `MotionSystem`, one three.js. A unit test checks that `lysark/api` is that file.
+module: one `MotionSystem`, one three.js. Without the map, a course's code run by an engine
+other than the one in its own `node_modules` (the engine's dev server on a course's lecture,
+lysark-v2.md section 4) would get that pinned copy: two engines, two three.js. Inside the
+engine the name resolves without the map too (the package names itself, and `exports` lists
+`./api`), so `vite-config.test.ts` asks Vite's resolver, with the build's config, from a file in
+a folder outside the engine, where only the map finds it; without the map it fails.
 
-The step's other tests: `stays-out.test.ts` now follows re-exports (`export … from`), so a
-compile half that took a value from `lysark/api` would be seen to bring three.js along; the
-compile half takes types only from it, and its values from the internal door.
+The step's other tests: `stays-out.test.ts` now follows re-exports (`export … from`) and the
+name `lysark/api`, and reads the statements with TypeScript's parser rather than a pattern, so
+a compile half that took a value from the API would be seen to bring three.js along. The
+compile half takes types only from it, and its values from the internal door. (Taking a value
+from `lysark/api` by name there also fails at once in Node: the build's config loader leaves the
+name to Node, which can't load `src/api.ts`.) The boundary test also fails on an
+`import.meta.glob` in robotics' code, which could reach any engine file unseen.
 
 ## The versioning rule
 
@@ -87,8 +103,9 @@ code in a minor tag.
 Course code doesn't exist yet (step 17 brings course scenes), so nothing is built here; what is
 decided now is the way. Facts found on 2026-12-03:
 
-- Vite only strips the types: the build never checks them. A type error shows when the code
-  runs, in `lysark check` or in the panel.
+- Vite only strips the types: the build never checks them. A type error shows, if at all, as
+  something wrong when the code runs (`lysark check` and the panel see what throws; a misspelled
+  option or a string where a number belongs may just do the wrong thing).
 - If a course's `tsc` reads the API as source (`src/api.ts`, as `exports` points today), it
   type-checks the engine's own files too, under the course's settings: an experiment showed
   `tsc` reports errors in a `.ts` file inside `node_modules` (`skipLibCheck` only skips `.d.ts`).
@@ -101,8 +118,18 @@ The proposal: the engine commits those declarations (`types/`, made by a script,
 that fails when they are out of date), and `exports` gives them to TypeScript
 (`"./api": { "types": "./types/api.d.ts", "default": "./src/api.ts" }`). A course that wants its
 code type-checked then adds `typescript` and `@types/three`, pinned to the engine's versions, as
-its own dev dependencies (about 24 MB and 3.7 MB; course CI's `npm ci` installs them too, from
-its cache, and could then check the course's code on each push), and the engine gives it a
-`tsconfig` to extend. Writing lectures still needs nothing installed. The other ways: the engine moves
-`typescript` and `@types/three` to its dependencies (every course install gets 28 MB more,
-those that only write lectures too), or course code isn't type-checked at all.
+its own dev dependencies, and the engine gives it a `tsconfig` to extend. That is about 35 MB:
+`typescript` 24.3 MB, and `@types/three` 1.8 MB with 8.8 MB of packages it brings along (a
+physics engine's WebAssembly, 7.5 MB, most of it). Course CI's `npm ci` installs them too, from
+its cache, and could then check the course's code on each push. Writing lectures still needs
+nothing installed. The other ways: the engine moves `typescript` and `@types/three` to its
+dependencies (every course install gets those 35 MB, those that only write lectures too), or
+course code isn't type-checked at all.
+
+## For step 17
+
+Course scenes will want model loaders: robotics' own robots need three.js's Collada loader,
+which `THREE` doesn't include (three.js keeps its loaders in `three/addons`), and the engine
+loads STL and GLB models for scene files (`src/scene/models.ts`). Step 17 decides whether the API
+hands out loaders, or the engine's model loading, which keeps a course's models in the same
+checks (sizes, the offline file) as a scene file's.
