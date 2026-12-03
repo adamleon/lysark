@@ -80,7 +80,8 @@ async function main() {
         const report = await checkOffline(file)
         console.log(`${report.ok ? '✓' : '✗'} ${file}`)
         for (const line of report.lines) console.log(`   ${line}`)
-        if (!report.ok) ciError(`lysark check ${file}`, report.lines.join('\n'))
+        // the annotation leads with the problem, as lysark site's does
+        if (!report.ok) ciError(`lysark check ${file}`, [report.problems[0], ...report.lines].join('\n'))
         ok &&= report.ok
       }
       return ok

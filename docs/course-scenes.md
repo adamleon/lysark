@@ -189,6 +189,12 @@ and the slide's text never shown. Now:
   after that is never shown. A build that returns its scene at once (the engine's scenes do) is
   never cut short, however long its work takes: the 20 s are for waiting, which is where a scene
   can hang, not for work, which a slow machine makes slower.
+- **A scene built but never shown is put away.** The scene a build gives after its 20 s, and one
+  whose objects from its scene file can't be added to it (one on an anchor it hasn't), are
+  dropped; the engine calls their `serialize()` once as it drops them, so what their `build()`
+  started (a frame loop, a timer, a listener) stops, as when the deck leaves a scene ("What else a
+  scene leaves", below). Nothing of them is on the GPU: they were never drawn. A `serialize()`
+  that throws then is said in the console, and the build's failure stands.
 - **A scene that failed isn't tried again** until the page loads again: its next slide fails at
   once, with the same note. A build that failed once would most likely fail again, and every slide
   of the scene would wait for it. In `lysark dev` the page loads again when the scene's code
@@ -200,7 +206,11 @@ and the slide's text never shown. Now:
   the change, failing to draw. The scene is freed all the same (the sweep frees the rest when one
   `dispose()` throws), and the slide the deck goes to is shown without a scene, with the note
   naming the scene that failed. From the next slide the deck goes on as usual, and the scene
-  that failed comes back when a slide shows it again, built anew if its `serialize()` failed.
+  that failed comes back when a slide shows it again. One whose `serialize()` threw comes back as
+  it was left: not built anew, and its `restore()` not called, as nothing was kept for it to have.
+  So what its `serialize()` stopped before it threw stays stopped (a fan whose loop it stopped
+  stands still): a scene keeps `serialize()` from throwing, and the note on the slide it left
+  says why it did.
 - **A faster key wins.** When the presenter goes on before a failing scene has failed, the slide
   they go to is shown as usual, without a note; the page still says the error.
 - **`lysark check` fails the lecture file**, with the error naming the scene, and **the PDF
@@ -241,8 +251,8 @@ three.js's objects, so the sweep frees what each kind holds:
 
 **`lysark check` counts every WebGL object in the page**, of every kind (buffers, textures,
 framebuffers, renderbuffers, programs, shaders, vertex arrays, queries, samplers, transform
-feedbacks, sync objects), by wrapping the WebGL context's create and delete calls. On a slide
-without a scene, once every scene has been shown and put away, each count must be what it was
+feedbacks, sync objects), by wrapping the WebGL context's create and delete calls. On the
+lecture's last slide without a scene, once every scene has been shown and put away, each count must be what it was
 before the first scene, but for three.js's own lighting table (a texture) and the programs its
 shadow map keeps. three.js's own counts, which the check compared before, know only the
 geometries and textures it made for materials: an instanced mesh's buffers, or the point light's
@@ -268,9 +278,10 @@ and without the shadow map's materials freed, once the model the scene brings ca
 
 The engine puts a scene away by taking its root out of the 3D world and sweeping what the root
 holds; what the scene's own code starts, or puts anywhere else, stays. So `lysark check` also
-watches the page from just before the first slide. On the same slide without a scene, once the
-engine's frame loop has stopped there (lysark-design.md §4), compared with the page as the first
-slide started:
+watches the page from just before the first slide. On the lecture's last slide without a scene,
+the one the GPU check uses ("Freed and counted", above), once every scene has been shown and put
+away and the engine's frame loop has stopped there (lysark-design.md §4), compared with the page
+as the first slide started:
 
 - **nothing may still run**: no frame callback and no timer's in a second, no interval alive, and
   no timeout waiting to run. The check says "Still running on slide 9 (no scene), after every
@@ -286,14 +297,17 @@ a label anchored to the scene.
 
 **Where a scene stops what it starts.** The engine calls a scene's `serialize()` each time the
 deck leaves it, once it is out of sight, and `restore()` each time the deck comes back to it,
-before it is seen, with what `serialize()` returned (`undefined` too). A scene whose code starts
-something of its own, a frame loop, a timer, a listener on the window, an element on the page,
-stops it or takes it away in `serialize()`, and starts it or puts it back in `restore()`; `build()`
-starts it the first time. A fan whose blades turn by themselves, faster while a key is held
-(test/failing-course/lysark/scenes/fan.ts has the whole of it):
+before it is seen, with what `serialize()` returned (`undefined` too), unless its `serialize()`
+threw ("A scene that fails", above). A scene whose code starts something of its own, a frame
+loop, a timer, a listener on the window, an element on the page, stops it or takes it away in
+`serialize()`, and starts it or puts it back in `restore()`; `build()` starts it the first time,
+and a scene built but never shown gets its `serialize()` all the same. A fan whose blades turn
+by themselves, faster while a key is held (test/failing-course/lysark/scenes/fan.ts has the whole
+of it):
 
 ```ts
 const start = () => {
+  speed = 1
   last = undefined
   frame = requestAnimationFrame(turn)
   window.addEventListener('keydown', faster)
@@ -316,8 +330,14 @@ return {
 }
 ```
 
+What happens while a scene is put away, it doesn't hear: the fan's `keyup`, when the key held
+as the deck left it is let go on the next slide. So `start()` begins from the scene's own state
+(`speed = 1`), not from what its listeners last heard.
+
 A render target a scene keeps for a picture of its own is the same: `serialize()` frees it
-(`target.dispose()`), and three.js makes it on the GPU again when the scene next draws into it.
+(`target.dispose()`), and three.js makes it on the GPU again when the scene next draws into it,
+but empty. A scene that draws its picture once draws it again after `restore()` (it sets its
+`drawn` flag back, say), or the picture is blank when the deck comes back.
 
 Motion like the fan's is the scene's own, outside the engine's frame loop: it measures its own
 time, as the fan does, and the engine doesn't know the scene moves, so it doesn't wait for it to
@@ -334,20 +354,37 @@ screen's fallback, a timeout of 10 s the engine never cleared, which failed a le
 came to its last slide without a scene just then; the engine now clears it as the first slide
 shows (src/main.ts), and a timeout set before the deck starts doesn't count.
 
-What the check can't see:
+**What the check can't see.** It watches frame callbacks, timeouts and intervals, listeners on
+the window and the document, elements directly in the page's head, its body and the stage's
+layers, and the 3D world. What a scene leaves anywhere else passes:
 
-- code a scene file runs at its top level, outside `build()`: it runs as the lecture file loads,
-  before the first slide, so what it adds is in the page the check compares with, and stays on
-  every slide unseen;
-- an element put deeper in the page than its head, its body and the stage's layers, a listener on
-  any other element, and one added with `once` that never fires;
+- what a scene file's code adds once at its top level, outside `build()` (a listener, an element,
+  a single timeout): it runs as the lecture file loads, before the first slide, so it is in the
+  page the check compares with. What keeps running is seen all the same, as it runs on every
+  slide: a frame loop, an interval or a timeout that sets itself again started at the top level
+  fails as "Still running". `serialize()` can't stop what the scene didn't start: start it in
+  `build()`;
+- a timeout a scene sets once and never clears, when it runs out before the check comes to its
+  last slide without a scene. One still waiting then, or running in the second the check watches,
+  fails; which it is depends on its delay, on where the scene is in the lecture and on the
+  machine's speed, so such a scene can pass on one machine and fail on another. A scene clears its
+  timeouts in `serialize()`;
+- a listener on anything else (an element, `matchMedia(…)`, `visualViewport`, `document.fonts`), an
+  observer (`ResizeObserver`, `MutationObserver`), a loop of `requestIdleCallback` or of a
+  `MessageChannel`, sound left playing, and a listener added with `once` that never fires;
+- an element anywhere else (deeper, or in `<html>` beside the head and the body), and a change to
+  an element already there (a class on the body, the canvas's cursor);
 - a timer given its code as a string rather than a function: its runs aren't counted, and its
   timeout isn't known to wait (its interval is still known to be alive);
 - text that reaches a texture other than from a canvas drawn with `fillText` or `strokeText` (an
   image file, or a canvas made into an image first);
-- all of it in a lecture whose every slide has a scene: the check needs a slide without one, and
-  says "Still running, and left on the page by the scenes: not checked (no slide without a
-  scene)", as it says "GPU memory: not checked".
+- what is still running and what is left on the page, in a lecture whose every slide has a scene:
+  those two need a slide without one, and the check says "Still running, and left on the page by
+  the scenes: not checked (no slide without a scene)", as it says "GPU memory: not checked". Text
+  drawn into a texture is checked in any lecture.
+
+Seeing more of it is a proposal ([lysark-v2.md](lysark-v2.md), section 7, "What `lysark check`
+can't see a scene leave").
 
 Engine CI's test course for failures has a lecture for each of the three, each with one scene
 that fails only that: `spinner` keeps a frame loop, an interval and a timeout that sets itself
@@ -356,8 +393,10 @@ again every 5 s running (`left-running`); `litter` leaves a window listener, a d
 (`left-on-page`); `signboard` draws text into a texture (`left-text`). And a fourth, `fan`
 (`left-nothing`), which the check passes. `scripts/check-left-behind.mjs` builds each and requires
 the check to fail the first three on their own line alone, naming each thing, to pass the fan,
-and every other line of each to pass. Tried: with any one of the three left out of the check's
-verdict, the script fails.
+and every other line of each to pass. That line is then the one problem the check gives, which
+`lysark site` leads its failure with, so the course's run names what the scene left rather than
+the check's first line. Tried: with any one of the three left out of the check's verdict, the
+script fails.
 
 ## In the builds
 

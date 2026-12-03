@@ -88,8 +88,10 @@ deck leaves it: a frame loop, an interval or a timeout of its own still running,
 window or the document, an element in the page, an object in the 3D world outside its root; or
 whose scene draws text into a texture ([course-scenes.md](course-scenes.md), "What else a scene
 leaves"). A scene stops what it starts in `serialize()` and starts it again in `restore()`, which
-the engine now calls each time the deck comes back to the scene, whatever `serialize()` returned;
-before, it skipped `restore()` when that was `undefined`. A minor tag. `lysark check` isn't part of
+the engine now calls each time the deck comes back to the scene, whatever `serialize()` returned
+(not after one that threw); before, it skipped `restore()` when that was `undefined`. A scene
+built but never shown (its build came after 20 s, or its objects couldn't be added) gets its
+`serialize()` once as it is dropped. A minor tag. `lysark check` isn't part of
 `lysark/api`. A course's own scenes are new in this version, so no scene a course had before can
 fail the check, and the engine's own scenes always return their state, so they are restored as
 before. A lecture without a course's scene passes as before: the demo and the test and course

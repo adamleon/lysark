@@ -503,6 +503,18 @@ scene makes; size limits for a course scene's files; type-checking course code.
   last texture when a caster has none, so the next scene's shadow loaded the swept texture again.
   The engine now hears of those materials through `Object3D.prototype.onBeforeShadow` and frees
   them before each sweep (src/scene/shadow-depths.ts), beside the point-shadow fix of part 3a.
+- What a review of part 3b's fixes found, fixed: a scene built but never shown (its build came
+  after 20 s, or its objects couldn't be added) kept running what its build started; the engine
+  now calls its `serialize()` once as it drops it. `lysark site` led a failed check with its first
+  line, "slides stepped", when the verdict was what a scene left; `checkOffline` now gives the
+  failing lines as `problems`, and site and `lysark check` lead with the first. The fan example
+  turned fast after a key let go while it was put away (`start()` sets its speed). The docs said
+  top-level code goes unseen (what keeps running is seen, and belongs in `build()`), that a scene
+  whose `serialize()` threw is built anew (it comes back as it was left), that a freed render
+  target comes back with its picture (it comes back empty), and listed too little of what the
+  check can't see: a one-shot timeout that runs out before the check's last slide, listeners on
+  other event targets, observers, `<html>`'s own children. Seeing those is a proposal
+  (lysark-v2.md section 7, "What `lysark check` can't see a scene leave").
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**

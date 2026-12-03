@@ -34,6 +34,8 @@ function build(): SceneInstance {
   const faster = () => (speed = 3)
   const slower = () => (speed = 1)
   const start = () => {
+    // a key let go while the scene was put away went unheard: the fan starts at its own speed
+    speed = 1
     last = undefined
     frame = requestAnimationFrame(turn)
     window.addEventListener('keydown', faster)

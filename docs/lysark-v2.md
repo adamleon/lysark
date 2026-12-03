@@ -825,6 +825,16 @@ and video and audio are built (section 6).
   scripts: a feature already has `frame` and `moving()`, and its type is in `lysark/api`, so
   letting a course add its own features (registries.md, "Not now") covers it, rather than a new
   `SceneInstance` method. Waits for a lecture that needs it.
+- **What `lysark check` can't see a scene leave** (step 17, 2026-12-03): the check watches
+  frame callbacks, timers, listeners on the window and the document, and elements directly in the
+  head, the body and the stage's layers ([course-scenes.md](course-scenes.md), "What the check
+  can't see"). Two ways to see more, each measured on the demo and the lectures before it lands.
+  First, timeouts by scene: the timer wrapper notes the scene that was active when a timeout was
+  set, and a run after that scene was put away counts whenever it comes, so a one-shot timeout a
+  scene leaves fails on every machine, not only when it runs out in the second the check watches.
+  Second, a wider net: elements in `<html>` beside the head and the body, listeners on any event
+  target (`matchMedia(…)`, `visualViewport`, `document.fonts`), and observers. Waits for a scene
+  that leaves one of these, or the author's yes.
 
 ## 8. Decisions
 

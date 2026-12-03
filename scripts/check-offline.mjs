@@ -114,11 +114,17 @@ function watchPage() {
       return callback(time)
     })
   }
-  // a timer's run counts if it is an interval's, or a timeout's set once the deck had
-  // started, not one the page's own code set as it loaded (everything the page had then
-  // stays out of the count). The handler is given the `this` the browser gives the
-  // timer's. One given as a string runs uncounted, and its timeout isn't known to wait
-  // (when it has run can't be seen); its interval is still known to be alive
+  // a timer's run counts if it is an interval's, whenever it was set, or a timeout's set
+  // once the deck had started, not one the page's own code set as it loaded. So what the
+  // page had then is out of the count but for what keeps running: an interval, a timeout
+  // that sets itself again (each time after the start), and a frame loop (every frame
+  // callback counts), which run on the last slide without a scene as on every other, and
+  // fail the check (docs/course-scenes.md, "What the check can't see"). A one-shot timeout
+  // is seen only while it waits, or runs in the second the check watches: one a scene
+  // leaves that runs out before the check reaches its last slide without a scene isn't.
+  // The handler is given the `this` the browser gives the timer's. One given as a string
+  // runs uncounted, and its timeout isn't known to wait (when it has run can't be seen);
+  // its interval is still known to be alive
   const timer = (start, repeats) =>
     function (handler, ...rest) {
       const n = ++set
@@ -355,10 +361,10 @@ function compareWithDescription() {
   return { name, problems }
 }
 
-/** @returns {Promise<{ ok: boolean, lines: string[] }>} */
+/** @returns {Promise<{ ok: boolean, lines: string[], problems: string[] }>} `problems`: the lines that fail it, the first the one to lead with; `ok` when there are none */
 export async function checkOffline(file) {
   const htmlPath = resolve(file)
-  if (!existsSync(htmlPath)) return { ok: false, lines: [`${htmlPath} not found`] }
+  if (!existsSync(htmlPath)) return { ok: false, lines: [`${htmlPath} not found`], problems: [`${htmlPath} not found`] }
   const fileUrl = pathToFileURL(htmlPath).href
 
   const consoleErrors = []
@@ -398,15 +404,13 @@ export async function checkOffline(file) {
       await page.waitForFunction(() => !!window.__lysark, null, { timeout: 15000 })
     } catch (err) {
       // report what the page itself said, not just the timeout
-      return {
-        ok: false,
-        lines: [
-          `deck did not start: ${String(err.message).split('\n')[0]}`,
-          ...pageErrors.map((e) => `  pageerror: ${e}`),
-          ...consoleErrors.map((e) => `  console.error: ${e}`),
-          ...requests.map((r) => `  request: ${r}`),
-        ],
-      }
+      const lines = [
+        `deck did not start: ${String(err.message).split('\n')[0]}`,
+        ...pageErrors.map((e) => `  pageerror: ${e}`),
+        ...consoleErrors.map((e) => `  console.error: ${e}`),
+        ...requests.map((r) => `  request: ${r}`),
+      ]
+      return { ok: false, lines, problems: lines.map((line) => line.trim()) }
     }
 
     // step through every slide so scene builds/boundaries/scene-less all execute —
@@ -488,7 +492,7 @@ export async function checkOffline(file) {
     // or textures than before the first scene, or src/scene/dispose.ts left one;
     // and the page no more WebGL objects of any kind, whoever made them
     // (docs/course-scenes.md, "Freed and counted")
-    let gpu = { ok: true, lines: ['GPU memory: not checked (no slide without a scene)'] }
+    let gpu = { lines: ['GPU memory: not checked (no slide without a scene)'], problems: [] }
     if (sceneless.length > 0) {
       const slide = sceneless[sceneless.length - 1]
       await page.evaluate((n) => window.__lysark.engine.goTo(n, 'forward'), slide)
@@ -526,20 +530,21 @@ export async function checkOffline(file) {
         Object.entries(now.gl ?? {}).map(([kind, n]) => [kind, Math.max(0, n - (start?.gl?.[kind] ?? 0) - (allowed[kind] ?? 0))]),
       )
       const glSame = start?.gl !== undefined && now.gl !== undefined && Object.values(glLeft).every((n) => n === 0)
+      const memory =
+        `GPU memory on slide ${slide + 1} (no scene), after every scene: ${now.geometries} geometries, ${now.textures} textures, ` +
+        `${now.programs.length} shader programs (before the first scene: ${was}` +
+        `${lut ? "; three.js's own lighting table since: 1 texture" : ''}` +
+        `${shadows ? `; the shadow map's own programs since: ${shadows}` : ''})` +
+        `${memorySame ? '' : ' — a scene left GPU memory behind'}` +
+        `${programsLeft.length ? ` — scenes left shader programs behind: ${programsLeft.join(', ')}` : ''}`
+      const objects =
+        now.gl === undefined
+          ? 'WebGL objects: not counted (the page made no WebGL context the check could see)'
+          : `WebGL objects left behind by the scenes, of every kind: ${glObjects(glLeft)}` +
+            `${glSame ? '' : ' — something a scene made is still on the GPU, which the sweep (src/scene/dispose.ts) did not free (docs/course-scenes.md, "Freed and counted")'}`
       gpu = {
-        ok: memorySame && programsLeft.length === 0 && glSame,
-        lines: [
-          `GPU memory on slide ${slide + 1} (no scene), after every scene: ${now.geometries} geometries, ${now.textures} textures, ` +
-            `${now.programs.length} shader programs (before the first scene: ${was}` +
-            `${lut ? "; three.js's own lighting table since: 1 texture" : ''}` +
-            `${shadows ? `; the shadow map's own programs since: ${shadows}` : ''})` +
-            `${memorySame ? '' : ' — a scene left GPU memory behind'}` +
-            `${programsLeft.length ? ` — scenes left shader programs behind: ${programsLeft.join(', ')}` : ''}`,
-          now.gl === undefined
-            ? 'WebGL objects: not counted (the page made no WebGL context the check could see)'
-            : `WebGL objects left behind by the scenes, of every kind: ${glObjects(glLeft)}` +
-              `${glSame ? '' : ' — something a scene made is still on the GPU, which the sweep (src/scene/dispose.ts) did not free (docs/course-scenes.md, "Freed and counted")'}`,
-        ],
+        lines: [memory, objects],
+        problems: [...(memorySame && programsLeft.length === 0 ? [] : [memory]), ...(glSame ? [] : [objects])],
       }
     }
 
@@ -551,7 +556,7 @@ export async function checkOffline(file) {
     // have become a texture, anywhere
     const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
     const textures = await page.evaluate(() => window.__lysarkPage?.().textures ?? [])
-    const left = { ok: textures.length === 0, lines: [] }
+    const left = { lines: [], problems: [] }
     if (sceneless.length > 0) {
       const slide = sceneless[sceneless.length - 1]
       // the slide shown, the one before it gone (the overlay's swap waits a timer and two frames,
@@ -614,62 +619,66 @@ export async function checkOffline(file) {
           ? [`${plural(now.world.length, 'object')} in the 3D world outside every scene: ${now.world.join(', ')}`]
           : []),
       ]
-      left.ok = left.ok && now.recorded && running.length === 0 && leftOn.length === 0
-      left.lines.push(
+      const stillRunning =
         `Still running on slide ${slide + 1} (no scene), after every scene: ${running.join(', ') || 'nothing'}` +
-          (running.length > 0
-            ? ' — something keeps running after its scene is put away: a scene stops what its own code starts in serialize(), which the engine calls as the deck leaves it, and starts it again in restore() (docs/course-scenes.md, "What else a scene leaves")'
-            : ''),
-        now.recorded
-          ? `Left on the page by the scenes: ${leftOn.join('; ') || 'nothing'}` +
-              (leftOn.length > 0
-                ? ' — a scene is put away by taking its root out of the 3D world and freeing what it holds; what its own code puts anywhere else, it takes away in serialize() and puts back in restore() (docs/course-scenes.md, "What else a scene leaves")'
-                : '')
-          : "Left on the page by the scenes: not checked, as the page as the first slide started wasn't recorded",
-      )
+        (running.length > 0
+          ? ' — something keeps running after its scene is put away: a scene starts what its own code runs in build(), not as its file loads, stops it in serialize(), which the engine calls as the deck leaves it, and starts it again in restore() (docs/course-scenes.md, "What else a scene leaves")'
+          : '')
+      const leftOnPage = now.recorded
+        ? `Left on the page by the scenes: ${leftOn.join('; ') || 'nothing'}` +
+          (leftOn.length > 0
+            ? ' — a scene is put away by taking its root out of the 3D world and freeing what it holds; what its own code puts anywhere else, it takes away in serialize() and puts back in restore() (docs/course-scenes.md, "What else a scene leaves")'
+            : '')
+        : "Left on the page by the scenes: not checked, as the page as the first slide started wasn't recorded"
+      left.lines.push(stillRunning, leftOnPage)
+      if (running.length > 0) left.problems.push(stillRunning)
+      if (!now.recorded || leftOn.length > 0) left.problems.push(leftOnPage)
     } else {
       // as the GPU's: a lecture whose every slide has a scene is fine, but not checked for this
       left.lines.push('Still running, and left on the page by the scenes: not checked (no slide without a scene)')
     }
-    left.lines.push(
-      `Text drawn into a WebGL texture: ${
-        textures.length > 0
-          ? `${plural(textures.length, 'canvas', 'canvases')} (${textures.join(', ')}) — text is never drawn in the 3D scene: put it on the slide, or in a label anchored to the scene (lysark-design.md §4.2)`
-          : 'none'
-      }`,
-    )
+    const drawnText = `Text drawn into a WebGL texture: ${
+      textures.length > 0
+        ? `${plural(textures.length, 'canvas', 'canvases')} (${textures.join(', ')}) — text is never drawn in the 3D scene: put it on the slide, or in a label anchored to the scene (lysark-design.md §4.2)`
+        : 'none'
+    }`
+    left.lines.push(drawnText)
+    if (textures.length > 0) left.problems.push(drawnText)
 
-    const ok =
-      consoleErrors.length === 0 &&
-      secondThree.length === 0 &&
-      pageErrors.length === 0 &&
-      requests.length === 0 &&
-      [...compared.values()].every((problems) => problems.length === 0) &&
-      katexFaces >= MIN_KATEX_FACES &&
-      gpu.ok &&
-      left.ok
+    const katex = `KaTeX @font-face rules: ${katexFaces} (expect ≥ ${MIN_KATEX_FACES})`
+    const twoThrees = "three.js: two copies in the file, the engine's and another; a course scene that imports three must get the engine's (docs/course-scenes.md)"
     const lines = [
       `slides stepped: ${slideCount} (forward + backward)`,
       `console errors: ${consoleErrors.length}`,
       `uncaught exceptions: ${pageErrors.length}`,
       `external/network requests: ${requests.length}`,
       ...(mediaShown > 0 ? [`video and audio: ${mediaShown} shown, played through ${mediaBlobs} blob: request${mediaBlobs === 1 ? '' : 's'} the page made`] : []),
-      `KaTeX @font-face rules: ${katexFaces} (expect ≥ ${MIN_KATEX_FACES})`,
+      katex,
       ...(compared.size > 0
         ? [`scenes as described: ${[...compared].map(([name, problems]) => `${name} ${problems.length === 0 ? 'yes' : 'no'}`).join(', ')}`]
         : []),
       ...[...compared].flatMap(([name, problems]) => problems.map((problem) => `  ${name}: ${problem}`)),
       ...gpu.lines,
       ...left.lines,
-      ...(secondThree.length > 0
-        ? ['three.js: two copies in the file, the engine\'s and another; a course scene that imports three must get the engine\'s (docs/course-scenes.md)']
-        : []),
+      ...(secondThree.length > 0 ? [twoThrees] : []),
       ...consoleErrors.map((e) => `  console.error: ${e}`),
       ...secondThree.map((e) => `  console.warn: ${e}`),
       ...pageErrors.map((e) => `  pageerror: ${e}`),
       ...requests.map((r) => `  request: ${r}`),
     ]
-    return { ok, lines }
+    // the lines that fail the check, each as it is said above, the page's own errors first: the
+    // first is the one `lysark site` leads with, so the run's annotation names the problem
+    const problems = [
+      ...consoleErrors.map((e) => `console.error: ${e}`),
+      ...pageErrors.map((e) => `pageerror: ${e}`),
+      ...requests.map((r) => `request: ${r}`),
+      ...(secondThree.length > 0 ? [twoThrees] : []),
+      ...(katexFaces >= MIN_KATEX_FACES ? [] : [katex]),
+      ...[...compared].flatMap(([name, problems]) => problems.map((problem) => `${name}: ${problem}`)),
+      ...gpu.problems,
+      ...left.problems,
+    ]
+    return { ok: problems.length === 0, lines, problems }
   } finally {
     await browser.close()
   }

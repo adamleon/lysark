@@ -28,6 +28,22 @@ export const BUILD_TIMEOUT_MS = 20_000
 /** the errors this made, which name their scene: one thrown in a transition otherwise is said with the scene's name too */
 const failures = new WeakSet<Error>()
 
+/**
+ * A scene built but never kept: its build() gave it after the deck had gone
+ * on without it, or its objects couldn't be added. What its build() started
+ * (a frame loop, a timer, a listener, an element) stops as when the deck
+ * leaves a scene, with its serialize() (docs/course-scenes.md, "What else a
+ * scene leaves"); nothing of it is on the GPU, as it was never drawn.
+ */
+function putAwayDropped(sceneId: string, instance: SceneInstance | undefined): void {
+  if (typeof instance?.serialize !== 'function') return
+  try {
+    instance.serialize()
+  } catch (error) {
+    console.error(`scene '${sceneId}' couldn't be put away as it was dropped:`, error)
+  }
+}
+
 /** an error that names the scene it is the error of: `scene 'cart' couldn't be built: …`, the error itself its cause */
 function sceneFailure(scene: string, what: string, error: unknown): Error {
   let detail: string
@@ -244,9 +260,9 @@ export class SceneManager {
   /**
    * a scene's build. One that returns its scene at once is never cut short; one
    * that waits (returns a promise) is given BUILD_TIMEOUT_MS from then, and a
-   * scene it gives later is dropped
+   * scene it gives later is dropped, put away as it comes (putAwayDropped)
    */
-  private build(module: SceneModule): Promise<SceneInstance> {
+  private build(module: SceneModule, sceneId: string): Promise<SceneInstance> {
     let built: SceneInstance | PromiseLike<SceneInstance>
     try {
       built = module.build()
@@ -256,15 +272,17 @@ export class SceneManager {
     const waits = typeof (built as PromiseLike<SceneInstance> | null)?.then === 'function'
     if (!waits) return Promise.resolve(built)
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(
-        () => reject(new Error(`it didn't finish within ${BUILD_TIMEOUT_MS / 1000} s`)),
-        BUILD_TIMEOUT_MS,
-      )
+      let late = false
+      const timer = setTimeout(() => {
+        late = true
+        reject(new Error(`it didn't finish within ${BUILD_TIMEOUT_MS / 1000} s`))
+      }, BUILD_TIMEOUT_MS)
       Promise.resolve(built)
         .then(
           (instance) => {
             clearTimeout(timer)
-            resolve(instance)
+            if (late) putAwayDropped(sceneId, instance)
+            else resolve(instance)
           },
           (error: unknown) => {
             clearTimeout(timer)
@@ -281,8 +299,9 @@ export class SceneManager {
     if (failed) throw failed
     let instance = this.instances.get(sceneId)
     if (!instance) {
+      let built: SceneInstance | undefined
       try {
-        instance = await this.build(module)
+        instance = built = await this.build(module, sceneId)
         fillDefaults(instance)
         const objects = this.objects[sceneId] ?? []
         // models are parsed here, after suspendActive has swept the outgoing
@@ -300,7 +319,9 @@ export class SceneManager {
         // kept and swept with it, and its anchors by their names
         addObjects(instance, objects, sceneColor, models)
       } catch (error) {
-        // not kept: what it made is CPU data only, never shown, so nothing is on the GPU
+        // not kept, and never shown, so nothing of it is on the GPU; but what its build()
+        // started (a loop, a timer, a listener) stops, as when the deck leaves a scene
+        putAwayDropped(sceneId, built)
         const failure = sceneFailure(sceneId, "couldn't be built", error)
         this.failed.set(sceneId, failure)
         throw failure

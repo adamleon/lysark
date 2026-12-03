@@ -10,7 +10,8 @@
 //   left-nothing  `fan` stops what it starts in serialize() and starts it in restore()
 // lysark check must fail each of the first three on its own verdict alone, naming
 // what the scene left, and pass the fourth; on every one, what the sweep frees on
-// the GPU is still all freed and nothing else fails.
+// the GPU is still all freed and nothing else fails, so its verdict is the one
+// problem the check gives, the line lysark site leads with.
 import { cpSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -84,6 +85,12 @@ try {
     const lines = { running: find(RUNNING), left: find(LEFT), text: find(TEXT) }
 
     expect(report.ok === !fails, `lysark check ${fails ? 'fails' : 'passes'} ${lecture}`)
+    // the line lysark site leads with, so the run's annotation names what the scene left
+    const problems = fails ? [lines[fails]] : []
+    expect(
+      JSON.stringify(report.problems) === JSON.stringify(problems),
+      `its problems are ${fails ? 'its own verdict' : 'none'} (${JSON.stringify(report.problems)})`,
+    )
     for (const [verdict, line] of Object.entries(lines)) {
       if (verdict === fails) {
         const [head, ...rest] = line.split(' — ')
@@ -98,6 +105,13 @@ try {
       [`scenes as described: ${scene} yes`, report.lines.includes(`scenes as described: ${scene} yes`)],
       ['no line under another (a scene unlike its description, console.error, console.warn, pageerror, request)', !report.lines.some((l) => l.startsWith('  '))],
       ['one three.js', !report.lines.some((l) => l.startsWith('three.js: two copies'))],
+      [
+        'KaTeX @font-face rules as many as expected',
+        report.lines.some((l) => {
+          const faces = /^KaTeX @font-face rules: (\d+) \(expect ≥ (\d+)\)$/.exec(l)
+          return faces !== null && Number(faces[1]) >= Number(faces[2])
+        }),
+      ],
       ['GPU memory as before the first scene', report.lines.some((l) => l.startsWith('GPU memory on slide 3') && !l.includes(' — '))],
       ['WebGL objects left behind by the scenes, of every kind: none', report.lines.includes('WebGL objects left behind by the scenes, of every kind: none')],
     ]

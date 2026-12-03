@@ -281,10 +281,7 @@ export async function site({ courseRoot, out, live, checkOffline }) {
       for (const line of report.lines) console.log(`   ${line}`)
       if (!report.ok) {
         // lead with the actual problem, so the run's annotation names it
-        const problem =
-          report.lines.find((l) => /^\s*(deck did not start|pageerror|console\.error|request):?/.test(l)) ??
-          report.lines[0]
-        throw new Error(`offline check failed: ${problem.trim()}\n${report.lines.join('\n')}`)
+        throw new Error(`offline check failed: ${report.problems[0]}\n${report.lines.join('\n')}`)
       }
       // keep the previous PDF until site-pdf replaces it
       let pdf = null

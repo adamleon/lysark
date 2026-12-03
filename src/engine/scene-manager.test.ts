@@ -184,10 +184,12 @@ describe("SceneManager: a scene that can't be put in place", () => {
     expect(container.children).toEqual([])
   })
 
-  it('goes on without a scene whose build waits longer than BUILD_TIMEOUT_MS, and drops it when it comes', async () => {
+  it('goes on without a scene whose build waits longer than BUILD_TIMEOUT_MS, and puts it away when it comes', async () => {
     const { layer, channels, motion, canvas, container } = page()
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
-    const late = scene('late')
+    // its serialize() stops what its build started (a loop, say), as when the deck leaves a scene
+    const putAway = vi.fn(() => null)
+    const late = scene('late', putAway)
     let finish!: () => void
     const slow: SceneModule = { id: 'slow', build: () => new Promise((resolve) => (finish = () => resolve(late.module.build() as never))) }
     const manager = new SceneManager(layer, motion, { slow }, container as unknown as HTMLElement)
@@ -198,12 +200,37 @@ describe("SceneManager: a scene that can't be put in place", () => {
     expect(((await failed) as Error).message).toBe(`scene 'slow' couldn't be built: it didn't finish within ${BUILD_TIMEOUT_MS / 1000} s`)
     expect(manager.busy).toBe(false)
     expect(canvas.style.visibility).toBe('hidden')
-    // the build that comes after all is never shown
+    // the build that comes after all is never shown, but put away
+    expect(putAway).not.toHaveBeenCalled()
     finish()
     await vi.advanceTimersByTimeAsync(1000)
     expect(layer.scene.children).toEqual([])
     expect(channels).toEqual(new Set())
     expect(manager.active).toBeNull()
+    expect(putAway).toHaveBeenCalledOnce()
+  })
+
+  it("puts away a scene whose objects can't be added to it, and says so if that fails too", async () => {
+    const { layer, motion, container } = page()
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const putAway = vi.fn(() => null)
+    const crane = scene('crane', putAway)
+    // a scene file's object on an anchor the scene hasn't
+    const hook: SceneObject = { name: 'hook', shape: 'box', size: [1, 1, 1], at: [0, 0, 0], rotate: [0, 0, 0], parent: 'boom' }
+    const manager = new SceneManager(layer, motion, { crane: crane.module }, container as unknown as HTMLElement, { crane: [hook] })
+    const failed = await manager.transitionTo('crane').catch((error: Error) => error)
+    expect((failed as Error).message).toBe("scene 'crane' couldn't be built: object 'hook': its parent 'boom' isn't in the scene")
+    expect(putAway).toHaveBeenCalledOnce()
+    expect(error).not.toHaveBeenCalled()
+    // a serialize() that throws as well is said, and the build's failure stands
+    const winch = scene('winch', () => {
+      throw new Error('no state')
+    })
+    const other = new SceneManager(layer, motion, { winch: winch.module }, container as unknown as HTMLElement, { winch: [hook] })
+    const again = await other.transitionTo('winch').catch((error: Error) => error)
+    expect((again as Error).message).toBe("scene 'winch' couldn't be built: object 'hook': its parent 'boom' isn't in the scene")
+    expect(error).toHaveBeenCalledOnce()
+    expect(String(error.mock.calls[0][0])).toBe("scene 'winch' couldn't be put away as it was dropped:")
   })
 
   it("never cuts short a build that doesn't wait, however long it takes", async () => {
