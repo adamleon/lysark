@@ -742,6 +742,14 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
       if (reloaded) return fail('a camera-only change made the panel load afresh instead of updating in place')
       host.doc = { text: moved.text, version: host.doc.version + 1 }
       await toRuntime({ type: 'lysark:goto', slide: moved.slide })
+      // the slide entered first: until then the camera is still where the slide before left it,
+      // and two reads of it 0.5 s apart look settled (Firefox on software OpenGL can take that long)
+      const entered = await waitFor(
+        () => inPanel((w, n) => w.__lysark?.engine.currentIndex === n && !w.__lysark.engine.entering && !w.__lysark.sceneManager.busy, moved.slide),
+        30,
+        100,
+      )
+      if (!entered) return fail(`the panel did not go to slide ${moved.slide + 1}`)
       // read the camera until the flight there has settled
       let last = null
       const settled = await waitFor(async () => {
