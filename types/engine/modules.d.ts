@@ -1,8 +1,8 @@
 // Made by scripts/api-types.mjs from src/ (docs/api.md, "How course code is type-checked"):
 // change src/ and run it again, never this file.
 import type * as THREE from 'three';
-import type { Features } from './features';
-import type { WidgetBuilders } from '../overlay/widgets';
+import type { Features } from './features.js';
+import type { WidgetBuilders } from '../overlay/widgets.js';
 /**
  * What an engine module is given when it is installed (docs/features.md): it
  * adds its features (src/engine/features.ts) and its widgets' builders

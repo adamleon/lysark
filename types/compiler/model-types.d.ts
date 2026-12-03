@@ -1,6 +1,6 @@
 // Made by scripts/api-types.mjs from src/ (docs/api.md, "How course code is type-checked"):
 // change src/ and run it again, never this file.
-import { type ModelUnit } from '../engine/object-types';
+import { type ModelUnit } from '../engine/object-types.js';
 /**
  * The model files a scene file can name (docs/scene-files.md, "Models"), and
  * the checks the compiler, the build (vite-plugin-slides.ts) and the editor

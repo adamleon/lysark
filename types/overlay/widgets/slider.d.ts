@@ -1,8 +1,8 @@
 // Made by scripts/api-types.mjs from src/ (docs/api.md, "How course code is type-checked"):
 // change src/ and run it again, never this file.
-import type { SliderWidgetSpec } from '../../engine/slide-types';
-import type { WidgetHandle } from '../overlay';
-import type { WidgetContext } from '../widgets';
+import type { SliderWidgetSpec } from '../../engine/slide-types.js';
+import type { WidgetHandle } from '../overlay.js';
+import type { WidgetContext } from '../widgets.js';
 export interface SliderOptions {
     label: string;
     min: number;

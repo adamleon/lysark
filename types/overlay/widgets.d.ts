@@ -1,8 +1,8 @@
 // Made by scripts/api-types.mjs from src/ (docs/api.md, "How course code is type-checked"):
 // change src/ and run it again, never this file.
-import type { SceneInstance } from '../engine/scene-types';
-import type { WidgetSpec } from '../engine/slide-types';
-import type { WidgetHandle } from './overlay';
+import type { SceneInstance } from '../engine/scene-types.js';
+import type { WidgetSpec } from '../engine/slide-types.js';
+import type { WidgetHandle } from './overlay.js';
 /**
  * What a widget builder gets besides its spec: the active scene, asked when
  * the widget is built and again whenever the widget needs it (a toggle's

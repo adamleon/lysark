@@ -1,8 +1,8 @@
 // Made by scripts/api-types.mjs from src/ (docs/api.md, "How course code is type-checked"):
 // change src/ and run it again, never this file.
 import * as THREE from 'three';
-import { type SceneObject } from '../engine/object-types';
-import type { SceneInstance } from '../engine/scene-types';
+import { type SceneObject } from '../engine/object-types.js';
+import type { SceneInstance } from '../engine/scene-types.js';
 /**
  * Add a scene file's objects to a scene as it is first built
  * (docs/scene-files.md, "Objects"). Each goes on its parent (an object before

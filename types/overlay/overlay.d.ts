@@ -1,6 +1,6 @@
 // Made by scripts/api-types.mjs from src/ (docs/api.md, "How course code is type-checked"):
 // change src/ and run it again, never this file.
-import type { CompiledSlide, WidgetSpec } from '../engine/slide-types';
+import type { CompiledSlide, WidgetSpec } from '../engine/slide-types.js';
 /** a live overlay widget: its DOM element plus optional per-frame + teardown */
 export interface WidgetHandle {
     el: HTMLElement;

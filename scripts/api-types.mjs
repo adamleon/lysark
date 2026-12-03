@@ -9,7 +9,7 @@
 // from src/api.ts. With --check it writes nothing and fails if types/ isn't
 // what src/ makes now; scripts/api-types.test.mjs does the same in the tests.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, join, posix, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 
@@ -40,11 +40,39 @@ declare module '*?raw' {
 }
 `
 
+/** a relative module name in a declaration: after `from`, `import(` or a bare `import` */
+const RELATIVE = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])(\.{1,2}\/[^'"]*)\2/g
+
+/**
+ * Each declaration's relative imports with the file's extension, .js: TypeScript
+ * keeps src/'s names, which have none, and a course whose tsconfig.json resolves
+ * as Node does (module node16 or nodenext) can't read those in a package of
+ * "type": "module", so lysark/api would be any. TypeScript reads ./pid.js as
+ * ./pid.d.ts under every resolution, bundler's too. One that names no
+ * declaration made stops it.
+ */
+function withExtensions(files) {
+  for (const [name, text] of files) {
+    const dir = posix.dirname(name)
+    const named = text.replace(RELATIVE, (_, lead, quote, spec) => {
+      const bare = spec.replace(/\.js$/, '').replace(/\/$/, '')
+      const base = posix.join(dir, bare)
+      const file = files.has(`${base}.d.ts`) ? `${bare}.js` : files.has(`${base}/index.d.ts`) ? `${bare}/index.js` : undefined
+      if (!file) throw new Error(`types/${name} imports ${spec}, which is none of the declarations made`)
+      return `${lead}${quote}${file}${quote}`
+    })
+    files.set(name, named)
+  }
+  return files
+}
+
 /** types/, as src/ makes it now: each file's path in it, with /, and its text */
 export function apiTypes(root = ENGINE) {
-  const read = ts.readConfigFile(join(root, 'tsconfig.json'), ts.sys.readFile)
+  const config = join(root, 'tsconfig.json')
+  const read = ts.readConfigFile(config, ts.sys.readFile)
   if (read.error) throw new Error(ts.flattenDiagnosticMessageText(read.error.messageText, '\n'))
-  const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, root)
+  // its own path too, so its types (vite/client) are looked for from the engine, wherever it is run from
+  const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, root, undefined, config)
   const out = join(root, 'types')
   const options = {
     ...parsed.options,
@@ -75,7 +103,7 @@ export function apiTypes(root = ENGINE) {
     true,
   )
   if (emitted.emitSkipped) throw new Error('TypeScript made no declarations')
-  return new Map([...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+  return new Map([...withExtensions(files)].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
 }
 
 /** types/ as it is on disk, in the same form */

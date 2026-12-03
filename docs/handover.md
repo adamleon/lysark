@@ -527,12 +527,12 @@ scene makes; size limits for a course scene's files; type-checking course code.
   are committed rather than made as the package is packed, so a course installing the engine
   from a tag gets them with no build step; `types/**` has LF line ends, since the test compares
   bytes; the course's settings are the engine's but for the two rules about unused names, which
-  would fail a scene half written, and `types: []`; no declaration for a stylesheet, which the
-  build refuses, and a `.json` file's data through `resolveJsonModule`. Found on the way: Vite's
-  esbuild reads the course's `tsconfig.json` too and follows its `extends` into
-  `node_modules`, so a copy of a course without the engine installed stops its build; every CI
-  build of the test course is in an installed copy. A `lysark typecheck` command, and a type
-  check in the course's CI, are proposals for the author.
+  would fail a scene half written, and `types: ["three"]` (since a review); no declaration for a
+  stylesheet, which the build refuses, and a `.json` file's data through `resolveJsonModule`. Found
+  on the way: Vite's esbuild read the course's `tsconfig.json` too and followed its `extends` into
+  `node_modules` (no longer: see the review below). A `lysark typecheck` command, and a type check
+  in the course's CI, are proposals for the author, as is the Update engine workflow installing
+  `typescript` and `@types/three` again at the new engine's versions when the course has them.
 - What reviews of part 4's and part 3b's fixes found, fixed. `?inline` on the course's own code
   gave the code, unchecked, not its bytes; it gives a `data:` URL now, as for any file. In
   `lysark dev` a file brought with `?inline` or `?raw` was checked only as it was first imported;
@@ -555,6 +555,23 @@ scene makes; size limits for a course scene's files; type-checking course code.
   top-level timers (only those that run in the second it watches) and placed the one-shot
   timeout's boundary too early; the timeouts-by-scene proposal named the active scene, which is
   unset while a scene's `build()` and `restore()` run.
+- What a review of part 5 found, fixed. A course without `@types/three` passed its check with
+  three.js taken as `any`, as `skipLibCheck` hid the missing types and `types: []` asked for
+  none: `tsconfig.course.json` now names `three` in `types`, so tsc says it is missing, and checks
+  every `.d.ts` (a course's own too), about 4 s instead of 1.3 s on the test course. The
+  declarations named each other without an extension, so a course resolving as Node does
+  (`nodenext`) got `lysark/api` as `any`; the generator now writes `.js`, and a test checks the
+  mistakes file under `nodenext` too. `allowJs` was missing from the course's settings, though
+  the build takes JavaScript in a scene's shared code. The test's guard against a package other
+  than three in the declarations saw only single-quoted imports, not the `import("…")` TypeScript
+  writes for an inferred type; it reads them as TypeScript does now. The generator looked for
+  `vite/client` from the folder it was run in. And adding the course's `tsconfig.json` changed how
+  Vite made a scene's class fields (none: a field without a value not made; with it: the
+  instance's own); `vite.config.ts` now gives esbuild the engine's setting as a string, so Vite
+  reads no `tsconfig.json` and a course copy without `node_modules` builds; the demo, the course
+  lecture and every-scene build to the same bytes. The versioning rule now covers
+  `tsconfig.course.json` and the TypeScript and `@types/three` versions, and the docs say to
+  install those exactly, and again on each engine update.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**

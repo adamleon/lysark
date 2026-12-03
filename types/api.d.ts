@@ -15,21 +15,21 @@
  * src/api.test.ts, which reads only the two export forms used below.
  */
 export * as THREE from 'three';
-export type { GainDefaults, SceneInstance, SceneModule } from './engine/scene-types';
-export { PID } from './engine/pid';
-export type { PidParams } from './engine/pid';
-export { PidChannel } from './engine/motion-system';
-export type { PidChannelOptions } from './engine/motion-system';
-export { buildStage, disposeSceneGraph } from './scenes/stage';
-export { channelNamed } from './engine/channel-binding';
-export { loadModel } from './scene/models';
-export { themeColor, themeFont } from './theme';
-export { sceneColor } from './scene/scene-color';
+export type { GainDefaults, SceneInstance, SceneModule } from './engine/scene-types.js';
+export { PID } from './engine/pid.js';
+export type { PidParams } from './engine/pid.js';
+export { PidChannel } from './engine/motion-system.js';
+export type { PidChannelOptions } from './engine/motion-system.js';
+export { buildStage, disposeSceneGraph } from './scenes/stage.js';
+export { channelNamed } from './engine/channel-binding.js';
+export { loadModel } from './scene/models.js';
+export { themeColor, themeFont } from './theme.js';
+export { sceneColor } from './scene/scene-color.js';
 export { inLanguage } from './course/language.js';
-export type { EngineHost, EngineModule } from './engine/modules';
-export type { Feature, Features, SlideEntry } from './engine/features';
-export type { WidgetBuilder, WidgetBuilders, WidgetContext } from './overlay/widgets';
-export type { WidgetHandle } from './overlay/overlay';
-export { createSlider } from './overlay/widgets/slider';
-export type { Slider, SliderOptions } from './overlay/widgets/slider';
-export type { CompiledSlide, SlideTargets, WidgetSpec, WidgetSpecs } from './engine/slide-types';
+export type { EngineHost, EngineModule } from './engine/modules.js';
+export type { Feature, Features, SlideEntry } from './engine/features.js';
+export type { WidgetBuilder, WidgetBuilders, WidgetContext } from './overlay/widgets.js';
+export type { WidgetHandle } from './overlay/overlay.js';
+export { createSlider } from './overlay/widgets/slider.js';
+export type { Slider, SliderOptions } from './overlay/widgets/slider.js';
+export type { CompiledSlide, SlideTargets, WidgetSpec, WidgetSpecs } from './engine/slide-types.js';

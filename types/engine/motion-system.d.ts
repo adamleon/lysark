@@ -1,7 +1,7 @@
 // Made by scripts/api-types.mjs from src/ (docs/api.md, "How course code is type-checked"):
 // change src/ and run it again, never this file.
-import type { PID } from './pid';
-import type { SpringDamper } from './spring-damper';
+import type { PID } from './pid.js';
+import type { SpringDamper } from './spring-damper.js';
 export interface Channel {
     /** advance one fixed timestep */
     step(dt: number): void;

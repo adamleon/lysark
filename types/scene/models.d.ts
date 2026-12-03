@@ -1,8 +1,8 @@
 // Made by scripts/api-types.mjs from src/ (docs/api.md, "How course code is type-checked"):
 // change src/ and run it again, never this file.
 import * as THREE from 'three';
-import { type ModelFormat } from '../compiler/model-types';
-import { type ModelLoader, type SceneObject } from '../engine/object-types';
+import { type ModelFormat } from '../compiler/model-types.js';
+import { type ModelLoader, type SceneObject } from '../engine/object-types.js';
 /** how parseModel reads a file */
 export interface ParseOptions {
     /** the file's own materials and textures (material: file); without, the meshes get no textures, and their materials are for fitModel to replace */

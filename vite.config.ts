@@ -120,6 +120,13 @@ export default defineConfig(({ command, mode }) => {
       dedupe: ['three'],
       ...(editor ? { alias: { 'virtual:lysark-deck': join(ENGINE_ROOT, 'src', 'editor', 'deck-from-source.ts') } } : {}),
     },
+    // a course's scene code is made as the engine's own: TypeScript's class fields as JavaScript's
+    // (useDefineForClassFields, as the engine's tsconfig.json says), whatever tsconfig.json the
+    // course has or hasn't. Given as a string, so Vite reads no tsconfig.json for any file: a
+    // course's, which extends lysark/tsconfig.course.json, is for type-checking only, and a copy of
+    // a course without node_modules, where that can't be found, still builds (docs/api.md, "How
+    // course code is type-checked")
+    esbuild: { tsconfigRaw: JSON.stringify({ compilerOptions: { useDefineForClassFields: true } }) },
     // the engine runs from inside the course's node_modules, so its own source
     // isn't crawled for dependencies; list them so dev doesn't re-optimize mid-load
     // (the STL and GLB loaders are src/scene/models.ts's, which lysark/api hands out loadModel

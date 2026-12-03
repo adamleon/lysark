@@ -1,7 +1,7 @@
 // Made by scripts/api-types.mjs from src/ (docs/api.md, "How course code is type-checked"):
 // change src/ and run it again, never this file.
-import type { SceneInstance } from './scene-types';
-import type { CompiledSlide } from './slide-types';
+import type { SceneInstance } from './scene-types.js';
+import type { CompiledSlide } from './slide-types.js';
 /**
  * The feature hook (step 13 of lysark-for-others-proposal.md, docs/features.md):
  * what a slide does in the 3D view beyond its joints, the camera, anchored

@@ -3,22 +3,27 @@
   // type-checked"). A course extends it in a tsconfig.json of its own, which names its code:
   //   { "extends": "lysark/tsconfig.course.json", "include": ["lysark"] }
   // and runs the TypeScript it installs itself: npx tsc. The rules are the engine's own
-  // (tsconfig.json) but for the two about unused names; lysark/api's types come from the
-  // engine's types/, three.js's from @types/three, what a scene brings with ?inline or ?raw
-  // from types/imports.d.ts, which lysark/api's types bring, and a .json file's data from
-  // resolveJsonModule.
+  // (tsconfig.json) but for the two about unused names, which would fail a scene half written,
+  // and skipLibCheck: every .d.ts is checked, the course's own and the ones it reads, so one that
+  // is wrong, or a package's that is missing, is said rather than taken as any. lysark/api's
+  // types come from the engine's types/; three.js's from @types/three, which types names, so a
+  // course that hasn't installed it is told so at once; what a scene brings with ?inline or ?raw
+  // from types/imports.d.ts, which lysark/api's types bring; and a .json file's data from
+  // resolveJsonModule. The build reads none of it (vite.config.ts, esbuild).
   "compilerOptions": {
     "target": "ES2022",
+    "useDefineForClassFields": true,
     "module": "ESNext",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "moduleResolution": "bundler",
     "strict": true,
+    "allowJs": true,
     "noFallthroughCasesInSwitch": true,
-    "skipLibCheck": true,
+    "skipLibCheck": false,
     "isolatedModules": true,
     "resolveJsonModule": true,
     "allowImportingTsExtensions": true,
     "noEmit": true,
-    "types": []
+    "types": ["three"]
   }
 }

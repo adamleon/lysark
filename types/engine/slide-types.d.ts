@@ -137,5 +137,5 @@ export interface CompiledSlide {
      * the renderer's settings of the scene file the slide names, which the
      * runtime puts over the course's (docs/render-settings.md); none without
      */
-    render?: Partial<import('../compiler/render-types').RenderSettings>;
+    render?: Partial<import('../compiler/render-types.js').RenderSettings>;
 }

@@ -1,6 +1,6 @@
 // Made by scripts/api-types.mjs from src/ (docs/api.md, "How course code is type-checked"):
 // change src/ and run it again, never this file.
-import type { PidChannel } from './motion-system';
+import type { PidChannel } from './motion-system.js';
 /**
  * Plot binding resolution (spec §7/§8): a plot binds to a channel and,
  * optionally, one of its derived scalars. `joint2` → measured value,

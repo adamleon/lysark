@@ -1,8 +1,8 @@
 // Made by scripts/api-types.mjs from src/ (docs/api.md, "How course code is type-checked"):
 // change src/ and run it again, never this file.
 import type * as THREE from 'three';
-import type { PidChannel } from './motion-system';
-import type { SlideTargets } from './slide-types';
+import type { PidChannel } from './motion-system.js';
+import type { SlideTargets } from './slide-types.js';
 export interface GainDefaults {
     kp: number;
     ki: number;

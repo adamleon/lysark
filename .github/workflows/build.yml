@@ -120,7 +120,7 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/test-course"
           version() { node -p "require('$GITHUB_WORKSPACE/package.json').devDependencies['$1']"; }
-          npm install --save-dev --no-audit --no-fund "typescript@$(version typescript)" "@types/three@$(version @types/three)"
+          npm install --save-dev --save-exact --no-audit --no-fund "typescript@$(version typescript)" "@types/three@$(version @types/three)"
           npx --no tsc
 
       # lysark dev, which no build runs, opened in Chromium: for the demo, whose
