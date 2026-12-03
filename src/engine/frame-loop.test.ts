@@ -153,4 +153,41 @@ describe('FrameLoop', () => {
     expect(n).toBe(100)
     expect(reported).toHaveLength(MAX_REPORTED)
   })
+
+  it('says an error again on the next slide (forgetReported), and again when the slide is shown again', () => {
+    const { loop, frame, reported } = setup({
+      frame: () => {
+        throw new TypeError("Cannot read properties of undefined (reading 'toFixed')")
+      },
+      more: () => true,
+    })
+    loop.start()
+    frame()
+    frame()
+    expect(reported).toHaveLength(1)
+    loop.forgetReported() // the next slide: its frames throw the same
+    frame()
+    frame()
+    expect(reported).toHaveLength(2)
+    loop.forgetReported() // back to the first
+    frame()
+    expect(reported).toHaveLength(3)
+    expect(loop.running).toBe(true)
+  })
+
+  it(`reports at most ${MAX_REPORTED} distinct errors on each slide`, () => {
+    let n = 0
+    const { loop, frame, reported } = setup({
+      frame: () => {
+        throw new Error(`frame ${++n}`)
+      },
+      more: () => true,
+    })
+    loop.start()
+    for (let k = 0; k < 50; k++) frame()
+    expect(reported).toHaveLength(MAX_REPORTED)
+    loop.forgetReported()
+    for (let k = 0; k < 50; k++) frame()
+    expect(reported).toHaveLength(2 * MAX_REPORTED)
+  })
 })

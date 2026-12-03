@@ -116,7 +116,12 @@ const engine = new SlideEngine({
   scenes: sceneManager,
   overlay,
   overlayCtx: { createWidget: (spec) => widgets.build(spec) },
-  enterSlide: (slide, binding, boundary) => features.enter(slide, binding, boundary),
+  enterSlide: (slide, binding, boundary) => {
+    // the frames now do this slide's work: an error they throw is said again,
+    // also one the slide before said (the editor panel says each slide's)
+    loop.forgetReported()
+    features.enter(slide, binding, boundary)
+  },
   onSceneChange: (binding) => {
     shiftSnaps = true
     rebuildDebugSceneSection(binding)
@@ -358,8 +363,8 @@ document.getElementById('overlay-layer')!.appendChild(panel)
 // Frame loop (src/engine/frame-loop.ts): fixed-timestep motion, then camera,
 // then render. Pausable — on a settled scene-less slide the loop stops
 // entirely (spec §3); any interaction or transition restarts it. A frame that
-// throws is reported once and the loop goes on, so one bad slide doesn't
-// freeze the rest of the lecture.
+// throws is reported once on each slide and the loop goes on, so one bad slide
+// doesn't freeze the rest of the lecture.
 // ---------------------------------------------------------------------------
 
 function frame(now: number, dt: number): void {

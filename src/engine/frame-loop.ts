@@ -6,9 +6,11 @@
  *
  * An exception in a frame doesn't stop the loop: the next frame is asked for
  * as usual, and the exception is reported as an uncaught one would be, once
- * per distinct message. So one bad frame doesn't freeze the rest of the
- * lecture, and an error thrown on every frame of a slide doesn't flood the
- * console.
+ * per distinct message on each slide (the deck calls forgetReported as it
+ * enters a slide). So one bad frame doesn't freeze the rest of the lecture, an
+ * error thrown on every frame of a slide doesn't flood the console, and the
+ * same error on another slide, or on the same slide shown again, is said again
+ * (the editor panel says each slide's in its banner, docs/editor-host.md).
  */
 export interface FrameLoopOptions {
   /** one frame's work; `dt` is the time since the last frame, in seconds */
@@ -21,7 +23,7 @@ export interface FrameLoopOptions {
   report?: (error: unknown) => void
 }
 
-/** distinct errors reported at most: an error whose message changes every frame would flood the console */
+/** distinct errors reported at most on a slide: an error whose message changes every frame would flood the console */
 export const MAX_REPORTED = 20
 
 export class FrameLoop {
@@ -69,6 +71,14 @@ export class FrameLoop {
     }
     if (more) this.requestFrame(this.tick)
     else this.ticking = false
+  }
+
+  /**
+   * A slide is entered: what was reported is forgotten, so an error the
+   * slide's frames throw is said again, also one the slide before said
+   */
+  forgetReported(): void {
+    this.reported.clear()
   }
 
   private reportOnce(error: unknown): void {
