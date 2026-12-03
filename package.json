@@ -12,7 +12,7 @@
     "build:demo": "node bin/lysark.mjs build demo",
     "check:demo": "node bin/lysark.mjs check dist/demo.html",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json"
   },
   "dependencies": {
     "katex": "0.17.0",
@@ -29,6 +29,7 @@
   "devDependencies": {
     "@types/katex": "0.16.8",
     "@types/markdown-it": "14.1.2",
+    "@types/node": "24.19.2",
     "@types/three": "0.185.0",
     "typescript": "6.0.3",
     "vitest": "4.1.9"

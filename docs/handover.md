@@ -192,6 +192,16 @@ outline is a theme's name, `outline` (the author's yes), and a warm mid grey (#8
 screen palette, where near-black hid the silhouette of anything dark; near-black on the light
 palette and in the PDF (looks.md, "The colour").
 
+**The author's answers on 2026-12-03 (01:00):** keep the camera's quiet follow (15de23f) and
+drop the `stop()` alternative, which wouldn't have covered the frames while the next scene is
+built (a slide's features stop only once the next slide is entered); yes to `@types/node`; and
+build all the step 13 and 14 proposals, then go on down the work order, deciding as I go and
+keeping a list of what is the author's to decide. Type-checking the root plugins is done:
+`@types/node` 24.19.2 (the Node 24 that CI runs, pinned to a release older than two weeks) is a
+dev dependency, which courses don't install (`--omit=dev`), and `tsconfig.node.json` covers
+`vite-plugin-*.ts`, `vite.config.ts` and the root tests; `npm run typecheck` and engine CI run
+both configs. It found no error.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
@@ -898,19 +908,8 @@ Proposals (not built):
   - the comparison toggle's choice is reset only on a slide with a trajectory, so a `toggle`
     on a slide without one starts with the choice the last trajectory slide left;
   - `compare`'s `label` is checked and then dropped: the widget shows no title;
-  - a camera looking at an anchor warns on every frame across a scene-less slide until the next
-    scene; a camera `stop()` that ends the tracking fixes it. *Fixed in step 15 another way
-    (15de23f), as it made the looks probe fail: the frame-by-frame follow is quiet and keeps the
-    flight's target, so the camera moves as before; the warning stays for a slide that starts
-    with an unknown anchor. The author may prefer the `stop()` fix, or none;*
   - a task-space comparison would copy the first robot into the ghost (one IK solution for both
     tracks); unreachable today, as agilus-duo has no IK.
-- From step 14: type-check the root plugins. `tsconfig.json` includes only `src/`, so
-  `vite-plugin-*.ts` and `vite.config.ts` are never type-checked; their tests run them, but a
-  type slip passes (the review found a `Set` that typed as unknown, fixed by hand). A second
-  config (`tsconfig.node.json`, included by `npm run typecheck`) with `@types/node` as a dev
-  dependency, for their `fs` and `path`, would cover them. A new dev dependency, so the
-  author's call.
 
 The **framework** (M1–M7 + theme + Agilus mesh) is complete. On top of it, the
 **first real lecture** — *Baneplanlegging* (trajectory planning, AIS2105, Norwegian)
@@ -1081,8 +1080,9 @@ keep it green.
 
 See [step-1-split.md](step-1-split.md) for the full `lysark` command.
 
-- `npm run dev` — preview the demo · `npm test` — vitest (**615**) · `npm run typecheck`
-  (a worktree under `.claude/worktrees/` adds its own copy of the tests to the count; leave it
+- `npm run dev` — preview the demo · `npm test` — vitest (**779**) · `npm run typecheck`
+  (src/ for the page, then `tsconfig.node.json`: the root plugins, `vite.config.ts` and the root
+  tests, with Node's types) (a worktree under `.claude/worktrees/` adds its own copy of the tests to the count; leave it
   out with `npx vitest run --exclude ".claude/**"`)
 - `npm run build:demo` → `dist/demo.html` · `npm run check:demo` — Playwright
   file:// acceptance (0 fetch / 0 errors / KaTeX fonts intact). Needs Chromium:
