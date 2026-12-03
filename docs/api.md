@@ -32,7 +32,7 @@ its shape is promised with that value anyway, and naming it lets code write it d
 | Group | Values | Types |
 | --- | --- | --- |
 | three.js | `THREE` | |
-| a scene | `PID`, `PidChannel`, `buildStage`, `disposeSceneGraph`, `channelNamed` | `SceneModule`, `SceneInstance`, `GainDefaults`, `PidParams`, `PidChannelOptions` |
+| a scene | `PID`, `PidChannel`, `buildStage`, `disposeSceneGraph`, `channelNamed`, `loadModel` | `SceneModule`, `SceneInstance`, `GainDefaults`, `PidParams`, `PidChannelOptions` |
 | colours and words | `themeColor`, `themeFont`, `sceneColor`, `inLanguage` | |
 | a module's page half | `createSlider` | `EngineModule`, `EngineHost`, `Feature`, `Features`, `SlideEntry`, `WidgetBuilder`, `WidgetBuilders`, `WidgetContext`, `WidgetHandle`, `Slider`, `SliderOptions` |
 | a compiled slide | | `CompiledSlide`, `SlideTargets`, `WidgetSpec`, `WidgetSpecs` |
@@ -74,6 +74,12 @@ GPU, not only meshes, lines and points: sprites, instanced, skinned and batched 
 materials, textures in uniform arrays and structs, and those an object holds itself
 ([course-scenes.md](course-scenes.md), "Freed and counted"). A minor tag: it frees more, and
 keeps the CPU data as it did.
+
+From engine v2.22.0 `loadModel` reads a model a course's scene brings, a .glb or .stl imported
+with `?inline`, and the build checks every file a course's scene imports: at most 5 MB, brought
+with `?inline` or `?raw`, never as an address (`?url`) or a worker
+([course-scenes.md](course-scenes.md), "Files a scene brings"). A minor tag: a name added, and the
+imports the build now refuses would have failed in a lecture file opened from disk.
 
 From engine v2.22.0 `lysark check` fails a lecture whose scene leaves something behind when the
 deck leaves it: a frame loop or a timer of its own still running, an interval, a listener on the
@@ -204,10 +210,14 @@ course can't do yet; `src/robotics/boundary.test.ts` holds the list, so it only 
   A course's code reaches the panel with the course's editor build (step 7), but it has no
   editor hook. Not scheduled; it is a proposal for when a course scene needs it.
 
-## For step 17
+## Models a course's scene brings (step 17)
 
-Course scenes will want model loaders: robotics' own robots need three.js's Collada loader,
-which `THREE` doesn't include (three.js keeps its loaders in `three/addons`), and the engine
-loads STL and GLB models for scene files (`src/scene/models.ts`). Step 17 decides whether the API
-hands out loaders, or the engine's model loading, which keeps a course's models in the same
-checks (sizes, the offline file) as a scene file's.
+Course scenes want model loaders: robotics' own robots need three.js's Collada loader, which
+`THREE` doesn't include (three.js keeps its loaders in `three/addons`), and the engine loads STL
+and GLB models for scene files (`src/scene/models.ts`). Step 17 asked whether the API hands out
+loaders or the engine's model loading. Decided: the engine's model loading, as `loadModel`, for
+STL and GLB, so a course's models are checked as a scene file's are and read the same way, a
+GLB's textures from the file itself (three.js's GLTFLoader would give them `blob:` addresses,
+which a lecture file can't have). Other formats a scene reads with three.js's loaders from
+`three/addons`, which are the engine's copy, as robotics does: the API doesn't hand them out
+([course-scenes.md](course-scenes.md), "Files a scene brings").

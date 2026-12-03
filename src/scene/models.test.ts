@@ -3,7 +3,7 @@ import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WITHOUT_FILE_MATERIAL, type SceneObject } from '../engine/object-types'
 import { binaryStl, cylinder, glb, glbEdits, png, textStl, UNIT_CUBE, type GlbEdit } from './model-test-files.js'
-import { decodeBase64, modelLoader, parseModel } from './models'
+import { decodeBase64, loadModel, modelLoader, parseModel } from './models'
 import { buildObject } from './objects'
 
 /** the file as base64, as the student file and the editor host give it */
@@ -272,6 +272,25 @@ describe('models', () => {
       expect(watched.createImageBitmap).not.toHaveBeenCalled()
       // the texture coordinates stay for the file's materials
       expect(Object.keys(box.geometry.attributes).sort()).toEqual(['normal', 'position', 'uv'])
+    })
+
+    it("reads a course scene's model from its ?inline import as a scene file's own look (loadModel, docs/course-scenes.md)", async () => {
+      const watched = browser()
+      const model = await loadModel(`data:model/gltf-binary;base64,${base64(textured())}`)
+      const [box, plain] = meshes(model)
+      expect((box.material as THREE.MeshStandardMaterial).name).toBe('printed')
+      expect(((box.material as THREE.MeshStandardMaterial).map!.image as FakeImage).src).toBe(`data:image/png;base64,${base64(label)}`)
+      expect((plain.material as THREE.MeshStandardMaterial).color.getHexString()).toBe('0000ff')
+      expect(watched.fetch).not.toHaveBeenCalled()
+      expect(watched.createObjectURL).not.toHaveBeenCalled()
+      // an STL, in its own units, with three.js's default material for the scene to replace
+      const stl = await loadModel(`data:model/stl;base64,${base64(binaryStl())}`)
+      expect(meshes(stl)).toHaveLength(1)
+      expect(boxOf(stl).max.toArray()).toEqual([0.5, 1, 0.5])
+      // anything else: what it takes
+      const takes = 'loadModel takes a .glb or .stl the scene imports with ?inline (docs/course-scenes.md, "Files a scene brings")'
+      await expect(loadModel('models/arm.glb')).rejects.toThrow(takes)
+      await expect(loadModel(`data:image/png;base64,${base64(label)}`)).rejects.toThrow(takes)
     })
 
     it('leaves every image unloaded for a preset, and the attributes only the preset uses', async () => {

@@ -24,6 +24,8 @@ export { PidChannel } from './engine/motion-system'
 export type { PidChannelOptions } from './engine/motion-system'
 export { buildStage, disposeSceneGraph } from './scenes/stage'
 export { channelNamed } from './engine/channel-binding'
+// a model the scene brings, imported with ?inline (docs/course-scenes.md)
+export { loadModel } from './scene/models'
 
 // colours and words, read when drawn (theme tokens; the course's language)
 export { themeColor, themeFont } from './theme'

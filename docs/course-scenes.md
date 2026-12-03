@@ -89,6 +89,49 @@ runs: three.js warns "Multiple instances of Three.js being imported", and the ch
 Tried on a stand-in course with its own copy of three.js and a scene that imports it: with the
 dedupe the check passes; without it, it fails on that line.
 
+## Files a scene brings
+
+A scene's code can bring files of its own, a model or a picture, usually from a folder inside
+`lysark/scenes/` (`lysark/scenes/models/`), which the build doesn't read as scenes. A lecture
+file opens from disk and can't load a file at run time, so each file goes into the lecture file
+as the scene imports it:
+
+- **`?inline`**: its bytes, as a `data:` URL string, for a model or an image:
+  `import markerFile from './models/marker.glb?inline'`. The engine makes it, whatever the
+  file's type.
+- **`?raw`**: its text, for a text format (a URDF, a Collada file, an SVG).
+
+**A model** (`.glb`, `.stl`) comes with `?inline` and is read with `loadModel` from
+`lysark/api`, in a `build()` that returns a promise: `const marker = await
+loadModel(markerFile)`. It gives the model's meshes on a group of their own, in the file's units
+and axes, with the file's own materials and textures; an STL has none, so give its mesh one. The
+build checks the file as it checks a scene file's model ([scene-files.md](scene-files.md),
+"Models"): at most 5 MB, its textures at most 2048 pixels on a side, no other file it asks for,
+and the rest; a problem stops the build, naming the scene's file and the model. `loadModel` reads
+the file as the engine reads a scene file's models, so a GLB's textures come from the file
+itself. three.js's own GLTFLoader would give them `blob:` addresses, which `lysark check`
+fails a lecture file on.
+
+**Other formats** a scene reads with three.js's loaders, from `three/addons/…` (the engine's
+three.js, as above), bringing the file with `?raw`, as robotics reads its robots' Collada and
+URDF files. A loader that then asks for another file by its address, a texture say, gets
+nothing in a lecture file opened from disk, and `lysark check` names the request.
+
+**What stops the build**, naming the scene's file and the one it imports:
+
+- a file over 5 MB, as for a scene file's model, whatever the file is (a JSON of data too);
+- `?url`, or a plain import of a file that isn't code, which is an address either way, or a
+  worker (`?worker`), which loads from one;
+- a model with `?raw`, whose bytes as text would be broken.
+
+Code a scene imports (its own modules, `lysark/api`, three.js's addons) isn't checked. The check
+holds a course's scene code; the engine's own scenes bring their files the same way, the largest,
+the Agilus robot's base, under 1 MB. In `lysark dev`, a change to a file brought with
+`?inline` loads the page again. The test course's `parts` scene brings a GLB with a texture,
+which `lysark check` loads on the `every-scene` lecture with no request and frees with the rest;
+a build of the test course was tried with each import above, and each refusal is in the plugin's
+tests (vite-plugin-scenes.test.ts).
+
 ## A scene that fails
 
 A scene's code can fail as it runs, where no build can see it: `build()` throws, or the promise
@@ -227,5 +270,4 @@ lecture's scene files nor a scene of the engine's or the course's".
 
 ## Still to come in step 17
 
-- Size limits for the files (models, meshes) a course's scene brings with it.
 - Type-checking a course's scene code, with declarations for `lysark/api`.

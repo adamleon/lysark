@@ -59,6 +59,27 @@ export function decodeBase64(base64: string): ArrayBuffer {
   return bytes.buffer
 }
 
+/** a model a course's scene brings: the data: URL its build makes of a .glb or .stl imported with ?inline (vite-plugin-scenes.ts) */
+const BROUGHT = /^data:model\/(gltf-binary|stl);base64,/
+
+/**
+ * A model a course's scene brings (docs/course-scenes.md, "Files a scene
+ * brings"): `file` is its .glb or .stl imported with ?inline, which the
+ * build has checked as a scene file's model. Its meshes on a group of their
+ * own, in the file's own units and axes, with the file's own materials and
+ * textures; an STL has none, and its mesh is three.js's default white until
+ * the scene gives it one. Read as a scene file's models are, so a GLB's
+ * textures come from the file itself, never from an address the lecture file
+ * opened from disk couldn't load.
+ */
+export async function loadModel(file: string): Promise<THREE.Group> {
+  const brought = BROUGHT.exec(file)
+  if (!brought) {
+    throw new Error('loadModel takes a .glb or .stl the scene imports with ?inline (docs/course-scenes.md, "Files a scene brings")')
+  }
+  return parseModel(decodeBase64(file.slice(brought[0].length)), brought[1] === 'stl' ? 'stl' : 'glb', { ownLook: true })
+}
+
 /**
  * A model file's meshes, in the file's own units and axes, on a group of
  * their own. Rejects when the loader can't read the file, or one of the

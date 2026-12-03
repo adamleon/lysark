@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { slidesPlugin } from './vite-plugin-slides'
 import { lecturePlugin } from './vite-plugin-lecture'
 import { coursePlugin } from './vite-plugin-course'
-import { scenesPlugin } from './vite-plugin-scenes'
+import { sceneFilesPlugin, scenesPlugin } from './vite-plugin-scenes'
 import { apiPlugin } from './vite-plugin-api'
 
 // The engine's own folder: index.html, src/, and the scenes live here, also
@@ -89,12 +89,14 @@ export default defineConfig(({ command, mode }) => {
       ? [
           apiPlugin({ engineRoot: ENGINE_ROOT }),
           scenesPlugin({ engineRoot: ENGINE_ROOT, courseRoot: COURSE_ROOT }),
+          sceneFilesPlugin({ courseRoot: COURSE_ROOT }),
           coursePlugin({ courseRoot: COURSE_ROOT, engineRoot: ENGINE_ROOT }),
           katexWoff2Only(),
         ]
       : [
           apiPlugin({ engineRoot: ENGINE_ROOT }),
           scenesPlugin({ engineRoot: ENGINE_ROOT, courseRoot: COURSE_ROOT }),
+          sceneFilesPlugin({ courseRoot: COURSE_ROOT }),
           coursePlugin({ courseRoot: COURSE_ROOT, engineRoot: ENGINE_ROOT }),
           slidesPlugin({ courseRoot: COURSE_ROOT }),
           lecturePlugin({ engineRoot: ENGINE_ROOT, courseRoot: COURSE_ROOT, lecturesRoot: LECTURES_ROOT, lecture: LECTURE }),

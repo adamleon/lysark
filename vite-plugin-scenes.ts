@@ -1,6 +1,8 @@
 import { normalizePath, type Plugin } from 'vite'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
+import { megabytes, MODEL_MAX_BYTES, modelFormat } from './src/compiler/model-types'
+import { checkModel } from './src/scene/model-check'
 import { readSceneDescriptions, type SceneDescription } from './src/compiler/scene-descriptions'
 import { comparable } from './vite-plugin-course'
 import { ciWarning } from './scripts/ci-note.mjs'
@@ -210,6 +212,47 @@ export function widgetBuilderPath(description: WidgetDescription): string {
   return description.path.replace(/\.ya?ml$/i, '.ts')
 }
 
+/** code a scene imports as code, with no checks: its own modules, the API, three.js's addons */
+const CODE = /\.[mc]?[jt]sx?$/i
+
+/**
+ * What is wrong with a file a course's scene imports, or null
+ * (docs/course-scenes.md, "Files a scene brings"). The lecture file must hold
+ * what the scene needs, as it opens from disk with no way to load a file at
+ * run time: so a file comes in as its text (`?raw`) or its bytes as a data:
+ * URL (`?inline`), at most 5 MB, as a scene file's model (MODEL_MAX_BYTES);
+ * not as an address (`?url`, or a plain import of a file that isn't code) or
+ * a worker. `resolved` is the import as Vite resolved it, a path with its
+ * query; `importer` the scene's file that imports it, both absolute.
+ */
+export function sceneImportProblem(resolved: string, importer: string, courseRoot: string): string | null {
+  // a module of Vite's own, or of a plugin's
+  if (resolved.startsWith('\0')) return null
+  const [path, query = ''] = resolved.split('?')
+  const asked = new URLSearchParams(query)
+  const shown = (file: string) => normalizePath(relative(courseRoot, file))
+  const imports = `${shown(importer)} imports ${shown(path)}`
+  const how =
+    "import it with ?inline (its bytes, as a data: URL, for a model or an image) or ?raw (its text), which the lecture file holds"
+  if (asked.has('worker') || asked.has('sharedworker')) {
+    return `${imports} as a worker, which a lecture file opened from disk can't start: a scene's code runs in the page (docs/course-scenes.md, "Files a scene brings")`
+  }
+  if (asked.has('url')) {
+    return `${imports} as an address (?url), which a lecture file opened from disk can't load: ${how} (docs/course-scenes.md, "Files a scene brings")`
+  }
+  const brought = asked.has('raw') || asked.has('inline')
+  if (asked.has('raw') && modelFormat(path)) {
+    return `${imports} as text (?raw): a model is brought as its bytes, with ?inline, and read with loadModel (docs/course-scenes.md, "Files a scene brings")`
+  }
+  if (!brought && CODE.test(path)) return null
+  if (!brought && !/\.(json|css)$/i.test(path)) {
+    return `${imports}, which isn't code, without ?inline or ?raw: ${how} (docs/course-scenes.md, "Files a scene brings")`
+  }
+  const bytes = statSync(path).size
+  if (bytes <= MODEL_MAX_BYTES) return null
+  return `${imports}, which is ${megabytes(bytes)} MB: a file a scene brings may be at most ${MODEL_MAX_BYTES / 1e6} MB, as a scene file's model (docs/course-scenes.md, "Files a scene brings")`
+}
+
 /**
  * `courseRoot`: the course's folder, whose `lysark/scenes/` has its own scenes;
  * without a course it is the engine's, which has none
@@ -294,6 +337,68 @@ export function scenesPlugin({ engineRoot, courseRoot = engineRoot }: { engineRo
         if (engine || ours) void server.restart()
       }
       server.watcher.on('all', changed)
+    },
+  }
+}
+
+/** a file a course's scene brings with ?inline, as the module sceneFilesPlugin makes of it */
+const INLINE = '\0lysark-inline:'
+
+/** the data: URL's type, by the file's extension: a model's is how loadModel knows its format */
+const INLINE_TYPES: Record<string, string> = {
+  '.glb': 'model/gltf-binary',
+  '.stl': 'model/stl',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.svg': 'image/svg+xml',
+}
+
+/**
+ * The files a course's scene brings (docs/course-scenes.md, "Files a scene
+ * brings"): each import of the course's scene code is resolved as usual and
+ * checked (sceneImportProblem), and one with ?inline is made here, whatever its
+ * type, as a module whose default export is the file as a data: URL (Vite
+ * would know only images and the like). A model (.glb, .stl) is checked as a
+ * scene file's is (src/scene/model-check.ts), so what reaches loadModel reads
+ * in the page. Before Vite's own resolver (enforce: 'pre'), which would
+ * otherwise answer a relative import first.
+ */
+export function sceneFilesPlugin({ courseRoot }: { courseRoot: string }): Plugin {
+  const courseCode = `${comparable(join(courseRoot, COURSE_SCENE_FOLDER))}/`
+  return {
+    name: 'lysark-scene-files',
+    enforce: 'pre',
+
+    async resolveId(id, importer) {
+      if (!importer || !comparable(importer).startsWith(courseCode)) return null
+      const target = await this.resolve(id, importer, { skipSelf: true })
+      if (!target || target.external) return target
+      const from = importer.split('?')[0]
+      const problem = sceneImportProblem(target.id, from, courseRoot)
+      if (problem) return this.error(problem)
+      const [path, query = ''] = target.id.split('?')
+      if (!new URLSearchParams(query).has('inline') || CODE.test(path)) return target
+      const format = modelFormat(path)
+      if (format) {
+        const bytes = readFileSync(path)
+        const model = await checkModel(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), format, [], 'file', path)
+        if (model) {
+          const shown = (file: string) => normalizePath(relative(courseRoot, file))
+          return this.error(`${shown(from)} imports ${shown(path)}: ${model} (docs/course-scenes.md, "Files a scene brings")`)
+        }
+      }
+      return `${INLINE}${path}`
+    },
+
+    load(id) {
+      if (!id.startsWith(INLINE)) return null
+      const path = id.slice(INLINE.length)
+      this.addWatchFile(path)
+      const type = INLINE_TYPES[(path.match(/\.[^./\\]+$/)?.[0] ?? '').toLowerCase()] ?? 'application/octet-stream'
+      return `export default ${JSON.stringify(`data:${type};base64,${readFileSync(path).toString('base64')}`)}`
     },
   }
 }

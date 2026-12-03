@@ -3,8 +3,12 @@
 // Its one joint, bend, bends a skinned bar. lysark check, which walks the every-scene lecture
 // forward and back, then counts every WebGL object left on a slide without a scene: the engine's
 // sweep (disposeSceneGraph) must have freed what each kind holds, and three.js must give it all
-// back as the scene comes back. Written as a course writes one, against lysark/api alone.
-import { buildStage, disposeSceneGraph, PID, PidChannel, sceneColor, THREE, type SceneInstance, type SceneModule } from 'lysark/api'
+// back as the scene comes back. It brings a model of its own too, a GLB with a texture in it,
+// imported with ?inline and read with loadModel ("Files a scene brings"): the check also sees
+// that it loads with no request and no blob: address. Written as a course writes one, against
+// lysark/api alone.
+import { buildStage, disposeSceneGraph, loadModel, PID, PidChannel, sceneColor, THREE, type SceneInstance, type SceneModule } from 'lysark/api'
+import markerFile from './models/marker.glb?inline'
 
 interface PartsState {
   bend: { x: number; v: number; setpoint: number }
@@ -23,10 +27,18 @@ function picture(tokens: string[], size: number): THREE.DataTexture {
   return texture
 }
 
-function build(): SceneInstance {
+async function build(): Promise<SceneInstance> {
   const root = new THREE.Group()
   root.name = 'scene:parts'
   root.add(buildStage())
+
+  // the model it brings, with the file's own look, its largest side 0.15 m, on the floor at the back
+  const marker = await loadModel(markerFile)
+  const size = new THREE.Box3().setFromObject(marker).getSize(new THREE.Vector3())
+  marker.scale.setScalar(0.15 / Math.max(size.x, size.y, size.z))
+  marker.position.set(0.45, 0, -0.3)
+  marker.updateMatrixWorld(true)
+  marker.position.y -= new THREE.Box3().setFromObject(marker).min.y
 
   const dark = sceneColor('--part-dark')
   const steel = sceneColor('--part-steel')
@@ -140,7 +152,7 @@ function build(): SceneInstance {
   bulb.castShadow = true
 
   for (const part of [row, batched, arm, screen]) shadows(part)
-  root.add(row, batched, arm, screen, sprite, points, ring, plate, spot, spot.target, bulb)
+  root.add(row, batched, arm, screen, sprite, points, ring, plate, spot, spot.target, bulb, marker)
 
   const defaultGains = { bend: { kp: 25, ki: 0, kd: 8 } }
   const channels: Record<string, PidChannel> = {

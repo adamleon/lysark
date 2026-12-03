@@ -730,8 +730,12 @@ extension stays 0.4.4.
   something running or added when the deck leaves it (a frame loop or timer of its own, an
   interval, a window or document listener, an element in the page, an object in the 3D world),
   and text drawn into a texture; engine CI checks it on the failing test course's `leaky` scene:
-  [course-scenes.md](course-scenes.md), "Freed and counted". The rest of step 17 (its files' size
-  limits, type-checking) follows, each its own part.
+  [course-scenes.md](course-scenes.md), "Freed and counted".
+- 17, its fourth part (2026-12-03): the files a course's scene brings, with `?inline` (bytes) or
+  `?raw` (text), at most 5 MB each, never as an address; a model (.glb, .stl) checked as a scene
+  file's and read with `loadModel`, which the API now hands out, rather than three.js's loaders:
+  [course-scenes.md](course-scenes.md), "Files a scene brings". The rest of step 17
+  (type-checking) follows.
 
 ## 7. Postponed
 

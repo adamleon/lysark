@@ -22,6 +22,8 @@ import {
   mergeScenes,
   modulesUsedBy,
   sceneCodePath,
+  sceneFilesPlugin,
+  sceneImportProblem,
   scenesPlugin,
 } from './vite-plugin-scenes'
 import type { CompiledSlide } from './src/engine/slide-types'
@@ -192,6 +194,89 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
     } finally {
       useScenes(engineScenes(ENGINE))
     }
+  })
+
+  it('bring their files as text or a data: URL, at most 5 MB each, never as an address', async () => {
+    const root = course({
+      'gripper.ts': '',
+      'gripper.yaml': 'anchors: [jaw]\n',
+      'shared/parts.ts': '',
+      'models/jaw.glb': 'glTF',
+      'models/jaw.urdf': '<robot/>',
+      'models/limits.json': '{}',
+    })
+    const scenes = join(root, COURSE_SCENE_FOLDER)
+    writeFileSync(join(scenes, 'models', 'big.glb'), Buffer.alloc(5_000_001))
+    writeFileSync(join(scenes, 'models', 'just.glb'), Buffer.alloc(5_000_000))
+    writeFileSync(join(scenes, 'models', 'big.json'), Buffer.alloc(5_000_001, 32))
+    const importer = join(scenes, 'gripper.ts')
+    const problem = (file: string, query = '') => sceneImportProblem(`${slash(join(scenes, file))}${query}`, importer, root)
+    const see = '(docs/course-scenes.md, "Files a scene brings")'
+    const how = "import it with ?inline (its bytes, as a data: URL, for a model or an image) or ?raw (its text), which the lecture file holds"
+
+    // code, and files brought as text or bytes within the limit
+    expect(problem('shared/parts.ts')).toBeNull()
+    expect(problem('models/jaw.glb', '?inline')).toBeNull()
+    expect(problem('models/jaw.urdf', '?raw')).toBeNull()
+    expect(problem('models/just.glb', '?inline')).toBeNull()
+    expect(problem('models/limits.json')).toBeNull()
+    expect(sceneImportProblem('\0virtual:lysark-scenes', importer, root)).toBeNull()
+    // over the limit, however it is brought
+    expect(problem('models/big.glb', '?inline')).toBe(
+      `lysark/scenes/gripper.ts imports lysark/scenes/models/big.glb, which is 5.000001 MB: a file a scene brings may be at most 5 MB, as a scene file's model ${see}`,
+    )
+    expect(problem('models/big.json')).toMatch(/^lysark\/scenes\/gripper\.ts imports lysark\/scenes\/models\/big\.json, which is 5\.000001 MB/)
+    // an address, which a lecture file opened from disk can't load, or a worker
+    expect(problem('models/jaw.glb', '?url')).toBe(
+      `lysark/scenes/gripper.ts imports lysark/scenes/models/jaw.glb as an address (?url), which a lecture file opened from disk can't load: ${how} ${see}`,
+    )
+    expect(problem('models/jaw.glb')).toBe(
+      `lysark/scenes/gripper.ts imports lysark/scenes/models/jaw.glb, which isn't code, without ?inline or ?raw: ${how} ${see}`,
+    )
+    expect(problem('shared/parts.ts', '?worker')).toBe(
+      `lysark/scenes/gripper.ts imports lysark/scenes/shared/parts.ts as a worker, which a lecture file opened from disk can't start: a scene's code runs in the page ${see}`,
+    )
+    // a model's bytes as text would be broken
+    expect(problem('models/jaw.glb', '?raw')).toBe(
+      `lysark/scenes/gripper.ts imports lysark/scenes/models/jaw.glb as text (?raw): a model is brought as its bytes, with ?inline, and read with loadModel ${see}`,
+    )
+
+    // the build asks for each import of the course's scene code, before Vite's own resolver, and stops on a problem
+    writeFileSync(join(scenes, 'models', 'marker.glb'), readFileSync(join(ENGINE, 'test', 'course', 'lectures', 'looks', 'models', 'marker.glb')))
+    const plugin = sceneFilesPlugin({ courseRoot: root })
+    expect(plugin.enforce).toBe('pre')
+    const resolveId = plugin.resolveId as (this: unknown, id: string, importer?: string) => Promise<unknown>
+    const load = plugin.load as (this: unknown, id: string) => string | null
+    const error = vi.fn((message: string) => {
+      throw new Error(message)
+    })
+    const context = { resolve: async (id: string) => ({ id: `${slash(join(scenes, id.split('?')[0]))}${id.includes('?') ? `?${id.split('?')[1]}` : ''}` }), error }
+    // code and text as Vite resolves them
+    expect(await resolveId.call(context, 'shared/parts.ts', importer)).toEqual({ id: slash(join(scenes, 'shared/parts.ts')) })
+    expect(await resolveId.call(context, 'models/jaw.urdf?raw', importer)).toEqual({ id: `${slash(join(scenes, 'models/jaw.urdf'))}?raw` })
+    // a file with ?inline is made here, whatever its type: its bytes as a data: URL, a model's typed as its format
+    const marker = slash(join(scenes, 'models/marker.glb'))
+    expect(await resolveId.call(context, 'models/marker.glb?inline', importer)).toBe(`\0lysark-inline:${marker}`)
+    const watched: string[] = []
+    const made = load.call({ addWatchFile: (file: string) => watched.push(file) }, `\0lysark-inline:${marker}`)
+    expect(made).toBe(`export default ${JSON.stringify(`data:model/gltf-binary;base64,${readFileSync(marker).toString('base64')}`)}`)
+    expect(watched).toEqual([marker])
+    expect(await resolveId.call(context, 'models/limits.json?inline', importer)).toBe(`\0lysark-inline:${slash(join(scenes, 'models/limits.json'))}`)
+    expect(load.call({ addWatchFile: () => undefined }, `\0lysark-inline:${slash(join(scenes, 'models/limits.json'))}`)).toBe(
+      `export default ${JSON.stringify(`data:application/octet-stream;base64,${Buffer.from('{}').toString('base64')}`)}`,
+    )
+    expect(load.call({}, '/elsewhere.ts')).toBeNull()
+    // a model is checked as a scene file's is
+    await expect(resolveId.call(context, 'models/jaw.glb?inline', importer)).rejects.toThrow(
+      /^lysark\/scenes\/gripper\.ts imports lysark\/scenes\/models\/jaw\.glb: .+ \(docs\/course-scenes\.md, "Files a scene brings"\)$/,
+    )
+    await expect(resolveId.call(context, 'models/big.glb?inline', importer)).rejects.toThrow(/which is 5\.000001 MB/)
+    await expect(resolveId.call(context, 'models/jaw.glb?url', `${importer}?t=1`)).rejects.toThrow(/as an address \(\?url\)/)
+    // the engine's scenes, and the rest of the course, are Vite's alone
+    const elsewhere = { resolve: vi.fn(), error }
+    expect(await resolveId.call(elsewhere, './models/big.glb?url', join(ENGINE, 'src', 'robotics', 'scenes', 'arm.ts'))).toBeNull()
+    expect(await resolveId.call(elsewhere, './big.glb?url', join(root, 'lectures', 'a', 'slides.md'))).toBeNull()
+    expect(elsewhere.resolve).not.toHaveBeenCalled()
   })
 
   it("are in the editor runtime's modules, their code from the course's folder", () => {

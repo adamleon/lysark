@@ -453,6 +453,19 @@ scene makes; size limits for a course scene's files; type-checking course code.
   engine CI, requires the check to name each. Decided on the way: a scene's own frame loop or
   timer fails the check, as the engine has no way to stop it; a frame hook for scenes is a
   proposal for when a lecture needs to move something beyond its channels.
+- Part 4, files a scene brings ([course-scenes.md](course-scenes.md), "Files a scene brings"):
+  `sceneFilesPlugin` (vite-plugin-scenes.ts, `enforce: 'pre'`, since Vite's own resolver answers
+  a relative import before a plugin in the usual place, which a first try missed) resolves each
+  import of a course's scene code and refuses, naming both files, one over 5 MB, one as an address
+  (`?url`, a plain import of a file that isn't code) or a worker, and a model with `?raw`; it
+  makes each `?inline` file itself as a `data:` URL (Vite inlines only the types it knows, not
+  .glb or .stl), checking a model with the scene file's `checkModel`. The API's `loadModel`
+  reads that data: URL with `parseModel`'s own look. Decided on the way: the engine's model
+  loading rather than three's loaders in the API (three's GLTFLoader makes a GLB's textures
+  `blob:` addresses); other formats through `three/addons` with `?raw`, as robotics does. The
+  test course's `parts` scene brings the looks lecture's textured marker this way. Tried: with
+  three's GLTFLoader in its place, `lysark check` fails every-scene on a `blob:` request; and in
+  `lysark dev` a change to the marker loads the page again (the plugin watches the file).
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**

@@ -18,6 +18,7 @@ const VALUES = [
   'createSlider',
   'disposeSceneGraph',
   'inLanguage',
+  'loadModel',
   'sceneColor',
   'themeColor',
   'themeFont',
