@@ -8,7 +8,11 @@
     "lysark": "bin/lysark.mjs"
   },
   "exports": {
-    "./api": "./src/api.ts",
+    "./api": {
+      "types": "./types/api.d.ts",
+      "default": "./src/api.ts"
+    },
+    "./tsconfig.course.json": "./tsconfig.course.json",
     "./package.json": "./package.json"
   },
   "scripts": {

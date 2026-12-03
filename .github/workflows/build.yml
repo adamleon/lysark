@@ -112,6 +112,17 @@ jobs:
           npx --no lysark editor-build --out-dir editor
           node "$GITHUB_WORKSPACE/scripts/check-test-course.mjs" dist/course-files.html editor
 
+      # the test course's own code type-checked as a course does it (docs/api.md, "How course
+      # code is type-checked"): typescript and @types/three of the engine's versions as its dev
+      # dependencies, its tsconfig.json extending lysark/tsconfig.course.json, and tsc, which
+      # reads lysark/api's declarations (types/) from the engine installed above
+      - name: Type-check the test course's code
+        run: |
+          cd "$RUNNER_TEMP/test-course"
+          version() { node -p "require('$GITHUB_WORKSPACE/package.json').devDependencies['$1']"; }
+          npm install --save-dev --no-audit --no-fund "typescript@$(version typescript)" "@types/three@$(version @types/three)"
+          npx --no tsc
+
       # lysark dev, which no build runs, opened in Chromium: for the demo, whose
       # course has no lysark/ folder, and for the test course, which has every
       # file in it (scripts/check-dev.mjs), and its scene of its own, whose code

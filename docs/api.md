@@ -111,10 +111,12 @@ that doesn't re-export the types it fails.)
 
 ## Where `lysark/api` comes from
 
-package.json's `exports` has `"./api": "./src/api.ts"` (and `"./package.json"`, as packages
-commonly give it). Once a package has `exports`, only the paths listed there can be imported
-from it; nothing imports any other path from lysark today (the engine, the AIS2105 course and
-the extension were checked), and `bin` is not affected.
+package.json's `exports` has `"./api"`, whose code is `./src/api.ts` and whose declarations
+for TypeScript are `./types/api.d.ts` (from engine v2.22.0, "How course code is type-checked",
+below), `"./tsconfig.course.json"` for a course's type-check to extend, and `"./package.json"`,
+as packages commonly give it. Once a package has `exports`, only the paths listed there can be
+imported from it; nothing imports any other path from lysark today (the engine, the AIS2105
+course and the extension were checked), and `bin` is not affected.
 
 The build gives the name `lysark/api` this engine's `src/api.ts` wherever the importing file is
 (`vite-plugin-api.ts`, in both of `vite.config.ts`'s modes). A course's code and the engine
@@ -172,36 +174,59 @@ have been simpler, but would let a three.js update break a course's code in a mi
 ## How course code is type-checked
 
 Type-checking means a tool reads code before it runs and points out mistakes the build lets
-through: a misspelled name, a number where text belongs, an option the API doesn't have. The
-author left the way to me (2026-12-03, "Choose yourself"), and it is the proposal below:
-declarations for the API in the engine, and TypeScript in a course only if that course wants its
-code checked. It is built with step 17, against the test course's first scene code, so the
-declarations and the course's settings are tried on real course code rather than designed
-ahead of it. Facts found on 2026-12-03:
+through: a misspelled name, a number where text belongs, an option the API doesn't have. Vite
+only strips the types, so the build never checks them: such a mistake shows, if at all, as
+something wrong when the code runs. The author left the way to me (2026-12-03, "Choose
+yourself"), and it is built as proposed, with step 17: the engine gives declarations for the
+API, and a course installs TypeScript only if it wants its code checked. Writing lectures still
+needs nothing installed.
 
-- Vite only strips the types: the build never checks them. A type error shows, if at all, as
-  something wrong when the code runs (`lysark check` and the panel see what throws; a misspelled
-  option or a string where a number belongs may just do the wrong thing).
-- If a course's `tsc` reads the API as source (`src/api.ts`, as `exports` points today), it
-  type-checks the engine's own files too, under the course's settings: an experiment showed
-  `tsc` reports errors in a `.ts` file inside `node_modules` (`skipLibCheck` only skips `.d.ts`).
-  The course would then need every type package the engine's code uses, and the engine's
-  compiler settings.
-- Declarations for the API alone are small: `tsc --emitDeclarationOnly` from `src/api.ts` gives 19
-  files, 29 KB, and they refer to no package but `three`.
+**In a course.** A course that wants its code checked adds `typescript` and `@types/three` as
+its own dev dependencies, at the versions the engine's `package.json` has in its
+`devDependencies` (TypeScript 6.0.3 and `@types/three` 0.185.0 in engine v2.22.0):
 
-The way: the engine commits those declarations (`types/`, made by a script, with a test
-that fails when they are out of date), and `exports` gives them to TypeScript
-(`"./api": { "types": "./types/api.d.ts", "default": "./src/api.ts" }`). A course that wants its
-code type-checked then adds `typescript` and `@types/three`, pinned to the engine's versions, as
-its own dev dependencies, and the engine gives it a `tsconfig` to extend. That is about 35 MB:
-`typescript` 24.3 MB, and `@types/three` 1.8 MB with 8.8 MB of packages it brings along (a
-physics engine's WebAssembly, 7.5 MB, most of it). Course CI's `npm ci` installs them too, from
-its cache, and could then check the course's code on each push. Writing lectures still needs
-nothing installed. The other ways were: the engine moves `typescript` and `@types/three` to its
-dependencies (every course install gets those 35 MB, those that only write lectures too, and
-course CI on every push), or course code isn't type-checked at all, so a lecturer finds such
-mistakes only when a slide shows something wrong.
+```sh
+npm install --save-dev typescript@6.0.3 @types/three@0.185.0
+```
+
+It names its code in a `tsconfig.json` of its own:
+
+```json
+{ "extends": "lysark/tsconfig.course.json", "include": ["lysark"] }
+```
+
+and runs `npx tsc`, which says nothing when the code is right and names the file, the line and
+the mistake when it isn't: `lysark/scenes/parts.ts(36,46): error TS2554: Expected 1 arguments,
+but got 2.` That is about 36 MB in `node_modules` (`typescript` 24 MB, `@types/three` and what it
+brings 12 MB, most of it a physics engine's WebAssembly). Course CI's `npm ci` installs them too, and a step running `npx tsc` after it
+checks the code on each push; that step is the course's to add.
+
+**What the engine gives.**
+
+- `types/`: the declarations of `lysark/api`, made by `scripts/api-types.mjs` from `src/api.ts`
+  and the files it takes types from (TypeScript's own declarations, with the engine's
+  settings), 23 files that refer to no package but `three`. One more, `types/imports.d.ts`,
+  says what a scene brings: a `?inline` import is a string (its `data:` URL), a `?raw` one a
+  string (its text). The 24 are 58 KB, committed, and a test (`scripts/api-types.test.mjs`) fails when they
+  aren't what `src/` makes now: after changing what the API hands out, run
+  `node scripts/api-types.mjs`. The same test type-checks the test courses' scene code against
+  them, and requires the mistakes in a file of its own to be found.
+- `package.json`'s `exports` gives TypeScript the declarations and Vite the source:
+  `"./api": { "types": "./types/api.d.ts", "default": "./src/api.ts" }`. So `tsc` never reads
+  the engine's own `.ts` files (it would check them under the course's settings, and need every
+  type package the engine uses), and a course needs none but three's.
+- `tsconfig.course.json`: the engine's own rules (strict) but for the two about unused names,
+  which would fail a scene half written; `types: []`, so no global types come in unasked; and
+  `resolveJsonModule`, so a `.json` file's data is typed.
+- Engine CI type-checks the test course's code this way, with the engine installed from its
+  packed tarball, as a course has it.
+
+**The build reads it too.** Vite's esbuild reads a course's `tsconfig.json` as it makes a
+scene's code JavaScript, and follows its `extends` the way Node finds a package, in the
+course's `node_modules`. A course always has the engine installed to build, so this matters only
+for a copy of a course without `node_modules`, whose build then stops on the missing
+`lysark/tsconfig.course.json`. What esbuild takes from it (the target, and how class fields are
+made) is the engine's own, so a scene's code is made the same with the file or without it.
 
 ## What a course can't do yet
 

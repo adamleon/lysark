@@ -1,0 +1,24 @@
+{
+  // The settings a course's own code is type-checked with (docs/api.md, "How course code is
+  // type-checked"). A course extends it in a tsconfig.json of its own, which names its code:
+  //   { "extends": "lysark/tsconfig.course.json", "include": ["lysark"] }
+  // and runs the TypeScript it installs itself: npx tsc. The rules are the engine's own
+  // (tsconfig.json) but for the two about unused names; lysark/api's types come from the
+  // engine's types/, three.js's from @types/three, what a scene brings with ?inline or ?raw
+  // from types/imports.d.ts, which lysark/api's types bring, and a .json file's data from
+  // resolveJsonModule.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "types": []
+  }
+}

@@ -52,3 +52,12 @@ is to leave `src/**/*.test.ts` out of `tsconfig.json` and check those files in
 `bin/lysark.mjs` and `scripts/*.mjs` are JavaScript. The second run reads the three scripts the
 root files import (`scripts/lectures.mjs`, `media-pieces.mjs`, `site.mjs`) for their types,
 but `checkJs` is off, so none of them is checked.
+
+## A course's code
+
+A course's own scene code is checked another way, with declarations of `lysark/api` the
+engine commits (`types/`) and settings it gives to extend (`tsconfig.course.json`), by the
+TypeScript the course installs itself if it wants its code checked: [api.md](api.md), "How
+course code is type-checked". Engine CI's "Type-check the test course's code" step does it on
+the test course, installed as a course is. `npm run typecheck` doesn't read `types/`: the test
+`scripts/api-types.test.mjs` holds them to what `src/` makes.

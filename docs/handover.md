@@ -515,6 +515,23 @@ scene makes; size limits for a course scene's files; type-checking course code.
   check can't see: a one-shot timeout that runs out before the check's last slide, listeners on
   other event targets, observers, `<html>`'s own children. Seeing those is a proposal
   (lysark-v2.md section 7, "What `lysark check` can't see a scene leave").
+- Part 5, type-checking a course's code ([api.md](api.md), "How course code is type-checked"):
+  `scripts/api-types.mjs` makes `types/`, TypeScript's declarations of `src/api.ts` and what it
+  takes types from (23 files, which refer to no package but `three`), and `imports.d.ts` for
+  `?inline` and `?raw`; `exports` gives them to TypeScript and the source to Vite; a course
+  extends `tsconfig.course.json` and runs the TypeScript it installs itself. Engine CI
+  type-checks the test course installed from the packed engine, and `scripts/api-types.test.mjs`
+  fails when `types/` isn't what `src/` makes, type-checks both test courses' scene code, and
+  requires the mistakes in a file of its own to be found. Decided on the way: the declarations
+  are committed rather than made as the package is packed, so a course installing the engine
+  from a tag gets them with no build step; `types/**` has LF line ends, since the test compares
+  bytes; the course's settings are the engine's but for the two rules about unused names, which
+  would fail a scene half written, and `types: []`; no declaration for a stylesheet, which the
+  build refuses, and a `.json` file's data through `resolveJsonModule`. Found on the way: Vite's
+  esbuild reads the course's `tsconfig.json` too and follows its `extends` into
+  `node_modules`, so a copy of a course without the engine installed stops its build; every CI
+  build of the test course is in an installed copy. A `lysark typecheck` command, and a type
+  check in the course's CI, are proposals for the author.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**

@@ -8,8 +8,9 @@ holds on the GPU, and `lysark check` counts every WebGL object left (below, "Fre
 counted"), and fails a scene that leaves anything else running or on the page (below, "What else a
 scene leaves"). Its fourth part: a scene's code can bring files of its own, a model or a picture,
 with `?inline` or `?raw`, each at most 5 MB, and reads a model with `loadModel` from
-`lysark/api` (below, "Files a scene brings"). Writing lectures still needs nothing installed;
-writing a scene needs a clone of the course with Node, as `lysark dev` does.
+`lysark/api` (below, "Files a scene brings"). Its fifth: a course can have its scene code
+type-checked (below, "Type-checked, if the course wants"). Writing lectures still needs nothing
+installed; writing a scene needs a clone of the course with Node, as `lysark dev` does.
 
 ## Where they are
 
@@ -420,6 +421,10 @@ slide's `scene:` is "uses unknown scene 'X'", with the names there are, from the
 the panel; when that slide also names a view or a pose, the scene is "neither one of the
 lecture's scene files nor a scene of the engine's or the course's".
 
-## Still to come in step 17
+## Type-checked, if the course wants
 
-- Type-checking a course's scene code, with declarations for `lysark/api`.
+The build only strips a scene's types; it never checks them. A course that wants its scene code
+checked before it runs (a misspelled name, a string where a number belongs) installs TypeScript
+and three.js's types itself, extends the engine's `lysark/tsconfig.course.json`, and runs
+`npx tsc`, which reads `lysark/api`'s declarations from the engine: [api.md](api.md), "How course
+code is type-checked". Nobody has to; a course without it builds as before.

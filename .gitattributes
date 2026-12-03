@@ -3,3 +3,7 @@
 # here), so a text STL has the same bytes, and size, on Windows and in CI.
 *.stl binary
 *.glb binary
+
+# lysark/api's declarations (scripts/api-types.mjs) are made with LF line ends, and the
+# test that they are up to date compares them byte for byte, on Windows too
+types/** text eol=lf

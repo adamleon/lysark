@@ -739,8 +739,12 @@ extension stays 0.4.4.
   [course-scenes.md](course-scenes.md), "Files a scene brings". After its review, the check
   follows the course's own code a scene imports, through links too, and refuses what the code asks
   for with no import (`import.meta.url`, a worker, `import()`); a model a scene brings isn't
-  checked for its look on the stage, which its code owns. The rest of step 17 (type-checking)
-  follows.
+  checked for its look on the stage, which its code owns.
+- 17, its fifth part (2026-12-03): a course's scene code type-checked, if the course wants: the
+  engine commits declarations for `lysark/api` (`types/`, made by `scripts/api-types.mjs`, held
+  to `src/` by a test) and gives `tsconfig.course.json` to extend; a course installs `typescript`
+  and `@types/three` itself and runs `npx tsc`. Engine CI does it on the test course, installed
+  as a course is: [api.md](api.md), "How course code is type-checked".
 
 ## 7. Postponed
 
