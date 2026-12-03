@@ -702,6 +702,13 @@ Released as engine v2.20.0 (2026-12-03), after the author's answers to step 16's
 PDF (`EngineHost.printing`, a minor tag), and the course-code rule held by a test; the extension
 stays 0.4.4.
 
+Released as engine v2.21.0 (2026-12-03), after the author's answers to the proposals (section
+8): every channel has a default, so a slide looks the same however it is reached; idle holds
+still in the PDF; and the channel names slides use are checked when they are built, with
+agilus-duo's ghost joints in its description (`channels:`). A minor tag: the engine now fills a
+scene's `defaults`, which the type has always declared writable ([api.md](api.md)); the
+extension stays 0.4.4.
+
 ## 7. Postponed
 
 Each item waits until a real lecture needs it. Details are in the archived review notes, except
@@ -915,6 +922,21 @@ Decided by the author on 2026-12-03, answering the list from step 16 (docs/hando
   the maths in the PDF.
 - In the PDF a trajectory that plays shows the end of its leg ([features.md](features.md),
   "In the PDF").
+
+Decided by the author on 2026-12-03, late morning, answering the proposals in docs/handover.md
+("B stands … do the recommended fix … Yes to idle"):
+
+- Every channel of a scene has a default: once a scene is built, the engine fills in each
+  channel's setpoint and gains as built, under what the scene says itself, so every slide sets
+  every joint and looks the same however it is reached. A joint no slide names no longer stays
+  where the last slide left it (lysark-design.md §4.3).
+- In the PDF, `idle:` holds still where its sweep is centred ([features.md](features.md), "In the
+  PDF").
+- The channels a slide names are checked against its scene's description when it is built. How
+  to treat agilus-duo's ghost joints was left to me: a description lists its scene's channels
+  that aren't joints under `channels:`, and `lysark check` holds it to naming them all
+  ([scene-files.md](scene-files.md), "Channel names are checked too").
+- The fix for a failed change of scene is built with step 17.
 
 ## 9. Open questions
 

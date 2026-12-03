@@ -343,6 +343,20 @@ in plain words (it stays below). Built, each its own commit with its docs:
   its scene. A trajectory's comparison on a scene with no ghost channels is now a build error
   (it warned in the console and moved one robot). Every lecture builds as before.
 
+**Engine v2.21.0 (2026-12-03)**, on the author's "Tag and push as you feel": the three changes
+above, and what two reviews of them found (the line a misspelled name in a YAML block is
+reported at, a comparison's two errors, stale notes on idle in the PDF), in 7c1a824 and cbbfe1e.
+Before it, the release gate passed on main: the unit tests, `lysark check` on every lecture,
+the editor check in Chromium and Firefox (headless), the test course's checks, check-dev, and
+the PDFs made twice. The last fixes change no lecture's file by a byte, and the editor and dev
+checks passed again on them. Baneplanlegging (4,298,784 bytes, 206 more) passes `lysark check`,
+and its PDF is v2.20.0's but for page 1, `tittel` (0.9 %): its idle robot now holds still, and
+the page is the same in both exports (v2.20.0's two differed by 0.16 %). The demo's idle pages,
+1 and 11, are held the same way. Its pages 4 (`overshoot`, whose arm still rings when the
+export's 4 s wait runs out), 10 (the swinging pendulum) and 12 differ between any two exports,
+as they did with v2.20.0. The extension stays 0.4.4. Moving the course from v2.14.1 now brings
+these too (the Update engine workflow, with `v2.21.0`).
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
