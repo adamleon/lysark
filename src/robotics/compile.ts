@@ -260,8 +260,11 @@ function parseTrajectory(raw: unknown, { slideNo, lineOf, pose, channel, hasChan
   for (const name of Object.keys(spec.from)) channel(name, `trajectory.from.${name}`)
   if (spec.compare === undefined) return spec
   // a comparison moves the other robot's joints too, ghost_<joint> (agilus-duo), so its ends name
-  // the first robot's: the second's would be driven by both of its tracks
-  const twin = Object.keys(spec.from).find((name) => name.startsWith('ghost_') && hasChannel(name.slice('ghost_'.length)))
+  // the first robot's: the second's would be driven by both of its tracks. A scene without a
+  // description has every channel (ghost_ghost_… too), and the build says it is unknown instead
+  const twin = Object.keys(spec.from).find(
+    (name) => name.startsWith('ghost_') && hasChannel(name.slice('ghost_'.length)) && !hasChannel(`ghost_${name}`),
+  )
   if (twin !== undefined) {
     throw new Error(
       `slides.md, line ${lineOf(`trajectory.from.${twin}`)}: slide ${slideNo}'s trajectory compares two robots, so its from: ` +

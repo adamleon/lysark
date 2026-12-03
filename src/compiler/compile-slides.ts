@@ -74,16 +74,20 @@ function splitSlides(source: string, nested: string[]): RawSlide[] {
     const keyLines = new Map<string, number>()
     type Ranged = { value?: unknown; range?: [number, number, number] } | null
     // a nested key's own keys and entries, at every depth, by path: 'trajectory.from.joint1',
-    // 'anchored.0.anchor', 'anchored.0.vector.joints.1'. Their errors point at their own lines
+    // 'anchored.0.anchor', 'anchored.0.vector.joints.1'. Their errors point at their own lines.
+    // At each level what is under the keys is recorded first and the keys' own lines after it, so
+    // a key written with a dot in it ('joint1.amp') keeps its own line over a deeper path that
+    // spells the same
+    const ownKeys = (items: Pair[]) =>
+      items.flatMap((item) => {
+        const k = item.key as Ranged
+        return isScalar(k) && k.range ? [{ name: String(k.value), line: counter.linePos(k.range[0]).line, value: item.value }] : []
+      })
     const record = (path: string, node: unknown): void => {
       if (isMap(node)) {
-        for (const inner of node.items as Pair[]) {
-          const k = inner.key as Ranged
-          if (!isScalar(k) || !k.range) continue
-          const at = `${path}.${String(k.value)}`
-          keyLines.set(at, counter.linePos(k.range[0]).line)
-          record(at, inner.value)
-        }
+        const keys = ownKeys(node.items as Pair[])
+        for (const k of keys) record(`${path}.${k.name}`, k.value)
+        for (const k of keys) keyLines.set(`${path}.${k.name}`, k.line)
       } else if (isSeq(node)) {
         node.items.forEach((entry, n) => {
           const range = (entry as Ranged)?.range
@@ -93,12 +97,9 @@ function splitSlides(source: string, nested: string[]): RawSlide[] {
       }
     }
     if (isMap(doc.contents)) {
-      for (const item of doc.contents.items as Pair[]) {
-        const key = item.key as Ranged
-        if (!isScalar(key) || !key.range) continue
-        keyLines.set(String(key.value), counter.linePos(key.range[0]).line)
-        if (nested.includes(String(key.value))) record(String(key.value), item.value)
-      }
+      const keys = ownKeys(doc.contents.items as Pair[])
+      for (const k of keys) if (nested.includes(k.name)) record(k.name, k.value)
+      for (const k of keys) keyLines.set(k.name, k.line)
     }
     // a key not written (or not found) falls back to the nearest key it is under: a pose's joint
     // to the pose's name (trajectory.from), a key the slide doesn't have to the slide's first line

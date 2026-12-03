@@ -277,7 +277,7 @@ marker, which now shows time, sits near the start of a leg in either picture. Pa
   - idle's put-back (features.md).
 - **The proposals below**, each a yes or no.
 - **For the author to do:**
-  - move the course to v2.19.0 (now v2.20.0);
+  - move the course to v2.19.0 (now v2.21.0);
   - delete the merged branch `baneplanlegging-lecture` and the worktree `modest-volhard-d22092`
     (local only; its commit is replaced on main, config and docs/typecheck.md).
 
@@ -326,8 +326,9 @@ in plain words (it stays below). Built, each its own commit with its docs:
   §4.3). Every slide then sets every joint, so a slide looks the same however it is reached:
   Baneplanlegging's `tittel` reached backward sweeps around 0 again. Idle's put-back and the
   editor's fallbacks for a joint no slide names are gone with it. A test compares every slide of
-  the test course's `trajectories` lecture with its deep link, from every other slide and four
-  ways of arriving (src/robotics/trajectory/arrival.test.ts); it fails without the fill.
+  a small lecture with idle, trajectories and two scenes with its deep link, arriving from every
+  other slide three ways (straight, through a slide without a scene, after a trajectory), poked
+  or not (src/robotics/trajectory/arrival.test.ts); it fails without the fill.
 - 53d3c8b, idle holds still in the PDF: in the print theme each channel `idle:` sweeps stays at
   its sweep's centre, and idle doesn't count as moving, so the export photographs a still robot
   and an idle slide's page is the same in every export (features.md, "In the PDF").
@@ -1019,11 +1020,14 @@ Proposals (not built):
   so it belongs in step 17 at the latest. A first fix that only
   caught the overtaken navigation's failure in the slide engine was dropped: the next slide
   stayed broken and nothing said why.
-- From the trajectory fixes (2026-12-03): none of robotics' six widgets checks that its `label`
-  is text, so `label: 2024` compiles to a number and a mapping shows "[object Object]"; the
-  described `plot` widget checks it (`type: text`). Fix: require a string in
-  src/robotics/compile.ts for all six. No lecture has such a label; it is a new build error, so
-  the author's call.
+- From the trajectory fixes (2026-12-03), asked again in plain words on 2026-12-03: robotics'
+  six widgets (`curve`, `path`, `toggle`, `transport`, `compare`, `jointgraph`) each take a
+  `label:`, the text shown on them as a title or caption. The build takes whatever is written
+  there: a list or a `key: value` there shows "[object Object]" on the slide, and nothing says
+  why. The engine's `plot` refuses anything but text already. Should these six refuse it too, so
+  the build stops with "label must be text"? A number would need quotes then, `label: "2024"`,
+  as on a plot. No lecture writes such a label, so nothing that builds today would stop. Yes or
+  no; a yes is a check in src/robotics/compile.ts for all six.
 - From the idle hold in the PDF (2026-12-03), on screen: a slide whose camera looks at an
   anchor its `idle:` keeps moving never ends its camera flight. The flight follows the anchor
   (`afterMotion`, src/features/camera.ts) and ends only once every camera channel is within
@@ -1313,7 +1317,8 @@ theme, one course setting file, yes to the media `blob:`). Step 15's named looks
 2026-12-03, and step 16's public API ([api.md](api.md)) on 2026-12-03, released together as
 engine v2.19.0 (2026-12-03, on the author's "Tag and push as you feel"; the extension stays
 0.4.4, and the course stays on v2.14.1 until the author moves it).
-The author answered step 16's list on 2026-12-03 (above), and engine v2.20.0 has what came of it.
+The author answered step 16's list on 2026-12-03 (above), and engine v2.20.0 has what came of it;
+the author's answers to the proposals the same late morning are in v2.21.0.
 Next: step 17, course scenes, with
 the declarations for type-checking course code (api.md) and the fix for a failed change of
 scene (proposals below) built with it. A media limit above 100 MB waits

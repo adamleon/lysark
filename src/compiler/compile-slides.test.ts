@@ -565,6 +565,13 @@ describe('compileSlides — channel names (docs/scene-catalogue.md)', () => {
     expect(problem('---\nscene: arm\nanchored:\n  - anchor: base\n    vector:\n      symbol: q\n      joints: [joint1, joint5]\n---\nx')).toMatch(
       /^slides\.md, line 7: slide 1's anchored: vector's joints: names the channel 'joint5'/,
     )
+    // a key written with a dot in it keeps its own line, though a deeper key's path spells the same
+    expect(problem("---\nscene: arm\n'anchored.0': 1\nanchored:\n  - anchor: base\n    content: hi\n---\nx")).toMatch(
+      /^slides\.md, line 3: slide 1 has the key 'anchored\.0'/,
+    )
+    expect(problem("---\nscene: arm\nidle:\n  'joint1.amp': { amp: 1, freq: 1 }\n  joint1:\n    amp: 1\n    freq: 1\n---\nx")).toMatch(
+      /^slides\.md, line 4: slide 1's idle: names the channel 'joint1\.amp'/,
+    )
   })
 
   it("refuses a trajectory's joint the scene hasn't, and a comparison on a scene without a second robot", () => {
@@ -594,6 +601,8 @@ describe('compileSlides — channel names (docs/scene-catalogue.md)', () => {
     expect(problem('---\nscene: agilus-duo\njoints:\n  joint_1: 0.2\n  ghost_joint_1: -0.2\nidle:\n  ghost_joint_2: { amp: 0.1, freq: 0.2 }\n---\nx')).toBe('no error')
     expect(problem('---\nscene: agilus\njoints:\n  ghost_joint_1: 0\n---\nx')).toMatch(/names the channel 'ghost_joint_1', which the scene 'agilus' doesn't have/)
     expect(problem('---\nscene: nowhere\njoints:\n  anything: 0\n---\nx')).not.toMatch(/channel/)
+    // nor is a comparison's ghost joint on it the other robot's: the build says the scene is unknown
+    expect(problem('---\nscene: agilus-dou\ntrajectory:\n  profile: cubic\n  compare: quintic\n  duration: 1\n  from: { ghost_joint_1: 0 }\n  to: { ghost_joint_1: 1 }\n---\nx')).toBe('no error')
   })
 })
 
