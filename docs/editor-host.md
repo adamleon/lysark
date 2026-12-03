@@ -188,7 +188,11 @@ what it says, `src/editor/runtime.ts` draws it). It has two things to say:
   or plots stand still then, since the rest of each frame is skipped) or a widget that fails as its
   slide is entered: `An error on slide 3:` and the error, in red. It is the first error since the
   panel came to that slide; another one there changes nothing in the banner. The number counts
-  the slides of the text shown, as the panel's other messages do.
+  the slides of the text shown, as the panel's other messages do. An error thrown while the panel
+  is still entering the slide (its scene on its way, the slide before still on screen) isn't the
+  slide's: the frames do the slide before's work until the slide is entered, so VS Code hears of
+  it and the banner doesn't (`errorSlide` in `src/editor/panel-banner.ts`). Entering itself
+  failing, its scene or a feature that throws as it starts, is the slide's.
 
 The banner shows the newer of the two, and the other again when the newer goes:
 
@@ -228,7 +232,9 @@ is, and the extension and the engine can be released in either order.
   throws in every frame, and requires the banner to say `An error on slide N:` and the error
   while the panel shows it, VS Code told once, the error gone on another slide and not said
   again there once the slide's text has faded out (still told once), and said and told again on
-  coming back.
+  coming back. The other slide is one without a scene if the lecture has one: the 3D view fades
+  out before it is entered, the widget throws another error meanwhile, and VS Code must have
+  heard of that one and the banner not have said it.
 - **The real extension in VS Code for the web** (2026-10-19), `node scripts/check-extension.mjs
   <editor dir> …`, with isolation on as in github.dev. With this engine: both images (lecture
   folder and `assets/`), the files sent again on saving a scene file, V and Scene Actions… writing

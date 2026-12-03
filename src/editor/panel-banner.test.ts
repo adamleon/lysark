@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BannerState, slideErrorText } from './panel-banner'
+import { BannerState, errorSlide, slideErrorText } from './panel-banner'
 
 const TOFIXED = "TypeError: Cannot read properties of undefined (reading 'toFixed')"
 
@@ -69,5 +69,21 @@ describe('BannerState', () => {
     expect(banner.says?.text).toBe(slideErrorText(4, 'RangeError: another'))
     banner.slideShown(4)
     expect(banner.says?.text).toBe(slideErrorText(4, 'RangeError: another'))
+  })
+})
+
+describe('errorSlide', () => {
+  it('names the slide shown, and none before the deck has started', () => {
+    expect(errorSlide(undefined, 'thrown')).toBeNull()
+    expect(errorSlide({ currentIndex: -1, entering: true }, 'rejected')).toBeNull()
+    expect(errorSlide({ currentIndex: 3, entering: false }, 'thrown')).toBe(3)
+    expect(errorSlide({ currentIndex: 3, entering: false }, 'rejected')).toBe(3)
+  })
+
+  it("leaves an error thrown while the deck enters a slide unnamed: the frames still do the slide before's work", () => {
+    // slide 3's plot throws for the first time as the old scene goes, while slide 4's is built
+    expect(errorSlide({ currentIndex: 3, entering: true }, 'thrown')).toBeNull()
+    // entering failed (a feature that throws as it starts): that is slide 4's
+    expect(errorSlide({ currentIndex: 3, entering: true }, 'rejected')).toBe(3)
   })
 })

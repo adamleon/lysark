@@ -73,8 +73,11 @@ import { box, glb, overLimitStl } from '../src/scene/model-test-files.js'
 
 const ISOLATED = { 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp' }
 
-// what a slide's frames throw in section 2i: the errors expected there, which don't fail the check
-const FRAME_THROWN = 'thrown by the check in every frame of a slide'
+// what a slide's frames throw in section 2i: the errors expected there, which don't fail the check;
+// one in every frame, another while the panel enters another slide
+const CHECK_THROWN = 'thrown by the check'
+const FRAME_THROWN = `${CHECK_THROWN} in every frame of a slide`
+const LEAVING_THROWN = `${CHECK_THROWN} as the panel leaves that slide`
 
 // the model files a scene file can name (MODEL_FORMATS in src/compiler/model-types.ts)
 const MODEL_FILE = /\.(stl|glb)$/i
@@ -501,11 +504,11 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
     page.on('console', (msg) => {
       if (msg.type() !== 'error') return
       if (allowCspReports && /Content.Security.Policy|form submission|sandbox/i.test(msg.text())) return
-      if (msg.text().includes(FRAME_THROWN)) return
+      if (msg.text().includes(CHECK_THROWN)) return
       errors.push(`console.error: ${msg.text()}`)
     })
     page.on('pageerror', (err) => {
-      if (!err.message.includes(FRAME_THROWN)) errors.push(`pageerror: ${err.message}`)
+      if (!err.message.includes(CHECK_THROWN)) errors.push(`pageerror: ${err.message}`)
     })
     page.on('requestfailed', (req) => errors.push(`request failed: ${req.url()} (${req.failure()?.errorText})`))
     page.on('response', (res) => {
@@ -1487,12 +1490,17 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
     // 2i. a slide whose every frame throws (docs/editor-host.md, "The banner"): the banner says the
     //     error with the slide's number while the panel shows that slide, and VS Code is told once;
     //     another slide takes it away and says nothing of it, also not while the slide's text fades
-    //     out (its widgets stop as it starts to, src/overlay/overlay.ts), and coming back says it
-    //     again (the frame loop forgets what it said as a slide is entered, src/engine/frame-loop.ts)
+    //     out (its widgets stop as it starts to, src/overlay/overlay.ts), nor what the slide's frames
+    //     throw while the panel enters the other (they still do the slide's work then, errorSlide in
+    //     src/editor/panel-banner.ts), and coming back says it again (the frame loop forgets what it
+    //     said as a slide is entered, src/engine/frame-loop.ts)
     {
       const withScene = await inPanel((w) => w.__lysark.engine.opts.slides.map((s) => !!s.scene))
       const throwing = withScene.indexOf(true)
-      const other = throwing === 0 ? 1 : 0
+      // a slide without a scene if there is one: leaving the scene fades the 3D view out before the
+      // other slide is entered, and the frames go on meanwhile
+      const sceneless = withScene.indexOf(false)
+      const other = sceneless >= 0 ? sceneless : throwing === 0 ? 1 : 0
       if (throwing >= 0 && withScene.length > 1) {
         const at = (slide) => waitFor(() => inPanel((w, k) => w.__lysark.engine.currentIndex === k && !w.__lysark.engine.entering, slide))
         /** the banner's text while it shows, '' while it is hidden */
@@ -1501,16 +1509,19 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
             const el = [...w.document.querySelectorAll('div')].find((d) => d.style.position === 'fixed' && d.style.bottom === '12px')
             return el && el.style.display !== 'none' ? el.textContent : ''
           })
-        const told = () =>
-          page.evaluate((thrown) => window.__toExtension.filter((m) => m.type === 'lysark:error' && String(m.message).includes(thrown)).length, FRAME_THROWN)
+        /** how many times VS Code was told of an error that says `thrown` */
+        const told = (thrown = FRAME_THROWN) =>
+          page.evaluate((t) => window.__toExtension.filter((m) => m.type === 'lysark:error' && String(m.message).includes(t)).length, thrown)
         const said = `An error on slide ${throwing + 1}:\nError: ${FRAME_THROWN}`
         await toRuntime({ type: 'lysark:goto', slide: other })
         if (!(await at(other))) return fail(`the panel never settled on slide ${other + 1}`)
         // a widget on that slide that throws in every frame, as a plot that reads what isn't there
         // does: the overlay builds it with the slide's text each time the slide is shown, ticks it in
-        // the last step of each frame (src/main.ts), and stops it as the text starts to fade out
+        // the last step of each frame (src/main.ts), and stops it as the text starts to fade out.
+        // While the panel enters another slide it throws another error, as one that reads the scene
+        // going away might
         await inPanel(
-          (w, [k, thrown]) => {
+          (w, [k, thrown, leaving]) => {
             const L = w.__lysark
             const build = L.overlay.build
             L.overlay.build = function (slide, chunks, ctx) {
@@ -1519,14 +1530,14 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
                 built.live.push({
                   el: w.document.createElement('div'),
                   onFrame() {
-                    throw new w.Error(thrown)
+                    throw new w.Error(L.engine.entering ? leaving : thrown)
                   },
                 })
               }
               return built
             }
           },
-          [throwing, FRAME_THROWN],
+          [throwing, FRAME_THROWN, LEAVING_THROWN],
         )
         await toRuntime({ type: 'lysark:goto', slide: throwing })
         if (!(await waitFor(async () => (await showing()) === said))) {
@@ -1540,12 +1551,17 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
         // the slide's text fades out for 160 ms once the other is entered: its widget is not heard then
         await page.waitForTimeout(500)
         const left = await showing()
-        if (left.includes(FRAME_THROWN)) {
-          return fail(`on slide ${other + 1} the banner still says, or says again, slide ${throwing + 1}'s error: ${JSON.stringify(left)}`)
+        if (left.includes(CHECK_THROWN)) {
+          return fail(`on slide ${other + 1} the banner still says, or says again, an error of slide ${throwing + 1}: ${JSON.stringify(left)}`)
         }
         const still = await told()
         if (still !== 1) {
           return fail(`VS Code was told slide ${throwing + 1}'s error ${still} times by the time the panel showed slide ${other + 1}, expected once`)
+        }
+        // the 3D view faded out before slide `other` was entered: the frames meanwhile threw the
+        // other error, which VS Code heard of and the banner, checked above, didn't say
+        if (sceneless >= 0 && (await told(LEAVING_THROWN)) === 0) {
+          return fail(`leaving slide ${throwing + 1} for slide ${other + 1}, which has no scene, its widget never ran while the panel entered slide ${other + 1}`)
         }
         await toRuntime({ type: 'lysark:goto', slide: throwing })
         const again = await waitFor(async () => (await showing()) === said)
@@ -1563,7 +1579,9 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
         if (!(await at(other))) return fail(`the panel never settled on slide ${other + 1} after the error check`)
         lines.push(
           `a slide whose every frame throws: the banner said "${said.replace('\n', ' ')}" while the panel showed slide ${throwing + 1}, ` +
-            'VS Code was told once; another slide took it away and said nothing of it as the text faded, and coming back said it again',
+            'VS Code was told once; another slide took it away and said nothing of it as the text faded' +
+            (sceneless >= 0 ? ', nor what its frames threw while the panel entered the other' : '') +
+            ', and coming back said it again',
         )
       } else {
         lines.push('(the lecture has one slide, or none with a scene, so the banner for an error in every frame was not checked)')

@@ -28,7 +28,7 @@ import { inPlaceDiffers, movesItself, robotShown } from './slide-motion'
 import { toolDragOf, type ToolDrag } from './modules'
 import { EDITOR_PROTOCOL } from './panel-page.js'
 import { panelAids, type AidsState } from './panel-aids'
-import { BannerState, type BannerKind, type BannerSays } from './panel-banner'
+import { BannerState, errorSlide, type BannerKind, type BannerSays } from './panel-banner'
 import {
   motionOf,
   namedPoseEdit,
@@ -125,6 +125,8 @@ interface LysarkHandle {
   presenter: { modalOpen: boolean }
   engine: {
     currentIndex: number
+    /** the slide currentIndex names isn't entered yet (src/engine/slide-engine.ts) */
+    entering: boolean
     slideCount: number
     current: {
       scene?: string
@@ -541,13 +543,13 @@ function drawBanner(fresh = false): void {
  * An error while the deck runs (a frame that throws, src/engine/frame-loop.ts;
  * a widget that fails as its slide is entered): the banner says it, with the
  * slide shown, until the panel shows another slide (docs/editor-host.md, "The
- * banner"). Before the deck has started there is no slide to name, and VS
- * Code's status bar is told anyway.
+ * banner"). Before the deck has started there is no slide to name, and one
+ * thrown while the deck enters a slide is the slide before's (errorSlide):
+ * VS Code's status bar is told of those anyway.
  */
-function runError(text: string): void {
-  const engine = lysark()?.engine
-  if (!engine || engine.currentIndex < 0) return
-  if (bannerState.slideError(engine.currentIndex, text)) drawBanner()
+function runError(text: string, how: 'thrown' | 'rejected'): void {
+  const slide = errorSlide(lysark()?.engine, how)
+  if (slide !== null && bannerState.slideError(slide, text)) drawBanner()
 }
 
 /** null if the files compile and name only known scenes; otherwise the problem */
@@ -1998,13 +2000,13 @@ window.addEventListener('hashchange', () => {
 // loop was cut short) isn't the deck's error: only VS Code hears of it, as before
 window.addEventListener('error', (e) => {
   post({ type: 'lysark:error', message: String(e.message) })
-  if (e.error !== null && e.error !== undefined) runError(messageOf(e.error))
+  if (e.error !== null && e.error !== undefined) runError(messageOf(e.error), 'thrown')
 })
 // as is a promise no one waited for that failed, such as entering a slide whose feature throws as it starts
 window.addEventListener('unhandledrejection', (e) => {
   const text = messageOf(e.reason)
   post({ type: 'lysark:error', message: text })
-  runError(text)
+  runError(text, 'rejected')
 })
 
 // a link to another slide (`[back to the setup](#3)`): VS Code's panel swallows
