@@ -29,7 +29,8 @@
 //   and traces;
 // - in the PDF's print theme, a profile (with a dwell and without), a time
 //   profile and a comparison hold the end of their leg, settled, with their
-//   plots' markers at the end;
+//   plots' markers at the end; and idle doesn't sweep, but holds the slide's
+//   pose, settled, its label shown;
 //
 // and no console error or warning on the way (a joint a trajectory names that
 // the scene hasn't only warns), but three.js's note that the KUKA's meshes are
@@ -351,6 +352,38 @@ try {
     const same = seen.every((at) => JSON.stringify(at) === JSON.stringify(seen[0]))
     check(settled && held && same, `print theme, ${id}: held at the end of the leg, settled, ${plots} plot marker${plots === 1 ? '' : 's'} at the end`, { settled, plots, seen })
   }
+  // idle in the PDF: no sweep. Its joints stay where the slide puts them (it has no center):
+  // joint_1 at the scene's default, joint_4 at the slide's -0.3; the motion settles there, and
+  // the label shows, as it does once the motion has settled
+  await printed.evaluate(() => {
+    const L = window.__lysark
+    L.engine.goTo(L.engine.opts.slides.findIndex((s) => s.id === 'idle'), 'forward')
+  })
+  await printed.waitForFunction(() => !window.__lysark.sceneManager.busy && !window.__lysark.engine.entering && window.__lysark.engine.current.id === 'idle', null, { timeout: 15000 })
+  const idleSettled = await printed
+    .waitForFunction(() => window.__lysark.motion.settled(), null, { timeout: 4000 })
+    .then(() => true)
+    .catch(() => false)
+  const idleLabel = await printed
+    .waitForFunction(() => document.querySelector('.anchor-label.revealed') !== null, null, { timeout: 4000 })
+    .then(() => true)
+    .catch(() => false)
+  const idleSeen = []
+  for (let i = 0; i < 4; i++) {
+    idleSeen.push(
+      await printed.evaluate(() => {
+        const L = window.__lysark
+        const channels = L.sceneManager.active.channels
+        return { joint1: channels.joint_1.setpoint, joint4: channels.joint_4.setpoint, put: L.sceneManager.active.defaults.joints.joint_1 }
+      }),
+    )
+    await printed.waitForTimeout(400)
+  }
+  check(
+    idleSettled && idleLabel && idleSeen.every((at) => at.joint1 === at.put && at.joint4 === -0.3),
+    "print theme, idle: no sweep, joint_1 at the scene's default and joint_4 at the slide's -0.3, settled, the label shown",
+    { idleSettled, idleLabel, idleSeen },
+  )
   await printed.close()
 
   check(messages.length === 0, 'no console error or warning', messages)

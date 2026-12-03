@@ -396,8 +396,9 @@ returns before), then for settle (§5) with a fixed generous per-slide wait as f
 screenshots canvas + overlay at full resolution, composites one page per slide.
 `node scripts/export-pdf.mjs`. All
 interactivity is lost by design. The deck runs in the print theme, which the modules are told
-(`EngineHost.printing`): a trajectory that plays holds the end of its leg there, so its page is
-the same in every export (docs/features.md, "In the PDF").
+(`EngineHost.printing`): a trajectory that plays holds the end of its leg there, and `idle:`
+holds where its sweep is centred instead of sweeping (engine v2.21.0), so their pages are the
+same in every export (docs/features.md, "In the PDF").
 
 ## 10. Project structure
 

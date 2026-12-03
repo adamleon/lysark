@@ -177,6 +177,14 @@ tells the modules so as it installs them (`printing` on the host, src/engine/mod
 shows the same, as a preview of the PDF. Leaving the slide releases the joints as on screen, and
 the next slide sets every joint (lysark-design.md §4.3), so the next slide's page doesn't change.
 
+`idle:` holds still in the PDF too (the author's yes, 2026-12-03; engine v2.21.0). Each channel it
+names stays where its sweep is centred: at its `center`, or without one where the slide's joints
+put it. It isn't moving, so the motion settles there and the labels show as on any other slide.
+Before, an idle slide never settled, and was photographed after the export's 4 s wait wherever
+its sweep was, so two exports of one file differed there; and so could the slide after it, whose
+robot set off from wherever the sweep had left it. main.ts gives idle `printing` as it creates
+it.
+
 ## Checks
 
 - Unit tests: the hook's order and the still rule (`features.test.ts`), idle on its own and in a
@@ -203,7 +211,8 @@ the next slide sets every joint (lysark-design.md §4.3), so the next slide's pa
   builds it, checks it and runs the probe. In the print theme it also checks that `profile`,
   `no-dwell`, `time-markers` and `compare` hold the end of their leg, settled, with each plot's
   marker at the end (`no-dwell` has none), and stay there (unit tests: `trajectory.test.ts`, "holds the end of the
-  leg in the PDF").
+  leg in the PDF"), and that `idle` holds the slide's pose, settled, its label shown (unit test:
+  `idle.test.ts`, "in the PDF").
 
 ## What comes later
 

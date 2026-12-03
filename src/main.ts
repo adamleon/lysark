@@ -106,7 +106,7 @@ for (const [type, build] of Object.entries(deck.widgets ?? {})) widgets.add(type
 // what a slide does in the 3D view beyond its joints (src/engine/features.ts,
 // docs/features.md), in the order they start and work in each frame
 const features = new Features({ wake: () => ensureTicking() })
-for (const feature of [cameraFeature, anchoredFeature, createIdle()]) features.add(feature)
+for (const feature of [cameraFeature, anchoredFeature, createIdle({ printing })]) features.add(feature)
 // then the modules' that come with the deck, after the engine's own: robotics' trajectories
 // and their widgets (docs/features.md)
 for (const module of deck.modules ?? []) module.install({ features, widgets, world: sceneLayer.scene, wake: () => ensureTicking(), printing })

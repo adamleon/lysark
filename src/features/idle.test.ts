@@ -63,6 +63,22 @@ describe('idle', () => {
     expect(channels.b.setpoint).toBe(-1)
   })
 
+  it("in the PDF, holds each channel where its sweep is centred, at its center or the slide's pose, and isn't moving", () => {
+    const idle = createIdle({ printing: true })
+    const channels = { a: channel(0.4), b: channel(-1), c: channel(0.2) }
+    const sweep = { a: { amp: 0.5, freq: 0.25, phase: 1 }, b: { amp: 1, freq: 0.5, phase: Math.PI / 2, center: 2 } }
+    idle.start!({ slide: slide(sweep), scene: scene(channels), boundary: false, now: 1000 })
+    expect(idle.moving!()).toBe(false)
+    for (const now of [1000, 1700, 4000, 9000]) {
+      idle.frame!(now, 0)
+      expect(channels.a.setpoint).toBe(0.4)
+      expect(channels.b.setpoint).toBe(2)
+      expect(channels.c.setpoint).toBe(0.2) // which the slide doesn't sweep
+    }
+    idle.stop!()
+    expect(idle.moving!()).toBe(false)
+  })
+
   it('does nothing on a slide without idle or without a scene, and warns about a channel the scene hasn\'t', () => {
     const idle = createIdle()
     idle.start!({ slide: slide(), scene: scene({ a: channel(0) }), boundary: false, now: 0 })

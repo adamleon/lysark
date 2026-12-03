@@ -16,8 +16,15 @@ import type { IdleOsc } from '../engine/slide-types'
  * a joint goes next doesn't depend on how long the slide showed, and the slide
  * sweeps around its own pose when it is shown again (§4.3: navigation is
  * reversible).
+ *
+ * In the PDF (`printing`, the print theme: src/main.ts) it doesn't sweep: each
+ * channel it names is held where its sweep is centred, at `center`, or without
+ * one where the slide's joints put it, and it isn't moving, so the motion
+ * settles there and the export photographs that pose. A sweep would be
+ * photographed wherever it happened to be after the export's wait, and the page
+ * would change from one export to the next.
  */
-export function createIdle(): Feature {
+export function createIdle({ printing = false }: { printing?: boolean } = {}): Feature {
   /** the channels this slide sweeps, each with the setpoint it started from */
   let swept: Array<{ ch: PidChannel; osc: IdleOsc; from: number }> = []
   let t0 = 0
@@ -32,8 +39,9 @@ export function createIdle(): Feature {
           console.warn(`idle: unknown channel '${name}'`)
           continue
         }
-        // center defaults to the setpoint the slide's joints just gave it
-        swept.push({ ch, osc, from: ch.setpoint })
+        // center defaults to the setpoint the slide's joints just gave it; the PDF holds it there
+        if (printing) ch.setpoint = osc.center ?? ch.setpoint
+        else swept.push({ ch, osc, from: ch.setpoint })
       }
       t0 = now
     },
