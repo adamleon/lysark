@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -23,7 +23,8 @@ function courseErrors(files) {
     options: { ...options, paths: { 'lysark/api': [join(ENGINE, 'types', 'api.d.ts')] } },
   })
   return ts.getPreEmitDiagnostics(program).map((d) => {
-    const at = d.file ? `${d.file.fileName.slice(ENGINE.length + 1).split('\\').join('/')}: ` : ''
+    // its path from the engine (../ up to the test's own file in the temp folder), / on Windows too
+    const at = d.file ? `${relative(ENGINE, d.file.fileName).split('\\').join('/')}: ` : ''
     return `${at}${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`
   })
 }
