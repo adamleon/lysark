@@ -45,9 +45,10 @@ against their sources, with tests in Chromium 149 and Firefox 151 (2026-11-29 an
 5. **Course code** (2026-11-29): course scenes and widgets come before lecture scripts. On
    changing the rules, the author said "no-ish": the engine stays where the author develops
    general features, and it opens an API so others don't need to send a pull request each time
-   they want their own scene. Proposed reading, for review: the only rule that changes is that a
-   course repo *may* hold scene, widget and script code; nobody has to, and the author's own robot
-   scenes stay in the engine's robotics module. That lifts lysark-v2.md section 3's "Until
+   they want their own scene. Confirmed on 2026-12-03 (lysark-v2.md section 8): a course repo
+   *may* hold scene, widget and script code; nobody has to. The author's own code stays in the
+   engine repo, using `lysark/api` as if a course had written it ("exposing api needed as if
+   users could have made it for their course"). That lifts lysark-v2.md section 3's "Until
    lecture scripts exist ..., all code lives in the engine" at step 17. The order of the visible
    features before course code is proposed (see "Work order"), not decided.
 6. **Private course repos** (2026-11-29): not decided; assume public for now, and keep the door

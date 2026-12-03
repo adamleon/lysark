@@ -71,7 +71,33 @@ function reaches(): string[] {
   return [...found].sort()
 }
 
+/**
+ * The author's rule (2026-12-03, lysark-v2.md section 8): their own code uses `lysark/api` as a
+ * course's would. A course has no internal door, so each of robotics' files that takes from it
+ * marks something a course can't do yet (docs/api.md, "What a course can't do yet"): the
+ * compile half (the `trajectory:` slide key and the six widgets' checks) and the editor half
+ * (the drag of the robot's tool). The list only shrinks: a new use fails, and so does a listed
+ * one that is gone.
+ */
+const INTERNAL_DOOR_USERS = ['robotics/compile.ts', 'robotics/editor.ts']
+
+function internalDoorUsers(): string[] {
+  const found = new Set<string>()
+  for (const { path, text } of SOURCES) {
+    if (!path.startsWith('robotics/') || /\.test\.ts$/.test(path)) continue
+    const dir = path.split('/').slice(0, -1).join('/')
+    for (const m of text.matchAll(/(?:\bfrom|\bimport|\bdeclare module)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
+      if (joinPath(dir, m[1].replace(/\?.*$/, '')).replace(/\.ts$/, '') === 'api-internal') found.add(path)
+    }
+  }
+  return [...found].sort()
+}
+
 describe('the robotics line', () => {
+  it('only the compile and editor halves take from the internal door, the list of what a course cannot do yet', () => {
+    expect(internalDoorUsers()).toEqual([...INTERNAL_DOOR_USERS].sort())
+  })
+
   it('general code imports robotics only where the list says', () => {
     expect(crossings()).toEqual([...ALLOWED].sort())
   })

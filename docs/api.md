@@ -12,6 +12,8 @@ within a few bytes of before (the names the bundler picks).
 - **The internal door** (`src/api-internal.ts`) is what the engine's own modules use besides it:
   the compiler's checks and hooks for a module's compile half, and the editor's hooks for its
   editor half. It isn't in package.json's `exports` and it is outside the versioning promise.
+  Since the author's rule of 2026-12-03, each use of it is something a course can't do yet, to
+  be closed by giving courses the same means (below, "What a course can't do yet").
 
 Robotics (`src/robotics/`) imports the engine through these two files only, and
 `src/robotics/boundary.test.ts` fails on any other import of the engine from robotics' code,
@@ -111,17 +113,21 @@ any release. Lectures and course files (slides, `lysark/*.yaml`, `custom.css`) k
 promises they already have, unchanged by this step.
 
 Since the API hands out three.js, an update of three.js is part of it. three.js renames and
-removes things in most of its releases (its migration guide lists them), so the proposed rule
-is: an update of three.js is a major tag when its migration guide lists a removal or a change
-in what the engine's three.js hands out, otherwise a minor tag, and its release note names the
-new three.js version. This is on the author's list (2026-12-03): the alternative is to treat
-three.js as outside the promise, which is simpler but lets a three.js update break a course's
-code in a minor tag.
+removes things in most of its releases (its migration guide lists them), so the rule (the
+author's yes, 2026-12-03) is: an update of three.js is a major tag when its migration guide
+lists a removal or a change in what the engine's three.js hands out, otherwise a minor tag, and
+its release note names the new three.js version. Leaving three.js outside the promise would
+have been simpler, but would let a three.js update break a course's code in a minor tag.
 
-## How course code is type-checked (for the author to decide)
+## How course code is type-checked
 
-Course code doesn't exist yet (step 17 brings course scenes), so nothing is built here; what is
-decided now is the way. Facts found on 2026-12-03:
+Type-checking means a tool reads code before it runs and points out mistakes the build lets
+through: a misspelled name, a number where text belongs, an option the API doesn't have. The
+author left the way to me (2026-12-03, "Choose yourself"), and it is the proposal below:
+declarations for the API in the engine, and TypeScript in a course only if that course wants its
+code checked. It is built with step 17, against the test course's first scene code, so the
+declarations and the course's settings are tried on real course code rather than designed
+ahead of it. Facts found on 2026-12-03:
 
 - Vite only strips the types: the build never checks them. A type error shows, if at all, as
   something wrong when the code runs (`lysark check` and the panel see what throws; a misspelled
@@ -134,7 +140,7 @@ decided now is the way. Facts found on 2026-12-03:
 - Declarations for the API alone are small: `tsc --emitDeclarationOnly` from `src/api.ts` gives 19
   files, 29 KB, and they refer to no package but `three`.
 
-The proposal: the engine commits those declarations (`types/`, made by a script, with a test
+The way: the engine commits those declarations (`types/`, made by a script, with a test
 that fails when they are out of date), and `exports` gives them to TypeScript
 (`"./api": { "types": "./types/api.d.ts", "default": "./src/api.ts" }`). A course that wants its
 code type-checked then adds `typescript` and `@types/three`, pinned to the engine's versions, as
@@ -142,9 +148,28 @@ its own dev dependencies, and the engine gives it a `tsconfig` to extend. That i
 `typescript` 24.3 MB, and `@types/three` 1.8 MB with 8.8 MB of packages it brings along (a
 physics engine's WebAssembly, 7.5 MB, most of it). Course CI's `npm ci` installs them too, from
 its cache, and could then check the course's code on each push. Writing lectures still needs
-nothing installed. The other ways: the engine moves `typescript` and `@types/three` to its
-dependencies (every course install gets those 35 MB, those that only write lectures too), or
-course code isn't type-checked at all.
+nothing installed. The other ways were: the engine moves `typescript` and `@types/three` to its
+dependencies (every course install gets those 35 MB, those that only write lectures too, and
+course CI on every push), or course code isn't type-checked at all, so a lecturer finds such
+mistakes only when a slide shows something wrong.
+
+## What a course can't do yet
+
+The author's rule (2026-12-03, lysark-v2.md section 8): their own scenes, widgets and scripts
+stay in the engine repo, written against `lysark/api` as if a course had written them, and what
+they need is added to the API. Robotics' page half and its scenes already take everything from
+`lysark/api`. Two of its files still take from the internal door, and each marks something a
+course can't do yet; `src/robotics/boundary.test.ts` holds the list, so it only shrinks:
+
+- `src/robotics/compile.ts`, the compile half: the `trajectory:` slide key, checked at build
+  time, and the six robotics widgets' checks, with `isFiniteNumber` and `isMapping`. A course's
+  widgets get their checks from the `.yaml` beside them, as `plot` does (step 18); robotics'
+  six can move onto that form then. A slide key of a course's own has no plan yet: step 18's
+  course scripts, with their settings described in `.yaml`, are the likely way, and how a
+  trajectory would look as one is for step 18 to show.
+- `src/robotics/editor.ts`, the editor half: the drag of the robot's tool in the panel, by IK.
+  A course's code reaches the panel with the course's editor build (step 7), but it has no
+  editor hook. Not scheduled; it is a proposal for when a course scene needs it.
 
 ## For step 17
 

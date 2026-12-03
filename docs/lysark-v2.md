@@ -135,6 +135,10 @@ Until lecture scripts exist (postponed, section 7), all code lives in the engine
 lecture needs is added to the engine as its own deliberate change, never as a side effect of
 writing that lecture.
 
+Decided by the author on 2026-12-03 (section 8): a course may hold its own scene, widget and
+script code, from steps 17 and 18 of section 6, which lifts the rule above for courses. The
+author's own code stays in the engine repo, written against the API a course has.
+
 ## 4. Ways of working
 
 ### Presenting: no login
@@ -875,9 +879,8 @@ decisions"):
   own risk.
 - Course scenes and widgets come before lecture scripts. The engine stays where general features
   are developed, and it opens an API so others can write their own scenes without a pull request;
-  on changing the rules beyond that, the author said "no-ish" (proposed: a course repo may then
-  hold scene code, lifting section 3's rule at step 17; nobody has to). The order of the visible
-  features before course code is proposed, not decided.
+  on changing the rules beyond that, the author said "no-ish" (confirmed on 2026-12-03, below).
+  The order of the visible features before course code is proposed, not decided.
 - Other lecturers' course repos are assumed public for now (the author: "I don't know yet").
   Private stays possible without a rewrite as long as these rules hold from now on: anything
   specific to GitHub Pages lives in course CI, never in the engine; where the panel loads the
@@ -885,6 +888,27 @@ decisions"):
   build.
 - A YouTube video is a link with a thumbnail (2026-11-30): a player in the downloaded file can't
   play, since YouTube needs the page's address.
+
+Decided by the author on 2026-12-03, answering the list from step 16 (docs/handover.md):
+
+- Course code: "I want users that develop a course to be able to make code for their own scenes,
+  widgets and scripts. But when I develop, it should be placed in the lysark repo, exposing api
+  needed as if users could have made it for their course." So a course repo may hold scene,
+  widget and script code (steps 17 and 18); nobody has to. The author's own scenes, widgets and
+  scripts stay in the engine repo, and use `lysark/api` as a course's code would; what they need
+  is added to it, never reached around it. What robotics still takes from the internal door
+  (its compile and editor halves) is the list of what a course can't do yet ([api.md](api.md)).
+- How course code is type-checked: left to me ("Choose yourself"). The engine commits
+  declarations for `lysark/api`; a course that wants its code checked adds `typescript` and
+  `@types/three` itself; writing lectures still needs nothing installed. Built with step 17,
+  against the test course's first scene code ([api.md](api.md)).
+- An update of three.js is a major tag when its migration guide lists a removal or a change in
+  what the engine's three.js hands out, otherwise a minor tag ([api.md](api.md)).
+- Yes to the dependency updates: vite 6.4.6, markdown-it 14.3.3, vite's postcss, nanoid and
+  source-map-js, and vitest 4.1.12 in one change; then katex 0.19.1 on its own, with a check of
+  the maths in the PDF.
+- In the PDF a trajectory that plays shows the end of its leg ([features.md](features.md),
+  "In the PDF").
 
 ## 9. Open questions
 
