@@ -7,6 +7,7 @@ import { slidesPlugin } from './vite-plugin-slides'
 import { lecturePlugin } from './vite-plugin-lecture'
 import { coursePlugin } from './vite-plugin-course'
 import { scenesPlugin } from './vite-plugin-scenes'
+import { apiPlugin } from './vite-plugin-api'
 
 // The engine's own folder: index.html, src/, and the scenes live here, also
 // when the engine is installed under a course's node_modules.
@@ -82,9 +83,16 @@ export default defineConfig(({ command, mode }) => {
     publicDir: false,
     cacheDir: join(COURSE_ROOT, 'node_modules', '.vite'),
     // the scene catalogue first: the other plugins compile slides, which asks it (vite-plugin-scenes.ts)
+    // and `lysark/api` is this engine's own src/api.ts wherever the importer is (vite-plugin-api.ts)
     plugins: editor
-      ? [scenesPlugin({ engineRoot: ENGINE_ROOT }), coursePlugin({ courseRoot: COURSE_ROOT, engineRoot: ENGINE_ROOT }), katexWoff2Only()]
+      ? [
+          apiPlugin({ engineRoot: ENGINE_ROOT }),
+          scenesPlugin({ engineRoot: ENGINE_ROOT }),
+          coursePlugin({ courseRoot: COURSE_ROOT, engineRoot: ENGINE_ROOT }),
+          katexWoff2Only(),
+        ]
       : [
+          apiPlugin({ engineRoot: ENGINE_ROOT }),
           scenesPlugin({ engineRoot: ENGINE_ROOT }),
           coursePlugin({ courseRoot: COURSE_ROOT, engineRoot: ENGINE_ROOT }),
           slidesPlugin({ courseRoot: COURSE_ROOT }),
@@ -95,16 +103,9 @@ export default defineConfig(({ command, mode }) => {
             ? [viteSingleFile({ removeViteModuleLoader: true, useRecommendedBuildConfig: true })]
             : []),
         ],
-    resolve: {
-      alias: [
-        // `lysark/api` (docs/api.md) is this engine's own src/api.ts wherever the importer
-        // sits, so a course's code and the engine share one copy of every engine module
-        { find: /^lysark\/api$/, replacement: join(ENGINE_ROOT, 'src', 'api.ts') },
-        ...(editor ? [{ find: 'virtual:lysark-deck', replacement: join(ENGINE_ROOT, 'src', 'editor', 'deck-from-source.ts') }] : []),
-      ],
-    },
     ...(editor
       ? {
+          resolve: { alias: { 'virtual:lysark-deck': join(ENGINE_ROOT, 'src', 'editor', 'deck-from-source.ts') } },
           // the scene meshes make one large chunk; it loads once, from the course site
           build: { rollupOptions: { input: join(ENGINE_ROOT, 'editor.html') }, chunkSizeWarningLimit: 8000 },
         }

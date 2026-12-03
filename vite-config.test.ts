@@ -23,11 +23,20 @@ describe('the build config', () => {
   writeFileSync(join(outside, 'package.json'), '{ "name": "a-course", "private": true }\n')
   mkdirSync(dirname(importer), { recursive: true })
   writeFileSync(importer, "import { THREE } from 'lysark/api'\n")
-  afterAll(() => rmSync(outside, { recursive: true, force: true }))
+  afterAll(() => rmSync(outside, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }))
 
-  it.each(['serve', 'build'] as const)('maps lysark/api to this engine from outside it (%s)', async (command) => {
-    const config = await resolveConfig({ configFile: join(ENGINE_ROOT, 'vite.config.ts'), logLevel: 'silent' }, command)
+  // the lecture's dev server and build, and the editor runtime's (`--mode editor`)
+  it.each([
+    ['serve', undefined],
+    ['build', undefined],
+    ['serve', 'editor'],
+    ['build', 'editor'],
+  ] as const)('maps lysark/api to this engine from outside it, and doesn’t pre-bundle it (%s, mode %s)', async (command, mode) => {
+    const config = await resolveConfig({ configFile: join(ENGINE_ROOT, 'vite.config.ts'), logLevel: 'silent', mode }, command)
     const found = await config.createResolver()('lysark/api', importer)
     expect(found?.replace(/\\/g, '/')).toBe(join(ENGINE_ROOT, 'src', 'api.ts').replace(/\\/g, '/'))
+    // with the engine installed in a course, the dev server would otherwise make a copy of its own
+    // for the course's import (vite-plugin-api.test.ts)
+    expect(config.optimizeDeps.exclude).toContain('lysark/api')
   })
 })

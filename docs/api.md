@@ -58,14 +58,26 @@ commonly give it). Once a package has `exports`, only the paths listed there can
 from it; nothing imports any other path from lysark today (the engine, the AIS2105 course and
 the extension were checked), and `bin` is not affected.
 
-The build (`vite.config.ts`) maps the name `lysark/api` to this engine's `src/api.ts` wherever
-the importing file is. A course's code and the engine therefore share one copy of every engine
-module: one `MotionSystem`, one three.js. Without the map, a course's code run by an engine
-other than the one in its own `node_modules` (the engine's dev server on a course's lecture,
-lysark-v2.md section 4) would get that pinned copy: two engines, two three.js. Inside the
-engine the name resolves without the map too (the package names itself, and `exports` lists
-`./api`), so `vite-config.test.ts` asks Vite's resolver, with the build's config, from a file in
-a folder outside the engine, where only the map finds it; without the map it fails.
+The build gives the name `lysark/api` this engine's `src/api.ts` wherever the importing file is
+(`vite-plugin-api.ts`, in both of `vite.config.ts`'s modes). A course's code and the engine
+therefore share one copy of every engine module: one `MotionSystem`, one three.js. It takes two
+settings, each for one way of running:
+
+- an alias, for an engine run from a checkout against a course that has its own installed engine
+  (the engine's dev server on a course's lecture, lysark-v2.md section 4): without it the
+  course's code would get the course's pinned copy, two engines and two three.js;
+- leaving `lysark/api` out of the dev server's pre-bundling (`optimizeDeps.exclude`), for the
+  usual case, the engine installed in the course's `node_modules`: there the alias's target is a
+  file in `node_modules`, which `lysark dev` would otherwise pre-bundle for the course's import
+  into a copy of its own, while the engine's own files import the source. (Found by the review
+  of step 16; `lysark build` does no pre-bundling, so the student file was never affected.)
+
+`vite-plugin-api.test.ts` runs a dev server on a stand-in engine in both arrangements and checks
+that the course's `lysark/api` and the engine's own `./api` are one module; the same test checks
+that the stand-in makes two copies without the plugin, so it tests what it says. Inside the
+engine the name resolves without the plugin too (the package names itself, and `exports` lists
+`./api`), so `vite-config.test.ts` asks Vite's resolver, with the real config in both modes, from
+a file in a folder outside the engine, and checks the exclude.
 
 The step's other tests: `stays-out.test.ts` now follows re-exports (`export … from`) and the
 name `lysark/api`, and reads the statements with TypeScript's parser rather than a pattern, so

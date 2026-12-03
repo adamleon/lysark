@@ -37,8 +37,8 @@ and an object can't take an anchor's name and hangs only on one of its `parents`
 or a slide looks at (`lookAt:`) or labels (`anchored:`) must be one of the description's anchors
 or an object the lecture adds to that scene (from 2026-12-03; docs/scene-files.md, "Anchor names
 are checked too"). A slide's channel names (`joints:`, a slider's `bind:`, `idle:`) aren't
-checked at build time yet; that is a proposal in handover.md, and until then a wrong one only
-warns in the browser's console.
+checked at build time yet; that is a proposal in handover.md ("Proposals (not built)", channel
+names), and until then a wrong one only warns in the browser's console.
 
 The compiler never reads files, so each place that compiles fills the catalogue
 (`src/scenes/catalogue.ts`) first, and the compiler and the editor ask it for a scene's names,

@@ -214,14 +214,29 @@ the demo PDF twice):
   feature reports `moving()` while it plays (docs/features.md, "Still");
 - the trajectory's small bugs: the curve's and the comparison's markers show the time along the
   leg, under `time` and `auto`; the joints graph's marker shows s under `time` too; the
-  comparison toggle starts afresh on every slide, and the scene shows the first robot solid; and
-  `compare`'s `label` is its title (docs/features.md, "The trajectory's widgets"). The task-space
+  comparison toggle starts afresh on every slide, and the scene shows the first robot solid
+  (docs/features.md, "The trajectory's widgets"); and `compare`'s `label` is its title
+  (docs/widgets.md, the robotics widgets). The task-space
   comparison's ghost stays a proposal: it is unreachable;
 - the running deck's errors show in the panel's banner with the slide they happened on, and the
   frame loop says each slide's errors again (docs/editor-host.md, "The banner").
 
 The choices made on the way, and the PDF changes they bring, are on the author's list for the
 morning, with step 16.
+
+**Step 16 and its review (2026-12-03):** the public API, `lysark/api` ([api.md](api.md)), with
+robotics going through it. A review in five parts (the runtime, the panel's errors, the
+compiler's checks, the API, the docs against the code), each finding then checked by a second
+agent trying to refute it, found nothing wrong in the runtime or the compiler's checks, and:
+- in `lysark dev`, with the engine installed in a course, a course's `lysark/api` would have
+  been pre-bundled into a second copy of the engine; `vite-plugin-api.ts` leaves it out of the
+  pre-bundling, and a test runs a dev server on a stand-in engine to show one copy;
+- the tests of the API's name, its pinned names and the stays-out rule didn't test all they
+  claimed; each now fails when its rule is broken (checked by breaking it);
+- a scene that failed to build for a slide passed over on the way to another was put in the
+  panel's banner as the next slide's error; the slide engine now only says so in the console;
+- docs: the type-check proposal's sizes (35 MB, not 28), the channel-name proposal put back in
+  the list below (it went with the anchor bullet), and three wrong pointers.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -889,6 +904,15 @@ Proposals (not built):
   shows what a lecturer wants on paper is the author's call.
 - From step 13: a task-space comparison would copy the first robot into the ghost (one IK
   solution for both tracks); unreachable today, as agilus-duo has no IK.
+- From v2.13.1, left when the anchor check was built (2026-12-03): check a slide's channel names
+  (`joints:`, a slider's or plot's `bind:`, `idle:`, a trajectory's and an anchored vector's
+  `joints:`) against the scene's description at build time, as the anchor names are
+  (docs/scene-catalogue.md; docs/scene-files.md, "Anchor names are checked too"). First it must be
+  settled how to treat agilus-duo's `ghost_` channels, which the description doesn't list. It
+  would also catch `__proto__` as a name in `joints:` or `idle:`, which the compiler drops without
+  a word today (since v2.13.2 the runtime warns about every other such name). Today a wrong name
+  only warns in the browser's console, which the panel doesn't show. It turns a warning into a
+  build error, so it is the author's call.
 - From the trajectory fixes (2026-12-03): none of robotics' six widgets checks that its `label`
   is text, so `label: 2024` compiles to a number and a mapping shows "[object Object]"; the
   described `plot` widget checks it (`type: text`). Fix: require a string in
@@ -1072,7 +1096,7 @@ keep it green.
 
 See [step-1-split.md](step-1-split.md) for the full `lysark` command.
 
-- `npm run dev` — preview the demo · `npm test` — vitest (**779**) · `npm run typecheck`
+- `npm run dev` — preview the demo · `npm test` — vitest (**825**) · `npm run typecheck`
   (src/ for the page, then `tsconfig.node.json`: the root plugins, `vite.config.ts` and the root
   tests, with Node's types) (a worktree under `.claude/worktrees/` adds its own copy of the tests to the count; leave it
   out with `npx vitest run --exclude ".claude/**"`)
