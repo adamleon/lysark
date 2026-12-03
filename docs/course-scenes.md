@@ -5,8 +5,9 @@ Step 17 of [lysark-for-others-proposal.md](lysark-for-others-proposal.md), its f
 as they use the engine's. Its second part, the same day: a scene that fails doesn't stop the deck
 (below, "A scene that fails"). Its third part: the deck frees what any of a course scene's objects
 holds on the GPU, and `lysark check` counts every WebGL object left (below, "Freed and
-counted"), and fails a scene that leaves anything else running or on the page (below, "What else a
-scene leaves"). Its fourth part: a scene's code can bring files of its own, a model or a picture,
+counted"), and fails a scene that leaves a frame loop or a timer running, or a listener, an element
+or an object in the 3D world behind (below, "What else a scene leaves", which says too what the
+check can't see). Its fourth part: a scene's code can bring files of its own, a model or a picture,
 with `?inline` or `?raw`, each at most 5 MB, and reads a model with `loadModel` from
 `lysark/api` (below, "Files a scene brings"). Its fifth: a course can have its scene code
 type-checked (below, "Type-checked, if the course wants"). Writing lectures still needs nothing
@@ -102,9 +103,11 @@ lecture file, where the file is part of the page:
 
 - **`?inline`**: its bytes, as a `data:` URL string, for a model, an image or any binary file:
   `import markerFile from './models/marker.glb?inline'`. The engine makes it, whatever the
-  file's type.
-- **`?raw`**: its text, for a text file only (a URDF, a Collada `.dae`, an OBJ, an SVG). Vite
-  reads the file as UTF-8, which would break a binary file's bytes.
+  file's type: a `.ts` brought this way is its bytes too, not code that runs.
+- **`?raw`**: its text, for a text file only (a URDF, a Collada `.dae`, an OBJ, an SVG), saved as
+  UTF-8. Vite reads the file as UTF-8, which would break a binary file's bytes, and a text file
+  saved another way: UTF-16, as Windows PowerShell's `>` writes it, or Windows-1252, as an old
+  editor saves `æøå`. Save it as UTF-8.
 
 **A model** (`.glb`, `.stl`) comes with `?inline` and is read with `loadModel` from `lysark/api`,
 in the scene's `build()`, which returns a promise: `const marker = await loadModel(markerFile)`.
@@ -120,12 +123,17 @@ shadows. The scene's code can change any of it.
 The build checks the file as one the lecture file must hold and the graphics card load: at most
 5 MB; nothing it asks for outside itself, and no compression, bones or GPU instancing
 ([scene-files.md](scene-files.md), "Models"); its textures PNG or JPEG, at most 2048 pixels on a
-side and 16,777,216 pixels in all; and its points all numbers. A problem stops the build, naming
-the scene's file and the model. How the model would look on the stage isn't checked, as it is for
-a scene file's: a see-through or metallic material, or a texture without texture coordinates,
-passes, as the scene's code decides how the model looks and can give it materials of its own. Nor
-is its size: `loadModel` has no unit, so scale the group in the scene's code (an STL from CAD is
-usually in millimetres: `0.001`), as the test course's `parts` scene does. A course's scene has no
+side and 16,777,216 pixels in all, each on one of the four sets of texture coordinates three.js
+reads (`TEXCOORD_0` to `TEXCOORD_3`), or its shader wouldn't compile; its points all numbers; and
+no see-through material of the kind three.js draws from a picture of the stage behind it
+(`KHR_materials_transmission`), a picture the size of the 3D view that stays on the graphics card
+for the rest of the lecture, where neither the engine nor the scene can free it. A problem stops
+the build, naming the scene's file and the model. How the model would look on the stage isn't
+checked, as it is for a scene file's: a blended (alpha) or metallic material, or a texture on
+coordinates the mesh hasn't, passes, as the scene's code decides how the model looks and can give
+it materials of its own. Nor is its size: `loadModel` has no unit, so scale the group in the
+scene's code (an STL from CAD is usually in millimetres: `0.001`), as the test course's `parts`
+scene does. A course's scene has no
 `limits: off`.
 
 **Other formats** a scene reads with a three.js loader from `three/addons/…` (the engine's
@@ -136,37 +144,48 @@ scene takes its bytes back from the `data:` URL:
 three.js has no URDF loader: robotics reads its URDFs with the urdf-loader package, which
 `lysark/api` doesn't hand out, so a course that reads one adds the package to its own
 `package.json`. A loader that asks for another file by its address, a texture say, gets nothing
-in a lecture file opened from disk, and `lysark check` names the request.
+in a lecture file opened from disk, and `lysark check` names the request. Some make a texture
+inside the file a `blob:` address, as GLTFLoader does, which `lysark check` fails too: FBXLoader,
+3MFLoader and KMZLoader. Such a model comes without its textures, or as a GLB, which `loadModel`
+reads.
 
 **What stops the build**, naming the scene's file and the one it imports, or what its code does:
 
-- a file over 5 MB, as for a scene file's model, whatever the file is (a JSON of data too);
-- `?url`, or a plain import of a file that isn't code. In `lysark dev` and the editor that is the
-  dev server's address, and a `data:` URL only in the lecture file, so the scene would run one
-  way in one and another in the other; `loadModel` takes only a `data:` URL;
-- a worker (`?worker`, or `new Worker(…)` in the code), which loads its code from a file of its
-  own, and a lecture file opened from disk can't start one;
+- a file over 5 MB, as for a scene file's model, whatever the file is: a JSON of data, and the
+  course's own code a scene imports too;
+- `?url`, or a plain import of a file that isn't code. In `lysark dev` that is the dev server's
+  address, and in the lecture file (and the editor) a `data:` URL, so the scene would run one way
+  in dev and another in the lecture file; `loadModel` takes only a `data:` URL;
+- a worker (`?worker`, or `new Worker(…)` in the code, unless `Worker` is a name of the code's
+  own), which loads its code from a file of its own, and a lecture file opened from disk can't
+  start one;
 - `import.meta.url` in the code, as in `new URL('./x.bin', import.meta.url)`: a file's address
-  again, which Vite would bring into the lecture file with no check;
-- `import()` in the code, which loads code as the scene runs: a scene imports what it needs at
-  its top, with `import … from`;
+  again, the dev server's in `lysark dev` and a `data:` URL in the lecture file, and never
+  checked;
+- `import()` in the code, which runs one way in `lysark dev` and another in the lecture file:
+  there the build puts a named file's code in the page, to run as it opens, and one whose name is
+  computed can't be loaded from disk. A scene imports what it needs at its top, with
+  `import … from`;
 - an import from an address on the network (`https://…`, `//…`), a CDN say, which a lecture file
   opened without a network can't load: install the package in the course and import it by name;
 - a stylesheet (`import './look.css'`), whose rules would hold on every slide of the lecture, not
   only the scene's: a course's own styles go in `lysark/custom.css`
   ([course-files.md](course-files.md));
-- a file with `?raw` that isn't text, a model above all, whose bytes as text would be broken.
+- a file with `?raw` that isn't UTF-8: a binary file, a model above all, whose bytes as text
+  would be broken, or text saved another way, which the message names when it is UTF-16.
 
 The check holds a course's scene code: the code in `lysark/scenes/`, and the course's own code it
 imports, wherever it is in the course (a helper in `lysark/`, say), whose imports are a scene's
-too. It finds them through a link as well: a Windows junction to the course, or a linked folder
-in `lysark/scenes/`. A package's own imports aren't checked; `lysark check` names any request one
-makes in the lecture file. And however it came to, a build that makes a file beside the lecture
+too. It finds them through a link as well, wherever in the course the link is: a Windows junction
+to the course, or a linked folder in `lysark/scenes/` or deeper (`lysark/scenes/models/robots`).
+A package's own imports aren't checked; `lysark check` names any request one makes in the lecture
+file. And however it came to, a build that makes a file beside the lecture
 file, which the lecture file would load as it runs, stops, naming the file. The engine's own
 scenes bring their files the same way, the largest, the Agilus robot's base, under 1 MB. In
-`lysark dev`, a change to a file brought with `?inline` loads the page again. The test course's
-`parts` scene brings a GLB with a texture, which `lysark check` loads on the `every-scene` lecture
-with no request and frees with the rest. Each refusal is in the plugin's tests
+`lysark dev`, a change to a file brought with `?inline` or `?raw` loads the page again, and the
+file is checked again as it is: one the build would refuse now fails with the build's message.
+The test course's `parts` scene brings a GLB with a texture, which `lysark check` loads on the
+`every-scene` lecture with no request and frees with the rest. Each refusal is in the plugin's tests
 (vite-plugin-scenes.test.ts), the code's and a helper's through a real build, and one through a
 junction to the course.
 
@@ -190,28 +209,30 @@ and the slide's text never shown. Now:
   after that is never shown. A build that returns its scene at once (the engine's scenes do) is
   never cut short, however long its work takes: the 20 s are for waiting, which is where a scene
   can hang, not for work, which a slow machine makes slower.
-- **A scene built but never shown is put away.** The scene a build gives after its 20 s, and one
-  whose objects from its scene file can't be added to it (one on an anchor it hasn't), are
-  dropped; the engine calls their `serialize()` once as it drops them, so what their `build()`
-  started (a frame loop, a timer, a listener) stops, as when the deck leaves a scene ("What else a
-  scene leaves", below). Nothing of them is on the GPU: they were never drawn. A `serialize()`
-  that throws then is said in the console, and the build's failure stands.
+- **A scene dropped is put away.** The scene a build gives after its 20 s; one that can't be set
+  up, whose defaults can't be filled in (a frozen object) or whose objects from its scene file
+  can't be added to it (one on an anchor it hasn't); and one whose `restore()` throws (below) are
+  dropped. The engine calls their `serialize()` once as it drops them, so what their `build()` or
+  `restore()` started (a frame loop, a timer, a listener) stops, as when the deck leaves a scene
+  ("What else a scene leaves", below). Nothing of them is on the GPU: they weren't drawn since
+  they were built or last put away. A `serialize()` that throws then is said in the console, and
+  the first failure stands.
 - **A scene that failed isn't tried again** until the page loads again: its next slide fails at
   once, with the same note. A build that failed once would most likely fail again, and every slide
   of the scene would wait for it. In `lysark dev` the page loads again when the scene's code
   changes, so a fix is tried at once.
 - **`restore()` throwing** (the scene coming back to a slide after one without it) fails as
-  "couldn't be shown again", and the scene isn't tried again either. **`serialize()` throwing**
-  (the deck leaving the scene) fails as "couldn't be put away", as does a `dispose()` of the
-  scene's own throwing as the sweep frees it, or the scene's last frame, the picture held over
-  the change, failing to draw. The scene is freed all the same (the sweep frees the rest when one
-  `dispose()` throws), and the slide the deck goes to is shown without a scene, with the note
-  naming the scene that failed. From the next slide the deck goes on as usual, and the scene
-  that failed comes back when a slide shows it again. One whose `serialize()` threw comes back as
-  it was left: not built anew, and its `restore()` not called, as nothing was kept for it to have.
-  So what its `serialize()` stopped before it threw stays stopped (a fan whose loop it stopped
-  stands still): a scene keeps `serialize()` from throwing, and the note on the slide it left
-  says why it did.
+  "couldn't be shown again"; the scene is put away, as above, and isn't tried again either.
+  **`serialize()` throwing** (the deck leaving the scene) fails as "couldn't be put away", as does a
+  `dispose()` of the scene's own throwing as the sweep frees it, or the scene's last frame, the
+  picture held over the change, failing to draw. The scene is freed all the same (the sweep frees
+  the rest when one `dispose()` throws), and the slide the deck goes to is shown without a scene,
+  with the note naming the scene that failed. From the next slide the deck goes on as usual, and the
+  scene that failed comes back when a slide shows it again. One whose `serialize()` threw comes back
+  as it was left: not built anew, and its `restore()` not called, as nothing was kept for it to
+  have. So what its `serialize()` stopped before it threw stays stopped (a fan whose loop it stopped
+  stands still): a scene keeps `serialize()` from throwing, and the note on the slide the deck went
+  to says why it did.
 - **A faster key wins.** When the presenter goes on before a failing scene has failed, the slide
   they go to is shown as usual, without a note; the page still says the error.
 - **`lysark check` fails the lecture file**, with the error naming the scene, and **the PDF
@@ -246,27 +267,28 @@ three.js's objects, so the sweep frees what each kind holds:
   gives each caster's texture: three.js 0.185 changes their shader only when their version
   changes, not their texture, and keeps the last texture when a caster has none, so a later
   scene's shadow loaded a textured caster's texture onto the GPU again after the sweep, for good.
-  three hands each to the object it draws (`onBeforeShadow`), which the engine listens to, but
-  for an object with an `onBeforeShadow` of its own; the scene manager frees them just before
-  the sweep, and three makes them afresh (src/scene/shadow-depths.ts).
+  The renderer draws every caster's shadow with `renderBufferDirect` and no scene, a batched
+  mesh's too, and the engine notes each such material as it is drawn with; the scene manager
+  frees them just before the sweep, and three makes them afresh (src/scene/shadow-depths.ts).
 
 **`lysark check` counts every WebGL object in the page**, of every kind (buffers, textures,
 framebuffers, renderbuffers, programs, shaders, vertex arrays, queries, samplers, transform
 feedbacks, sync objects), by wrapping the WebGL context's create and delete calls. On the
-lecture's last slide without a scene, once every scene has been shown and put away, each count must be what it was
-before the first scene, but for three.js's own lighting table (a texture) and the programs its
-shadow map keeps. three.js's own counts, which the check compared before, know only the
-geometries and textures it made for materials: an instanced mesh's buffers, or the point light's
-shadow depth, left behind showed only in the new count. The check says what is left: "WebGL
-objects left behind by the scenes, of every kind: 2 buffers — something a scene made is still on
-the GPU, which the sweep did not free".
+lecture's last slide without a scene, once every scene has been shown and put away, each count must
+be what it was before the first scene, but for three.js's own lighting table (a texture). three.js's
+own counts, which the check compared before, know only the geometries and textures it made for
+materials: an instanced mesh's buffers, or the point light's shadow depth, left behind showed only
+in the new count. The check says what is left: "WebGL objects left behind by the scenes, of every
+kind: 2 buffers — something a scene made is still on the GPU, which the sweep did not free".
 
 What isn't in the scene's graph, the sweep can't find: a render target a scene keeps for a picture
 of its own, say. The check fails on it, unless the scene frees it itself as the deck leaves it
-("What else a scene leaves", below). One leftover the check can't tell apart: the shadow map
-keeps a program for each kind of object it draws, by the material types `MeshDepthMaterial` and
-`MeshDistanceMaterial`, so a scene's own depth material of those types, left behind, would pass
-as one of them. The sweep frees those (src/scene/dispose.test.ts).
+("What else a scene leaves", below). Nor can the scene free one thing: three.js draws a
+see-through material (a `MeshPhysicalMaterial` with `transmission` above 0) from a picture of the
+stage behind it, a render target the size of the view, which it keeps for the rest of the page
+where nothing can reach it. The check fails a scene that draws one ("1 texture, 2 framebuffers,
+3 renderbuffers"), as a model a scene brings with one fails the build ("Files a scene brings",
+above): a scene shows glass some other way, with `opacity` say.
 
 The test course's second scene, `parts` (test/course/lysark/scenes/parts.ts), has one of every
 kind, each drawn, and a slide in the `every-scene` lecture, which engine CI checks. Tried both
@@ -361,12 +383,14 @@ layers, and the 3D world. What a scene leaves anywhere else passes:
 
 - what a scene file's code adds once at its top level, outside `build()` (a listener, an element,
   a single timeout): it runs as the lecture file loads, before the first slide, so it is in the
-  page the check compares with. What keeps running is seen all the same, as it runs on every
-  slide: a frame loop, an interval or a timeout that sets itself again started at the top level
-  fails as "Still running". `serialize()` can't stop what the scene didn't start: start it in
-  `build()`;
-- a timeout a scene sets once and never clears, when it runs out before the check comes to its
-  last slide without a scene. One still waiting then, or running in the second the check watches,
+  page the check compares with. What keeps running there is seen when it runs in the second the
+  check watches: a frame loop always, and an interval or a timeout that sets itself again when it
+  runs at least once a second. A slower one passes or fails by its timing, as the next one does
+  (a timeout that sets itself again fails once it has set itself again since the deck started).
+  `serialize()` can't stop what the scene didn't start: start it in `build()`;
+- a timeout a scene sets once and never clears, when it runs out before the second the check
+  watches on its last slide without a scene, which begins once that slide is shown and the
+  engine's frame loop has stopped there. One still waiting then, or running in that second,
   fails; which it is depends on its delay, on where the scene is in the lecture and on the
   machine's speed, so such a scene can pass on one machine and fail on another. A scene clears its
   timeouts in `serialize()`;

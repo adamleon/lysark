@@ -32,18 +32,25 @@ export interface SceneInstance {
    * called each time the deck leaves the scene, before its GPU resources are
    * freed; what it returns is given to restore(). The place to stop what the
    * scene's own code started: a frame loop, a timer, a listener, an element.
-   * Called once too for a scene built but never shown (its build gave it after
-   * the deck went on without it, or its objects couldn't be added), which is
-   * then dropped
+   * Called once too for a scene the deck drops, never to show: its build gave
+   * it after the deck went on without it, it couldn't be set up (its defaults
+   * filled in, its objects added), or its restore() threw
    */
   serialize(): unknown
   /**
    * called each time the deck comes back to the scene after serialize()
    * returned, with what it returned (undefined too); the place to start that
-   * again. Not after a serialize() that threw: the scene comes back as it was left
+   * again. Not after a serialize() that threw: the scene comes back as it was left.
+   * One that throws fails the slide, and the scene is put away with serialize()
+   * and not shown again until the page loads again
    */
   restore(state: unknown): void
-  /** full teardown — the fallback path when a scene is truly destroyed */
+  /**
+   * a full teardown, which the engine doesn't call: it frees what the scene's
+   * objects hold on the GPU itself each time the deck leaves the scene, and a
+   * scene it drops gets serialize() only. What the scene's own code starts it
+   * stops in serialize(), not here
+   */
   dispose(): void
 }
 

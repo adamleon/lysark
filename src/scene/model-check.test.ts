@@ -148,10 +148,13 @@ describe('checkModel', () => {
 
   describe("brought by a course's scene, read with loadModel (step 17, docs/course-scenes.md)", () => {
     it("passes how it would look on the stage, which the scene's code decides, and gives no material: advice", async () => {
-      // metallic, as Blender leaves metallicFactor out at 1; blended; transmission; a texture with no texture coordinates
+      // metallic, as Blender leaves metallicFactor out at 1; blended; transmission at 0, which three draws as opaque; a texture
+      // with no texture coordinates
       const metal = glb({ meshes: [{ material: 0 }], materials: [{ name: 'steel' }] })
       const glass = glb({ meshes: [{ material: 0 }], materials: [{ name: 'glass', alphaMode: 'BLEND', pbrMetallicRoughness: { metallicFactor: 0 } }] })
-      const clear = glb({ meshes: [{ material: 0 }], materials: [{ pbrMetallicRoughness: { metallicFactor: 0 }, extensions: { KHR_materials_transmission: { transmissionFactor: 1 } } }] })
+      const transmissive = (transmissionFactor: number) =>
+        glb({ meshes: [{ material: 0 }], materials: [{ name: 'clear', pbrMetallicRoughness: { metallicFactor: 0 }, extensions: { KHR_materials_transmission: { transmissionFactor } } }] })
+      const clear = transmissive(0)
       const flat = glb({
         meshes: [{ material: 0 }],
         materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0 } }],
@@ -159,6 +162,19 @@ describe('checkModel', () => {
       })
       expect(await checkModel(metal, 'glb', ['m'], 'file')).toMatch(/^the model's material 'steel' is metallic/)
       for (const file of [metal, glass, clear, flat]) expect(await checkModel(file, 'glb', [], 'brought')).toBeNull()
+      // transmission is more than a look: three keeps the picture it draws it from on the graphics card for the page
+      expect(await checkModel(transmissive(0.5), 'glb', [], 'brought')).toBe(
+        "the model's material 'clear' is see-through (KHR_materials_transmission): three.js draws it from a picture of the stage behind it, " +
+          'which stays on the graphics card for the rest of the lecture, where neither the engine nor the scene can free it. Make it opaque ' +
+          "in the program that made it (in Blender, the Principled BSDF's Transmission at 0) and export again",
+      )
+      // and a texture read through coordinates past the fourth is a shader that doesn't compile, whoever shows the model
+      const fifth = glb({
+        meshes: [{ uvs: true, material: 0 }],
+        materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0, texCoord: 4 }, metallicFactor: 0 } }],
+        textures: [{ bytes: png(4, 4) }],
+      })
+      expect(await checkModel(fifth, 'glb', [], 'brought')).toMatch(/^the model's mesh .* \(TEXCOORD_4, a UV map; three\.js reads only TEXCOORD_0 to TEXCOORD_3\): unwrap it in the program that made it$/)
       // what fills the graphics card is refused as ever, saying only what to do with the file
       const large = glb({
         meshes: [{ uvs: true, material: 0 }],

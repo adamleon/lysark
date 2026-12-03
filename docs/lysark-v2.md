@@ -833,9 +833,12 @@ and video and audio are built (section 6).
   frame callbacks, timers, listeners on the window and the document, and elements directly in the
   head, the body and the stage's layers ([course-scenes.md](course-scenes.md), "What the check
   can't see"). Two ways to see more, each measured on the demo and the lectures before it lands.
-  First, timeouts by scene: the timer wrapper notes the scene that was active when a timeout was
-  set, and a run after that scene was put away counts whenever it comes, so a one-shot timeout a
-  scene leaves fails on every machine, not only when it runs out in the second the check watches.
+  First, timeouts by scene: the timer wrapper notes the scene whose code set a timeout, and a run
+  after that scene was put away counts whenever it comes, so a one-shot timeout a scene leaves
+  fails on every machine, not only when it runs out in the second the check watches. Which scene
+  that is, the scene manager says: not its active scene, which it sets only once a scene's
+  `build()` and `restore()` have run, but the scene it is building, bringing back or showing,
+  an async build's continuation included (the check goes one slide at a time, so there is one).
   Second, a wider net: elements in `<html>` beside the head and the body, listeners on any event
   target (`matchMedia(…)`, `visualViewport`, `document.fonts`), and observers. Waits for a scene
   that leaves one of these, or the author's yes.

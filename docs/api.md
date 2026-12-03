@@ -76,9 +76,9 @@ materials, textures in uniform arrays and structs, and those an object holds its
 keeps the CPU data as it did.
 
 From engine v2.22.0 `loadModel` reads a model a course's scene brings, a .glb or .stl imported
-with `?inline`, and the build checks every file a course's scene code imports: at most 5 MB,
-brought with `?inline` or `?raw`, never as an address (`?url`), a worker or a stylesheet; and
-what its code asks for as it runs, `import.meta.url`, a worker, `import()`
+with `?inline`, and the build checks every file a course's scene code imports, its own code too:
+at most 5 MB, brought with `?inline` or `?raw`, never as an address (`?url`), a worker or a
+stylesheet; and what its code asks for as it runs, `import.meta.url`, a worker, `import()`
 ([course-scenes.md](course-scenes.md), "Files a scene brings"). A minor tag: a name added, and a
 course's own scenes are new in this version, so no scene a course had before brings a file the
 build now refuses.
@@ -90,8 +90,8 @@ whose scene draws text into a texture ([course-scenes.md](course-scenes.md), "Wh
 leaves"). A scene stops what it starts in `serialize()` and starts it again in `restore()`, which
 the engine now calls each time the deck comes back to the scene, whatever `serialize()` returned
 (not after one that threw); before, it skipped `restore()` when that was `undefined`. A scene
-built but never shown (its build came after 20 s, or its objects couldn't be added) gets its
-`serialize()` once as it is dropped. A minor tag. `lysark check` isn't part of
+the deck drops (its build came after 20 s, it couldn't be set up, or its `restore()` threw) gets
+its `serialize()` once as it is dropped; the engine never calls a scene's `dispose()`. A minor tag. `lysark check` isn't part of
 `lysark/api`. A course's own scenes are new in this version, so no scene a course had before can
 fail the check, and the engine's own scenes always return their state, so they are restored as
 before. A lecture without a course's scene passes as before: the demo and the test and course

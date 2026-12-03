@@ -491,25 +491,26 @@ scene makes; size limits for a course scene's files; type-checking course code.
   the build), and `load` serves only what an import asked for (any file on disk could be read
   through lysark dev). `?raw` of a file that isn't UTF-8 is refused, and a stylesheet. The reason
   given for refusing `?url` was wrong: the single-file build inlines it, so it worked from disk;
-  the real one is that it is an address in dev and the editor and a `data:` URL only in the
-  lecture file. Decided on the way: a model a scene brings is checked for what loads offline and
-  fills the graphics card, not for how it would look on the stage (no metallic, see-through or
-  texture-coordinate refusal, no "material:" advice), as the scene's code owns its look (a
-  `brought` look in model-types.ts); its points must be numbers with no unit too; and
+  the real one is that it is an address in dev and a `data:` URL in the lecture file (and the
+  editor, which is a build too). Decided on the way: a model a scene brings is checked for what
+  loads offline and fills the graphics card, not for how it would look on the stage (no metallic,
+  blended or missing-texture-coordinate refusal, no "material:" advice), as the scene's code owns
+  its look (a `brought` look in model-types.ts); its points must be numbers with no unit too; and
   `loadModel` makes a mesh without a material, and an STL's, grey, with shadows, as a scene file's.
   Found on the way: once the parts scene's marker cast a shadow, `lysark check` failed every-scene
   on one texture. three.js 0.185's shadow map draws every caster with materials of its own, gives
-  them each caster's texture, but switches their shader only on a version change and keeps the
-  last texture when a caster has none, so the next scene's shadow loaded the swept texture again.
-  The engine now hears of those materials through `Object3D.prototype.onBeforeShadow` and frees
-  them before each sweep (src/scene/shadow-depths.ts), beside the point-shadow fix of part 3a.
+  them each caster's texture, but switches their shader only on a version change and keeps the last
+  texture when a caster has none, so the next scene's shadow loaded the swept texture again. The
+  engine now notes those materials as the renderer draws a shadow with them and frees them before
+  each sweep (src/scene/shadow-depths.ts), beside the point-shadow fix of part 3a.
 - What a review of part 3b's fixes found, fixed: a scene built but never shown (its build came
   after 20 s, or its objects couldn't be added) kept running what its build started; the engine
   now calls its `serialize()` once as it drops it. `lysark site` led a failed check with its first
   line, "slides stepped", when the verdict was what a scene left; `checkOffline` now gives the
   failing lines as `problems`, and site and `lysark check` lead with the first. The fan example
   turned fast after a key let go while it was put away (`start()` sets its speed). The docs said
-  top-level code goes unseen (what keeps running is seen, and belongs in `build()`), that a scene
+  top-level code goes unseen (what keeps running is seen when it runs in the second the check
+  watches, and belongs in `build()`), that a scene
   whose `serialize()` threw is built anew (it comes back as it was left), that a freed render
   target comes back with its picture (it comes back empty), and listed too little of what the
   check can't see: a one-shot timeout that runs out before the check's last slide, listeners on
@@ -532,6 +533,28 @@ scene makes; size limits for a course scene's files; type-checking course code.
   `node_modules`, so a copy of a course without the engine installed stops its build; every CI
   build of the test course is in an installed copy. A `lysark typecheck` command, and a type
   check in the course's CI, are proposals for the author.
+- What reviews of part 4's and part 3b's fixes found, fixed. `?inline` on the course's own code
+  gave the code, unchecked, not its bytes; it gives a `data:` URL now, as for any file. In
+  `lysark dev` a file brought with `?inline` or `?raw` was checked only as it was first imported;
+  it is checked again each time it loads. A link deeper in `lysark/scenes/` than its top hid the
+  code behind it from the check; every link in the course is followed now. The 5 MB limit didn't
+  hold for the course's own code; it does. `new Worker(…)` of a class of the code's own was
+  refused; a `?raw` file in UTF-16 was "not text" (the message now says to save it as UTF-8).
+  Two of the look checks a brought model skipped were not about looks: a transmission material
+  makes three.js keep a render target the size of the view for the rest of the page, which
+  nothing can free, and a texture on a coordinate set past the fourth gives a shader that doesn't
+  compile; both are refused for a brought model too. The shadow-map fix heard of the materials
+  through `Object3D.prototype.onBeforeShadow`, which a caster with its own (a batched mesh)
+  never calls; it now wraps the renderer's `renderBufferDirect`, which draws every shadow, and
+  a material whose `dispose()` throws no longer stops the others or the sweep. The check's
+  allowance for the shadow map's programs went with it: they are freed now, and the gates show
+  none left. A scene whose `restore()` throws is put away with its `serialize()` too; the
+  frozen-instance case of that rule is tested and documented; `dispose()`'s doc says the engine
+  never calls it. The check leads a deck that didn't start with the page's own error, and names
+  the file a "Failed to load resource" is about. The docs overclaimed what the check sees of
+  top-level timers (only those that run in the second it watches) and placed the one-shot
+  timeout's boundary too early; the timeouts-by-scene proposal named the active scene, which is
+  unset while a scene's `build()` and `restore()` run.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**

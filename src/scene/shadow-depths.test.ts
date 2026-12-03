@@ -3,40 +3,76 @@ import { describe, expect, it, vi } from 'vitest'
 import { freeShadowDepths, watchShadowDepths } from './shadow-depths'
 
 describe("the shadow map's own materials (three.js 0.185 keeps a scene's texture in them)", () => {
-  const renderer = {} as THREE.WebGLRenderer
+  /** a renderer as far as the watch needs one: its renderBufferDirect, which the shadow map draws every caster with */
+  const renderer = () => {
+    const drawn = vi.fn()
+    return { drawn, renderer: { renderBufferDirect: drawn } as unknown as THREE.WebGLRenderer }
+  }
   const camera = new THREE.PerspectiveCamera()
-  // as WebGLShadowMap calls it: the object drawn, and a group only for a mesh drawn in groups (@types/three says a scene and a group)
-  const shadow = (object: THREE.Object3D, depth: THREE.Material) =>
-    object.onBeforeShadow(renderer, object as THREE.Scene, camera, camera, new THREE.BufferGeometry(), depth, null as unknown as THREE.Group)
+  const geometry = new THREE.BufferGeometry()
+  // as WebGLShadowMap draws a caster: no scene (@types/three says a scene, and a geometry group)
+  const shadow = (on: THREE.WebGLRenderer, object: THREE.Object3D, material: THREE.Material) =>
+    on.renderBufferDirect(camera, null as unknown as THREE.Scene, geometry, material, object, null as unknown as THREE.GeometryGroup)
+  const disposed = (material: THREE.Material) => {
+    const freed = vi.fn()
+    material.addEventListener('dispose', freed)
+    return freed
+  }
 
-  it('are told to it as three draws a caster with one, and freed with no texture before the sweep', () => {
-    watchShadowDepths()
-    watchShadowDepths()
+  it('are told to it as the renderer draws a shadow with one, whatever the caster, and freed with no texture before the sweep', () => {
+    const { drawn, renderer: gl } = renderer()
+    watchShadowDepths(gl)
+    watchShadowDepths(gl)
     const texture = new THREE.Texture()
     const depth = new THREE.MeshDepthMaterial({ map: texture })
     const distance = new THREE.MeshDistanceMaterial()
-    const disposed = vi.fn()
-    depth.addEventListener('dispose', disposed)
-    distance.addEventListener('dispose', disposed)
+    const freed = [disposed(depth), disposed(distance)]
     const caster = new THREE.Mesh()
-    shadow(caster, depth)
-    shadow(caster, depth)
-    shadow(new THREE.Mesh(), distance)
-    // an object with an onBeforeShadow of its own: its own runs, and that object alone tells nothing
-    const own = vi.fn()
+    shadow(gl, caster, depth)
+    shadow(gl, caster, depth)
+    // a caster with an onBeforeShadow of its own, as three's BatchedMesh has, is drawn the same way
+    const batched = new THREE.BatchedMesh(1, 3, 3)
+    shadow(gl, batched, distance)
+    // each draw is the renderer's own, once, as it was asked for
+    expect(drawn).toHaveBeenCalledTimes(3)
+    expect(drawn.mock.calls[2]).toEqual([camera, null, geometry, distance, batched, null])
+
+    // not a caster's own depth material, which is the scene's and swept with it, nor what isn't a shadow's
+    const own = new THREE.MeshDepthMaterial({ map: texture })
     const custom = new THREE.Mesh()
-    custom.onBeforeShadow = own
-    const unseen = new THREE.MeshDepthMaterial()
-    shadow(custom, unseen)
-    expect(own).toHaveBeenCalledOnce()
+    custom.customDepthMaterial = own
+    shadow(gl, custom, own)
+    const blur = new THREE.ShaderMaterial()
+    shadow(gl, new THREE.Mesh(), blur)
+    const seen = new THREE.MeshDepthMaterial()
+    gl.renderBufferDirect(camera, new THREE.Scene(), geometry, seen, new THREE.Mesh(), null as unknown as THREE.GeometryGroup)
+    const untouched = [disposed(own), disposed(blur), disposed(seen)]
 
     freeShadowDepths()
-    expect(disposed).toHaveBeenCalledTimes(2)
+    expect(freed.map((f) => f.mock.calls.length)).toEqual([1, 1])
     expect(depth.map).toBeNull()
+    expect(untouched.map((f) => f.mock.calls.length)).toEqual([0, 0, 0])
+    expect(own.map).toBe(texture)
     // the texture is the scene's: the sweep frees it
     expect(texture.version).toBe(0)
     // each once: none since
     freeShadowDepths()
-    expect(disposed).toHaveBeenCalledTimes(2)
+    expect(freed.map((f) => f.mock.calls.length)).toEqual([1, 1])
+  })
+
+  it('frees each though one throws, says the first, and is clear after', () => {
+    const { renderer: gl } = renderer()
+    watchShadowDepths(gl)
+    const broken = new THREE.MeshDepthMaterial()
+    broken.dispose = () => {
+      throw new Error('lost context')
+    }
+    const after = new THREE.MeshDistanceMaterial()
+    const freed = disposed(after)
+    shadow(gl, new THREE.Mesh(), broken)
+    shadow(gl, new THREE.Mesh(), after)
+    expect(() => freeShadowDepths()).toThrow('lost context')
+    expect(freed).toHaveBeenCalledOnce()
+    expect(() => freeShadowDepths()).not.toThrow()
   })
 })

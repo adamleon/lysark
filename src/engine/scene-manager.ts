@@ -29,11 +29,13 @@ export const BUILD_TIMEOUT_MS = 20_000
 const failures = new WeakSet<Error>()
 
 /**
- * A scene built but never kept: its build() gave it after the deck had gone
- * on without it, or its objects couldn't be added. What its build() started
- * (a frame loop, a timer, a listener, an element) stops as when the deck
- * leaves a scene, with its serialize() (docs/course-scenes.md, "What else a
- * scene leaves"); nothing of it is on the GPU, as it was never drawn.
+ * A scene dropped, never to be shown: its build() gave it after the deck had
+ * gone on without it, or it couldn't be set up (its defaults filled in, its
+ * objects added), or its restore() threw as the deck came back to it. What
+ * its build() or restore() started (a frame loop, a timer, a listener, an
+ * element) stops as when the deck leaves a scene, with its serialize()
+ * (docs/course-scenes.md, "What else a scene leaves"); nothing of it is on
+ * the GPU, as it wasn't drawn since it was built or swept.
  */
 function putAwayDropped(sceneId: string, instance: SceneInstance | undefined): void {
   if (typeof instance?.serialize !== 'function') return
@@ -243,16 +245,22 @@ export class SceneManager {
     } catch (error) {
       failed(error)
     }
-    try {
-      this.layer.hide(instance.root)
-      // GPU-only sweep; the CPU graph is retained for near-instant re-entry (§4.1),
-      // and first what three.js itself never frees (a point light's shadow depth,
-      // and the shadow map's own materials, which keep the scene's textures)
-      freePointShadowDepths(instance.root, this.layer.renderer)
-      freeShadowDepths()
-      disposeSceneGraph(instance.root)
-    } catch (error) {
-      failed(error)
+    // out of the view, then a GPU-only sweep; the CPU graph is retained for near-instant
+    // re-entry (§4.1), and first what three.js itself never frees (a point light's shadow
+    // depth, and the shadow map's own materials, which keep the scene's textures). Each
+    // step is taken though one before it throws, so what can be freed is
+    const steps = [
+      () => this.layer.hide(instance.root),
+      () => freePointShadowDepths(instance.root, this.layer.renderer),
+      () => freeShadowDepths(),
+      () => disposeSceneGraph(instance.root),
+    ]
+    for (const step of steps) {
+      try {
+        step()
+      } catch (error) {
+        failed(error)
+      }
     }
     if (failure) throw failure
   }
@@ -339,6 +347,8 @@ export class SceneManager {
       try {
         if (this.saved.has(sceneId)) instance.restore(this.saved.get(sceneId))
       } catch (error) {
+        // never shown again: what restore() started before it threw stops
+        putAwayDropped(sceneId, instance)
         const failure = sceneFailure(sceneId, "couldn't be shown again", error)
         this.failed.set(sceneId, failure)
         throw failure

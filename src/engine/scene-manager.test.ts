@@ -210,6 +210,67 @@ describe("SceneManager: a scene that can't be put in place", () => {
     expect(putAway).toHaveBeenCalledOnce()
   })
 
+  it('keeps a scene whose build waits but comes in time, and never puts it away', async () => {
+    const { layer, channels, motion, container } = page()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const putAway = vi.fn(() => null)
+    const fan = scene('fan', putAway)
+    let finish!: () => void
+    const waits: SceneModule = { id: 'waits', build: () => new Promise((resolve) => (finish = () => resolve(fan.module.build() as never))) }
+    const manager = new SceneManager(layer, motion, { waits }, container as unknown as HTMLElement)
+    const shown = manager.transitionTo('waits')
+    await vi.advanceTimersByTimeAsync(BUILD_TIMEOUT_MS - 1)
+    finish()
+    const { binding } = await shown
+    expect(binding).not.toBeNull()
+    expect(channels).toEqual(new Set(['waits.a']))
+    await vi.advanceTimersByTimeAsync(BUILD_TIMEOUT_MS * 2)
+    expect(putAway).not.toHaveBeenCalled()
+  })
+
+  it("puts away a scene whose defaults can't be filled in, a frozen one", async () => {
+    const { layer, motion, container } = page()
+    const putAway = vi.fn(() => null)
+    const frozen = scene('frozen', putAway)
+    const built = frozen.module.build
+    frozen.module.build = () => Object.freeze(built() as SceneInstance)
+    const manager = new SceneManager(layer, motion, { frozen: frozen.module }, container as unknown as HTMLElement)
+    const failed = await manager.transitionTo('frozen').catch((error: Error) => error)
+    expect((failed as Error).message).toMatch(/^scene 'frozen' couldn't be built: /)
+    expect(putAway).toHaveBeenCalledOnce()
+  })
+
+  it('puts away a scene whose restore() throws, so what it started before it threw stops', async () => {
+    const { layer, motion, container } = page()
+    // a fan whose restore() starts its loop and then reads state it never kept
+    let running = 0
+    const fan = scene('fan', () => {
+      running--
+      return undefined
+    })
+    const built = fan.module.build
+    fan.module.build = () => {
+      const instance = built() as SceneInstance
+      running++
+      instance.restore = (state) => {
+        running++
+        void (state as { angle: number }).angle
+      }
+      return instance
+    }
+    const manager = new SceneManager(layer, motion, { fan: fan.module }, container as unknown as HTMLElement)
+    await manager.transitionTo('fan')
+    await manager.transitionTo(undefined)
+    expect(running).toBe(0)
+    const failed = await manager.transitionTo('fan').catch((error: Error) => error)
+    expect((failed as Error).message).toMatch(/^scene 'fan' couldn't be shown again: TypeError/)
+    expect(running).toBe(0)
+    // and not again: the scene fails at once from then on
+    await manager.transitionTo(undefined)
+    await manager.transitionTo('fan').catch(() => undefined)
+    expect(running).toBe(0)
+  })
+
   it("puts away a scene whose objects can't be added to it, and says so if that fails too", async () => {
     const { layer, motion, container } = page()
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)

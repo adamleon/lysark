@@ -1,5 +1,5 @@
 import { normalizePath, type Plugin } from 'vite'
-import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync, type Dirent } from 'node:fs'
 import { join, relative } from 'node:path'
 import { megabytes, MODEL_MAX_BYTES, modelFormat } from './src/compiler/model-types'
 import { checkModel } from './src/scene/model-check'
@@ -227,10 +227,11 @@ const SEE = '(docs/course-scenes.md, "Files a scene brings")'
  * (`?raw`, for a text file) or its bytes as a data: URL (`?inline`), at most
  * 5 MB, as a scene file's model (MODEL_MAX_BYTES). Not as an address (`?url`,
  * or a plain import of a file that isn't code), which is the dev server's in
- * lysark dev and the editor and a data: URL only in the lecture file, and
- * which loadModel doesn't read; not as a worker, which a lecture file opened
- * from disk can't start; and not as a stylesheet, whose rules would hold on
- * every slide. `resolved` is the import as Vite resolved it, a path with its
+ * lysark dev and a data: URL in the lecture file (and in the editor for a
+ * file in lysark/ or an image), so the scene would run one way in dev and
+ * another in the lecture file, and which loadModel reads only as a data: URL;
+ * not as a worker, which a lecture file opened from disk can't start; and not
+ * as a stylesheet, whose rules would hold on every slide. `resolved` is the import as Vite resolved it, a path with its
  * query; `importer` the scene's file that imports it, both absolute; `shown`
  * names a file as the course has it, from its folder.
  */
@@ -246,8 +247,8 @@ export function sceneImportProblem(resolved: string, importer: string, shown: (f
   }
   if (asked.has('url')) {
     return (
-      `${imports} as an address (?url), which is the dev server's in lysark dev and the editor and a data: URL only in the ` +
-      `lecture file, so the scene would run differently in each (loadModel reads only a data: URL): ${how} ${SEE}`
+      `${imports} as an address (?url), which is the dev server's in lysark dev and a data: URL in the lecture file, so the ` +
+      `scene would run one way in dev and another in the lecture file (loadModel reads only a data: URL): ${how} ${SEE}`
     )
   }
   const brought = asked.has('raw') || asked.has('inline')
@@ -263,20 +264,27 @@ export function sceneImportProblem(resolved: string, importer: string, shown: (f
   }
   if (!brought && !/\.json$/i.test(path)) {
     return (
-      `${imports}, which isn't code, without ?inline or ?raw: Vite makes such a file an address in lysark dev and the editor ` +
-      `and a data: URL only in the lecture file, or doesn't read it at all: ${how} ${SEE}`
+      `${imports}, which isn't code, without ?inline or ?raw: Vite makes such a file the dev server's address in lysark dev ` +
+      `and a data: URL in the lecture file, or doesn't read it at all: ${how} ${SEE}`
     )
   }
   const bytes = statSync(path).size
   if (bytes > MODEL_MAX_BYTES) {
     return `${imports}, which is ${megabytes(bytes)} MB: a file a scene brings may be at most ${MODEL_MAX_BYTES / 1e6} MB, as a scene file's model ${SEE}`
   }
-  // Vite reads it as UTF-8, which would break a binary file's bytes
+  // Vite reads it as UTF-8, which would break a binary file's bytes, and text in another
+  // encoding: UTF-16, as Windows PowerShell 5.1's > and Out-File write, or Windows-1252
   if (asked.has('raw')) {
+    const bytes = readFileSync(path)
     try {
-      new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(path))
+      new TextDecoder('utf-8', { fatal: true }).decode(bytes)
     } catch {
-      return `${imports} as text (?raw), but it isn't text: bring a binary file with ?inline and take its bytes from the data: URL ${SEE}`
+      const utf16 = (bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff)
+      return (
+        `${imports} as text (?raw), but it ${utf16 ? 'is UTF-16 text (as Windows PowerShell writes it)' : "isn't UTF-8"}, ` +
+        `and Vite reads ?raw as UTF-8: save a text file (a URDF, an OBJ, an SVG) as UTF-8, or bring a binary file with ?inline ` +
+        `and take its bytes from the data: URL ${SEE}`
+      )
     }
   }
   return null
@@ -287,6 +295,39 @@ type Node = { type: string; [key: string]: unknown }
 
 const isNode = (value: unknown): value is Node => typeof value === 'object' && value !== null && typeof (value as Node).type === 'string'
 
+/** the names the page's global object goes by */
+const GLOBALS = new Set(['self', 'window', 'globalThis'])
+
+/**
+ * every name a program binds, in any scope: what it imports, declares (a
+ * class, a function, a variable) or takes as a parameter. A name bound
+ * anywhere counts as bound everywhere, which can only miss a worker, never
+ * refuse a file's own class
+ */
+function boundNames(program: Node): Set<string> {
+  const names = new Set<string>()
+  const bind = (pattern: unknown): void => {
+    if (!isNode(pattern)) return
+    if (pattern.type === 'Identifier') names.add(pattern.name as string)
+    else if (pattern.type === 'ObjectPattern') for (const property of pattern.properties as Node[]) bind(property.type === 'RestElement' ? property.argument : property.value)
+    else if (pattern.type === 'ArrayPattern') for (const element of pattern.elements as unknown[]) bind(element)
+    else if (pattern.type === 'RestElement') bind(pattern.argument)
+    else if (pattern.type === 'AssignmentPattern') bind(pattern.left)
+  }
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) return value.forEach(visit)
+    if (!isNode(value)) return
+    if (/^Import(Default|Namespace)?Specifier$/.test(value.type)) bind(value.local)
+    if (/^(Class|Function)(Declaration|Expression)$/.test(value.type)) bind(value.id)
+    if (value.type === 'VariableDeclarator') bind(value.id)
+    if (/Function/.test(value.type) && Array.isArray(value.params)) for (const param of value.params) bind(param)
+    if (value.type === 'CatchClause') bind(value.param)
+    for (const [key, child] of Object.entries(value)) if (key !== 'type' && typeof child === 'object' && child !== null) visit(child)
+  }
+  visit(program)
+  return names
+}
+
 /** a member's name, `url` in `import.meta.url` or `Worker` in `self.Worker` */
 function memberName(node: Node): string | undefined {
   const property = node.property as Node
@@ -296,30 +337,45 @@ function memberName(node: Node): string | undefined {
 }
 
 /**
- * What in a course's scene code, as JavaScript, asks for a file at run time,
- * or null: the parts of a scene's code no import shows the build
- * (docs/course-scenes.md, "Files a scene brings"). import.meta.url makes a
- * file's address (Vite brings the file it names with no check); a worker
- * loads its code from a file of its own; import() loads code as the scene
- * runs, which the lecture file never does (spec §9); and an import from the
+ * What in a course's scene code, as JavaScript, asks for a file as it runs,
+ * or null (docs/course-scenes.md, "Files a scene brings"). import.meta.url
+ * makes a file's address (Vite brings the file it names with no check); a
+ * worker (the page's own Worker, not a class of the file's) loads its code
+ * from a file of its own; import() loads code as the scene runs in lysark
+ * dev, while the lecture file holds a named one's code from the start and
+ * can't load one whose name is computed (spec §9); and an import from the
  * network, which lysark dev loads, needs the network. Each is said as what
  * follows the file's name.
  */
 export function sceneCodeProblem(program: Node): string | null {
   const how = 'import the file with ?inline (its bytes, as a data: URL) or ?raw (its text)'
+  const bound = boundNames(program)
+  // the page's own: a Worker the file names itself (a class, an import) is its own, and so is a self it declares
+  const page = (name: string | undefined) => name !== undefined && !bound.has(name)
   const check = (node: Node): string | null => {
     if (node.type === 'MemberExpression' && isNode(node.object) && node.object.type === 'MetaProperty' && memberName(node) === 'url') {
-      return `uses import.meta.url, a file's address, which is the dev server's in lysark dev and a data: URL only in the lecture file, and never checked: ${how}`
+      return `uses import.meta.url, a file's address, which is the dev server's in lysark dev and a data: URL in the lecture file, and never checked: ${how}`
     }
     if (node.type === 'NewExpression' && isNode(node.callee)) {
       const callee = node.callee
-      const name = callee.type === 'Identifier' ? (callee.name as string) : callee.type === 'MemberExpression' ? memberName(callee) : undefined
+      const object = callee.object as Node | undefined
+      // Worker, or self.Worker, window.Worker, globalThis.Worker: not a library's, whose files the build makes beside the page
+      const name =
+        callee.type === 'Identifier' && page(callee.name as string)
+          ? (callee.name as string)
+          : callee.type === 'MemberExpression' && isNode(object) && object.type === 'Identifier' && GLOBALS.has(object.name as string) && page(object.name as string)
+            ? memberName(callee)
+            : undefined
       if (name === 'Worker' || name === 'SharedWorker') {
         return `starts a worker (new ${name}), which loads its code from a file of its own, and a lecture file opened from disk can't start one: a scene's code runs in the page`
       }
     }
     if (node.type === 'ImportExpression') {
-      return `imports code as it runs (import()), which a lecture file opened from disk can't: import it at the top, with import … from`
+      return (
+        'imports code as it runs (import()), which runs one way in lysark dev and another in the lecture file: there the build ' +
+        "puts a named file's code in the page, to run as it opens, and one whose name is computed can't be loaded from disk: " +
+        'import it at the top, with import … from'
+      )
     }
     const source = node.source
     if (/^(Import|ExportNamed|ExportAll)Declaration$/.test(node.type) && isNode(source) && typeof source.value === 'string' && NETWORK.test(source.value)) {
@@ -447,33 +503,56 @@ interface Place {
 }
 
 /**
- * Where a course's code is: its folder, `lysark/scenes/`, and each entry
- * directly in it, each as given and as it really is. Vite's ids are real
- * paths, so a course reached through a link (a Windows junction, a short
- * 8.3 name) or a link in lysark/scenes, which counts as what it links to
- * (courseScenes), would otherwise match nothing. The longest first, so a
- * file is in the place nearest it.
+ * Where a course's code is: its folder, `lysark/scenes/`, and each link in
+ * the course at any depth (but in node_modules or a folder whose name starts
+ * with a dot), each as given and as it really is. Vite's ids are real paths,
+ * so a course reached through a link (a Windows junction, a short 8.3 name)
+ * or a link in it, which counts as what it links to (courseScenes), would
+ * otherwise match nothing. The longest first, so a file is in the place
+ * nearest it.
  */
 function coursePlaces(courseRoot: string): Place[] {
-  const folder = join(courseRoot, COURSE_SCENE_FOLDER)
+  const folder = comparable(join(courseRoot, COURSE_SCENE_FOLDER))
   const places: Place[] = []
-  const add = (path: string, scenes: boolean, file: boolean) => {
-    let real = path
+  const real = (path: string) => {
     try {
-      real = realpathSync.native(path)
+      return realpathSync.native(path)
     } catch {
       // not there: as given
-    }
-    for (const id of new Set([comparable(path), comparable(real)])) places.push({ id, path: normalizePath(path), scenes, file })
-  }
-  add(courseRoot, false, false)
-  add(folder, true, false)
-  if (existsSync(folder)) {
-    for (const name of readdirSync(folder)) {
-      const kind = statSync(join(folder, name), { throwIfNoEntry: false })
-      if (kind) add(join(folder, name), true, kind.isFile())
+      return path
     }
   }
+  const inScenes = (path: string) => comparable(path) === folder || comparable(path).startsWith(`${folder}/`)
+  const add = (path: string, file: boolean) => {
+    for (const id of new Set([comparable(path), comparable(real(path))])) places.push({ id, path: normalizePath(path), scenes: inScenes(path), file })
+  }
+  add(courseRoot, false)
+  add(join(courseRoot, COURSE_SCENE_FOLDER), false)
+  // each folder once, by what it really is: a link back into the course, or a loop, ends
+  const seen = new Set<string>()
+  const walk = (dir: string) => {
+    const id = comparable(real(dir))
+    if (seen.has(id)) return
+    seen.add(id)
+    let entries: Dirent[]
+    try {
+      entries = readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue
+      const path = join(dir, entry.name)
+      // a symbolic link, or a Windows junction, which Node says is one too
+      if (entry.isSymbolicLink()) {
+        const kind = statSync(path, { throwIfNoEntry: false })
+        if (!kind) continue
+        add(path, kind.isFile())
+        if (kind.isDirectory()) walk(path)
+      } else if (entry.isDirectory()) walk(path)
+    }
+  }
+  walk(courseRoot)
   return places.sort((a, b) => b.id.length - a.id.length)
 }
 
@@ -533,8 +612,24 @@ export function sceneFilesPlugin({ courseRoot }: { courseRoot: string }): Plugin
     const id = comparable(file)
     return at(id) !== undefined && !id.includes('/node_modules/')
   }
-  /** the files resolveId made a module of, which load serves, and no other */
-  const inlined = new Set<string>()
+  /**
+   * the files scene code brings (?inline, ?raw), each with the scene file that
+   * imports it: checked again each time it is loaded, as lysark dev loads one
+   * again when it changes without resolving its import again. Load serves only
+   * the ?inline ones, and no other file
+   */
+  const inlined = new Map<string, string>()
+  const raw = new Map<string, string>()
+  /** what is wrong with a file scene code brings with ?inline, as it is now: sceneImportProblem's, and a model's as a scene file's */
+  const inlineProblem = async (path: string, from: string) => {
+    const problem = sceneImportProblem(`${path}?inline`, from, shown)
+    if (problem) return problem
+    const format = modelFormat(path)
+    if (!format) return null
+    const bytes = readFileSync(path)
+    const model = await checkModel(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), format, [], 'brought')
+    return model ? `${shown(from)} imports ${shown(path)}: ${model} ${SEE}` : null
+  }
 
   return [
     {
@@ -554,32 +649,40 @@ export function sceneFilesPlugin({ courseRoot }: { courseRoot: string }): Plugin
               `or ?raw ${SEE}`,
           )
         }
+        // a model brought with ?inline is checked as load serves it, below
         const problem = sceneImportProblem(target.id, from, shown)
         if (problem) return this.error(problem)
         const [path, query = ''] = target.id.split('?')
         const asked = new URLSearchParams(query)
+        if (asked.has('raw')) raw.set(path, from)
         if (!asked.has('inline')) {
-          // the course's own code, whose imports are a scene's too
-          if (CODE.test(path) && !asked.has('raw') && ownCode(path)) reached.add(comparable(path))
+          // the course's own code, whose imports are a scene's too, and which counts as a file it brings
+          if (CODE.test(path) && !asked.has('raw') && ownCode(path)) {
+            const bytes = statSync(path, { throwIfNoEntry: false })?.size ?? 0
+            if (bytes > MODEL_MAX_BYTES) {
+              return this.error(
+                `${shown(from)} imports ${shown(path)}, which is ${megabytes(bytes)} MB: a file of the course's a scene imports, ` +
+                  `its code too, may be at most ${MODEL_MAX_BYTES / 1e6} MB, as a scene file's model ${SEE}`,
+              )
+            }
+            reached.add(comparable(path))
+          }
           return target
         }
-        if (CODE.test(path)) return target
-        const format = modelFormat(path)
-        if (format) {
-          const bytes = readFileSync(path)
-          const model = await checkModel(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), format, [], 'brought')
-          if (model) return this.error(`${shown(from)} imports ${shown(path)}: ${model} ${SEE}`)
-        }
-        inlined.add(path)
+        // any file, code too: its bytes, which never run
+        inlined.set(path, from)
         return `${INLINE}${path}${INLINE_END}`
       },
 
-      load(id) {
+      async load(id) {
         if (!id.startsWith(INLINE) || !id.endsWith(INLINE_END)) return null
         const path = id.slice(INLINE.length, -INLINE_END.length)
         // only what an import of scene code asked for: not a file anyone names in an address to lysark dev
-        if (!inlined.has(path)) return null
+        const from = inlined.get(path)
+        if (from === undefined) return null
         this.addWatchFile(path)
+        const problem = await inlineProblem(path, from)
+        if (problem) return this.error(problem)
         const type = INLINE_TYPES[(path.match(/\.[^./\\]+$/)?.[0] ?? '').toLowerCase()] ?? 'application/octet-stream'
         return `export default ${JSON.stringify(`data:${type};base64,${readFileSync(path).toString('base64')}`)}`
       },
@@ -590,6 +693,13 @@ export function sceneFilesPlugin({ courseRoot }: { courseRoot: string }): Plugin
       transform(code, id) {
         const [path, query = ''] = id.split('?')
         const asked = new URLSearchParams(query)
+        // a file brought as text, checked again as Vite loads it again (lysark dev, after a change)
+        const from = asked.has('raw') ? raw.get(path) : undefined
+        if (from !== undefined) {
+          const problem = sceneImportProblem(`${path}?raw`, from, shown)
+          if (problem) this.error(problem)
+          return null
+        }
         if (id.startsWith('\0') || !CODE.test(path) || asked.has('raw') || asked.has('inline') || asked.has('url')) return null
         if (!sceneCode(path)) return null
         const problem = sceneCodeProblem(this.parse(code) as unknown as Node)

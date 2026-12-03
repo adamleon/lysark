@@ -45,7 +45,7 @@ export class SceneLayer {
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = THREE.PCFShadowMap
     // so the scene manager can free the materials the shadow map draws with, which hold a scene's textures
-    watchShadowDepths()
+    watchShadowDepths(this.renderer)
     container.appendChild(this.renderer.domElement)
 
     this.scene = new THREE.Scene()

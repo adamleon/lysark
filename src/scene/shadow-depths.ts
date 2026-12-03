@@ -12,38 +12,59 @@ import * as THREE from 'three'
  * GPU again after the sweep freed it, for good: lysark check found one texture
  * left after the test course's parts scene, whose model casts a shadow.
  *
- * three hands each to the object it draws, as onBeforeShadow's depthMaterial:
- * watchShadowDepths has every object tell this module, but one with an
- * onBeforeShadow of its own, which runs as ever. freeShadowDepths, just before
- * the sweep, frees them, and three builds each afresh at the next shadow it
- * draws, with no texture.
+ * The shadow map draws every caster through the renderer's renderBufferDirect
+ * with no scene (null), whatever the caster: watchShadowDepths has the
+ * renderer tell this module each depth or distance material it draws one with
+ * there, but a caster's own (`customDepthMaterial`, `customDistanceMaterial`),
+ * which are the scene's and swept with it. freeShadowDepths, just before the
+ * sweep, frees them, and three builds each afresh at the next shadow it draws,
+ * with no texture.
  */
 const depths = new Set<THREE.Material>()
-let watching = false
+const watched = new WeakSet<THREE.WebGLRenderer>()
 
-/** has three.js tell this module each material its shadow map draws a caster with (once; the scene layer calls it) */
-export function watchShadowDepths(): void {
-  if (watching) return
-  watching = true
-  const before = THREE.Object3D.prototype.onBeforeShadow
-  THREE.Object3D.prototype.onBeforeShadow = function (this: THREE.Object3D, ...args: Parameters<THREE.Object3D['onBeforeShadow']>) {
-    depths.add(args[5])
-    before.apply(this, args)
+const isShadowDepth = (material: THREE.Material) =>
+  (material as THREE.MeshDepthMaterial).isMeshDepthMaterial === true || (material as THREE.MeshDistanceMaterial).isMeshDistanceMaterial === true
+
+/** has the renderer tell this module each material its shadow map draws a caster with (once for each; the scene layer calls it) */
+export function watchShadowDepths(renderer: THREE.WebGLRenderer): void {
+  if (watched.has(renderer)) return
+  watched.add(renderer)
+  const draw = renderer.renderBufferDirect
+  renderer.renderBufferDirect = function (this: THREE.WebGLRenderer, ...args: Parameters<THREE.WebGLRenderer['renderBufferDirect']>) {
+    const [, scene, , material, object] = args
+    // the shadow map's draws have no scene; the main pass, and a scene of the engine's, give theirs
+    if (scene === null && isShadowDepth(material) && material !== object.customDepthMaterial && material !== object.customDistanceMaterial) {
+      depths.add(material)
+    }
+    draw.apply(this, args)
   }
 }
 
 /**
  * frees the materials the shadow map has drawn casters with since it last ran,
  * and lets go of the textures they were given: the scene manager calls it just
- * before the sweep (src/engine/scene-manager.ts)
+ * before the sweep (src/engine/scene-manager.ts). Each is freed though one
+ * before it throws, and the first error is thrown after
  */
 export function freeShadowDepths(): void {
-  for (const material of depths) {
-    const depth = material as THREE.MeshDepthMaterial
-    depth.map = null
-    depth.alphaMap = null
-    depth.displacementMap = null
-    material.dispose()
+  let first: unknown
+  let threw = false
+  try {
+    for (const material of depths) {
+      try {
+        const depth = material as THREE.MeshDepthMaterial
+        depth.map = null
+        depth.alphaMap = null
+        depth.displacementMap = null
+        material.dispose()
+      } catch (error) {
+        if (!threw) first = error
+        threw = true
+      }
+    }
+  } finally {
+    depths.clear()
   }
-  depths.clear()
+  if (threw) throw first
 }

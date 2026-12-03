@@ -55,8 +55,10 @@ export const MIN_MODEL_METRES = 0.001
  * chooses between the two. And `brought`, a model a course's scene brings and
  * reads with loadModel (docs/course-scenes.md, "Files a scene brings"): the
  * file's own look, as with `file`, but the scene's code owns it, so only what
- * stops the file loading offline or overfills the graphics card is refused,
- * not how it would look on the stage, and no message speaks of a material: line.
+ * stops the file loading offline, overfills the graphics card or leaves
+ * something on it (a see-through material's transmission), or makes a shader
+ * that doesn't compile (texture coordinates past the fourth) is refused, not
+ * how it would look on the stage, and no message speaks of a material: line.
  */
 export type ModelLook = 'file' | 'preset' | 'default' | 'brought'
 
@@ -747,6 +749,18 @@ function ownLookProblem(
     if (missing) return `the model's material ${name} uses a texture the file doesn't have: export it again`
     coordinates.push(read)
     const extensions = asJson(material?.extensions) ?? {}
+    // transmission is more than a look: three.js draws it from a picture of the stage behind it, a render
+    // target the size of the canvas it keeps for the page (WebGLRenderer's transmission pass, by scene and
+    // camera), which neither the sweep nor the scene's code can reach. GLTFLoader gives the material the
+    // file's transmissionFactor, and three makes that pass for any above 0
+    const transmission = asJson(extensions.KHR_materials_transmission)
+    if (brought && transmission !== undefined && Number(transmission.transmissionFactor ?? 0) > 0) {
+      return (
+        `the model's material ${name} is see-through (KHR_materials_transmission): three.js draws it from a picture of the stage ` +
+        `behind it, which stays on the graphics card for the rest of the lecture, where neither the engine nor the scene can free it. ` +
+        `Make it opaque in the program that made it (in Blender, the Principled BSDF's Transmission at 0) and export again`
+      )
+    }
     // what follows is how it would look on the stage, which a course's scene's code decides itself
     if (brought) continue
     if (material?.alphaMode === 'BLEND') {
@@ -785,11 +799,14 @@ function ownLookProblem(
       if (!isIndex(index, materials.length)) return notGlb
       const attributes = asJson(primitive?.attributes) ?? {}
       for (const n of coordinates[index]) {
-        // GLTFLoader reads TEXCOORD_0 to TEXCOORD_3
-        if (!brought && (!isIndex(n, 4) || attributes[`TEXCOORD_${n}`] === undefined)) {
+        // GLTFLoader reads TEXCOORD_0 to TEXCOORD_3, and three.js's shaders have only those: a texture read
+        // through another, or through one that isn't a whole number, is a shader that doesn't compile,
+        // whoever's code shows the model. A missing one of the four reads as 0: how it looks, which a course's
+        // scene's code decides
+        if (!isIndex(n, 4) || (!brought && attributes[`TEXCOORD_${n}`] === undefined)) {
           return (
-            `the model's mesh ${itemName(item, k)} has a texture but not the texture coordinates it uses (TEXCOORD_${String(n)}, a UV map): ` +
-            `unwrap it in the program that made it, or write a colour such as material: grey`
+            `the model's mesh ${itemName(item, k)} has a texture but not the texture coordinates it uses (TEXCOORD_${String(n)}, a UV map` +
+            `${isIndex(n, 4) ? '' : '; three.js reads only TEXCOORD_0 to TEXCOORD_3'}): unwrap it in the program that made it${orColour('grey')}`
           )
         }
       }

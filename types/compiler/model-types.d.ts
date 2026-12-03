@@ -48,8 +48,10 @@ export declare const MIN_MODEL_METRES = 0.001;
  * chooses between the two. And `brought`, a model a course's scene brings and
  * reads with loadModel (docs/course-scenes.md, "Files a scene brings"): the
  * file's own look, as with `file`, but the scene's code owns it, so only what
- * stops the file loading offline or overfills the graphics card is refused,
- * not how it would look on the stage, and no message speaks of a material: line.
+ * stops the file loading offline, overfills the graphics card or leaves
+ * something on it (a see-through material's transmission), or makes a shader
+ * that doesn't compile (texture coordinates past the fourth) is refused, not
+ * how it would look on the stage, and no message speaks of a material: line.
  */
 export type ModelLook = 'file' | 'preset' | 'default' | 'brought';
 /** what the look checks read: the file's own materials and textures */

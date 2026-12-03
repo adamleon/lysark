@@ -15,13 +15,6 @@ import { launchChromium } from './browser.mjs'
 const MIN_KATEX_FACES = 16
 
 /**
- * the shader programs three.js keeps for the page once a scene has had
- * shadows: its shadow map draws with its own two materials, which it makes
- * once and never frees (WebGLShadowMap.js), so they aren't a scene's
- */
-const SHADOW_PROGRAMS = ['MeshDepthMaterial', 'MeshDistanceMaterial']
-
-/**
  * what three.js says when a second copy of it runs in the page: a course scene
  * that got a three.js of its own (docs/course-scenes.md), whose objects the
  * engine's renderer doesn't know. It warns rather than throws
@@ -116,12 +109,14 @@ function watchPage() {
   }
   // a timer's run counts if it is an interval's, whenever it was set, or a timeout's set
   // once the deck had started, not one the page's own code set as it loaded. So what the
-  // page had then is out of the count but for what keeps running: an interval, a timeout
-  // that sets itself again (each time after the start), and a frame loop (every frame
-  // callback counts), which run on the last slide without a scene as on every other, and
-  // fail the check (docs/course-scenes.md, "What the check can't see"). A one-shot timeout
-  // is seen only while it waits, or runs in the second the check watches: one a scene
-  // leaves that runs out before the check reaches its last slide without a scene isn't.
+  // page had then is out of the count but for what runs in the second the check watches: a
+  // frame loop (every frame callback counts) always, and an interval, or a timeout that sets
+  // itself again, when it runs then; an interval alive at the start isn't counted as alive,
+  // and a timeout that sets itself again waits in the count only once it has set itself again
+  // since the start (docs/course-scenes.md, "What the check can't see"). A one-shot timeout is
+  // seen only while it waits, or runs, in that second, which begins once the last slide
+  // without a scene is shown and the frame loop has stopped: one a scene leaves that runs out
+  // before then isn't.
   // The handler is given the `this` the browser gives the timer's. One given as a string
   // runs uncounted, and its timeout isn't known to wait (when it has run can't be seen);
   // its interval is still known to be alive
@@ -376,7 +371,10 @@ export async function checkOffline(file) {
   try {
     const page = await browser.newPage()
     page.on('console', (msg) => {
-      if (msg.type() === 'error') consoleErrors.push(msg.text())
+      // a file the page couldn't load: Chromium's message doesn't name it, its location does
+      const where = msg.location()?.url
+      const missing = msg.type() === 'error' && /^Failed to load resource/.test(msg.text()) && where && where !== fileUrl
+      if (msg.type() === 'error') consoleErrors.push(missing ? `${msg.text()} (${where})` : msg.text())
       if (msg.type() === 'warning' && SECOND_THREE.test(msg.text())) secondThree.push(msg.text())
     })
     page.on('pageerror', (err) => pageErrors.push(err.message))
@@ -403,14 +401,21 @@ export async function checkOffline(file) {
       await page.goto(fileUrl, { waitUntil: 'load' })
       await page.waitForFunction(() => !!window.__lysark, null, { timeout: 15000 })
     } catch (err) {
-      // report what the page itself said, not just the timeout
+      // report what the page itself said, not just the timeout: the problem it leads with is the page's own
+      const timeout = String(err.message).split('\n')[0]
       const lines = [
-        `deck did not start: ${String(err.message).split('\n')[0]}`,
+        `deck did not start: ${timeout}`,
         ...pageErrors.map((e) => `  pageerror: ${e}`),
         ...consoleErrors.map((e) => `  console.error: ${e}`),
         ...requests.map((r) => `  request: ${r}`),
       ]
-      return { ok: false, lines, problems: lines.map((line) => line.trim()) }
+      const problems = [
+        `deck did not start: ${pageErrors[0] ?? consoleErrors[0] ?? timeout}`,
+        ...pageErrors.map((e) => `pageerror: ${e}`),
+        ...consoleErrors.map((e) => `console.error: ${e}`),
+        ...requests.map((r) => `request: ${r}`),
+      ]
+      return { ok: false, lines, problems }
     }
 
     // step through every slide so scene builds/boundaries/scene-less all execute —
@@ -512,20 +517,19 @@ export async function checkOffline(file) {
           lut: lut !== undefined && renderer.properties.has(lut) ? 1 : 0,
         }
       })
-      // the shader programs a scene left: those now that weren't there before the first scene,
-      // but for the shadow map's own, which three.js keeps for the page (WebGLShadowMap.js)
-      const left = [...now.programs]
+      // the shader programs a scene left: those now that weren't there before the first scene. The
+      // shadow map's own materials are freed before each sweep too (src/scene/shadow-depths.ts), and
+      // their programs with them
+      const programsLeft = [...now.programs]
       for (const type of start?.programs ?? []) {
-        const at = left.indexOf(type)
-        if (at >= 0) left.splice(at, 1)
+        const at = programsLeft.indexOf(type)
+        if (at >= 0) programsLeft.splice(at, 1)
       }
-      const shadows = left.filter((type) => SHADOW_PROGRAMS.includes(type)).length
-      const programsLeft = left.filter((type) => !SHADOW_PROGRAMS.includes(type))
       const memorySame = start !== undefined && now.geometries === start.geometries && now.textures === start.textures + lut
       const was = start ? `${start.geometries} geometries, ${start.textures} textures, ${start.programs.length} shader programs` : 'not recorded'
       // the WebGL objects alive now that weren't before the first scene, of each kind, but for
-      // three.js's own lighting table and the shadow map's programs, which the line above names
-      const allowed = { textures: lut, programs: shadows }
+      // three.js's own lighting table, which the line above names
+      const allowed = { textures: lut }
       const glLeft = Object.fromEntries(
         Object.entries(now.gl ?? {}).map(([kind, n]) => [kind, Math.max(0, n - (start?.gl?.[kind] ?? 0) - (allowed[kind] ?? 0))]),
       )
@@ -533,8 +537,7 @@ export async function checkOffline(file) {
       const memory =
         `GPU memory on slide ${slide + 1} (no scene), after every scene: ${now.geometries} geometries, ${now.textures} textures, ` +
         `${now.programs.length} shader programs (before the first scene: ${was}` +
-        `${lut ? "; three.js's own lighting table since: 1 texture" : ''}` +
-        `${shadows ? `; the shadow map's own programs since: ${shadows}` : ''})` +
+        `${lut ? "; three.js's own lighting table since: 1 texture" : ''})` +
         `${memorySame ? '' : ' — a scene left GPU memory behind'}` +
         `${programsLeft.length ? ` — scenes left shader programs behind: ${programsLeft.join(', ')}` : ''}`
       const objects =
