@@ -241,6 +241,21 @@ agent trying to refute it, found nothing wrong in the runtime or the compiler's 
 - docs: the type-check proposal's sizes (35 MB, not 28), the channel-name proposal put back in
   the list below (it went with the anchor bullet), and three wrong pointers.
 
+**Engine v2.19.0 (2026-12-03)**, on the author's "Tag and push as you feel": step 15's last
+parts, the step 13 and 14 proposals and step 16. Engine CI passed on the release commit
+4764a4d (run 47015669134). The extension stays 0.4.4, and the course stays on v2.14.1 until the
+author moves it. What moving it changes was checked on a copy of the course: Baneplanlegging
+builds with v2.19.0 (36 KB larger, 4,294,782 bytes) and passes `lysark check`, which now also
+finds both its scenes as described. Its PDF, made twice with each engine, is the same on the
+text slides. Pages 3 and 4 (the `bane` and `ptp` slider slides) now show the robot settled at
+`from`: v2.14.1's export photographed them before the slide was entered, with the robot and the
+camera still moving, and they differed between its own runs by 2-2.5 %; with v2.19.0 they
+vary by 0.003 %. Pages 11 to 14, the four profile slides (`kubisk` to `femteordens`, looping
+trajectories), differ between the engines by about as much as each engine's runs differ from
+each other (0.1-0.9 %, the open question about a looping trajectory's picture): the curve's
+marker, which now shows time, sits near the start of a leg in either picture. Page 15
+(`sammenligning`) is the same with both.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
