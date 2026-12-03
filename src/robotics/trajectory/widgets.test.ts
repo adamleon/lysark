@@ -107,4 +107,17 @@ describe("the trajectory's widgets", () => {
     expect(solid).toEqual([0, 0, 1, 0, 0])
     feature.start!({ slide: slide(), scene: null, boundary: false, now: 0 }) // and nothing to show it in
   })
+
+  it("title the comparison with the slide's label, or with the quantity shown", () => {
+    const { build } = setup()
+    const compare = { type: 'compare', profiles: ['cubic', 'quintic'], labels: ['cubic', 'quintic'], quantities: ['s', 'v'] } as WidgetSpec
+    const plain = build(compare)
+    plain.find('button')[1].click() // the velocity's tab
+    expect(plain.find('compare-title')[0].textContent).toBe('velocity vs. time')
+    const titled = build({ ...compare, label: 'Two profiles' } as WidgetSpec)
+    expect(titled.find('compare-title')[0].textContent).toBe('Two profiles')
+    titled.find('button')[1].click()
+    expect(titled.find('compare-title')[0].textContent).toBe('Two profiles')
+    expect(titled.find('button')[1].classList.contains('active')).toBe(true) // the tab says which
+  })
 })

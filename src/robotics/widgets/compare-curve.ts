@@ -9,7 +9,8 @@ import { words } from '../words'
  * at once over normalized time τ ∈ [0,1], on a shared scale so the shapes are
  * directly comparable (e.g. the cubic's straight, nonzero-endpoint acceleration
  * against the quintic's zero-endpoint bump). A marker tracks the robots' live
- * time; tabs switch the quantity.
+ * time; tabs switch the quantity. Its title is the slide's `label`, or, without
+ * one, the quantity shown over time.
  */
 
 const HEIGHT = 210
@@ -18,6 +19,8 @@ const N = 121
 type Series = 's' | 'v' | 'a'
 
 export interface CompareOptions {
+  /** the title; the course's words for "<quantity> vs. time", of the quantity shown, without one (src/robotics/words.ts) */
+  label?: string
   profiles: [ProfileName, ProfileName]
   labels: [string, string]
   quantities: Series[]
@@ -48,6 +51,8 @@ export function createCompare(opts: CompareOptions): CompareHandle {
   const title = document.createElement('div')
   title.className = 'compare-title'
   el.appendChild(title)
+  // the slide's title as written, or the quantity shown over time, which changes with the tabs
+  const titleOf = (q: Series): string => opts.label ?? words().overTime(words().quantities[q])
 
   const legend = document.createElement('div')
   legend.className = 'curve-legend'
@@ -89,7 +94,7 @@ export function createCompare(opts: CompareOptions): CompareHandle {
 
   const setQuantity = (q: Series): void => {
     current = q
-    title.textContent = words().overTime(words().quantities[q])
+    title.textContent = titleOf(q)
     tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.q === q))
     if (plot) plot.setData(dataByQ[q] as uPlot.AlignedData)
   }
@@ -104,7 +109,7 @@ export function createCompare(opts: CompareOptions): CompareHandle {
     b.addEventListener('click', () => setQuantity(q))
     tabs.appendChild(b)
   }
-  title.textContent = words().overTime(words().quantities[current])
+  title.textContent = titleOf(current)
 
   const init = (): void => {
     const width = host.clientWidth || el.clientWidth

@@ -73,6 +73,7 @@ export function addTrajectoryWidgets(widgets: WidgetBuilders, state: TrajectoryS
   // compare: one quantity (pos/vel/acc) plotted for two profiles at once
   widgets.add('compare', (spec) =>
     createCompare({
+      label: spec.label,
       profiles: spec.profiles,
       labels: spec.labels,
       quantities: spec.quantities,

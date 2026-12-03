@@ -3,7 +3,7 @@ import { inLanguage } from '../course/language.js'
 /**
  * The robotics widgets' own words, in the course's language (lysark/course.yaml,
  * docs/course-files.md): the transport's button, the toggle's, the comparison's
- * titles and tabs, and the default titles of `curve` and `jointgraph`. A title
+ * tabs, and the default titles of `curve`, `compare` and `jointgraph`. A title
  * written in the slide (`label:`) is used as written.
  */
 export interface RoboticsWords {
@@ -11,7 +11,7 @@ export interface RoboticsWords {
   pause: string
   /** the toggle's button: which robot is shown solid */
   highlighted(name: string): string
-  /** the comparison's title: a quantity over time */
+  /** the comparison's title when the slide gives none: the quantity shown over time */
   overTime(quantity: string): string
   quantities: { s: string; v: string; a: string }
   /** a `curve` widget's title when the slide gives none */

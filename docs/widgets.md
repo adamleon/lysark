@@ -64,6 +64,13 @@ mapping of gains, which the slide engine applies to the channel. Robotics' six a
 compile half (`src/robotics/compile.ts`), because their parameters come from the trajectory
 (profile names, which curves to draw).
 
+Each of robotics' six takes a `label`. The three plots, `curve`, `compare` and `jointgraph`,
+show it as their title, in place of the one they make in the course's language
+([course-files.md](course-files.md)); `compare`'s own title names the quantity its tabs show.
+`path` names its slider with it, and `toggle` and `transport` show it as a caption above.
+Until 2026-12-03 `compare`'s check carried its `label` and its builder dropped it, so a
+comparison showed its own title, never the slide's.
+
 The compiler takes the checks in this order: the slider's, then the described widgets', then
 the modules'. An unknown type's error lists them in that order: "unknown widget type 'gauge'
 on slide 1 (supports: slider, plot, curve, path, toggle, transport, compare, jointgraph)". A
@@ -93,8 +100,9 @@ builds it", and `lysark check` fails on that.
 
 - Unit tests: the reader and the checker it makes (`src/compiler/widget-descriptions.test.ts`),
   plot's messages through the compiler (`src/compiler/compile-slides.test.ts`), the order and the
-  unknown type's message (`src/compiler/widget-checkers.test.ts`), and the deck carrying `plot.ts`
-  only for a lecture with a plot (`vite-plugin-lecture.test.ts`).
+  unknown type's message (`src/compiler/widget-checkers.test.ts`), the deck carrying `plot.ts`
+  only for a lecture with a plot (`vite-plugin-lecture.test.ts`), and `compare`'s title, with a
+  `label` and without (`src/robotics/trajectory/widgets.test.ts`).
 - The compiled slides of the demo, the test course's lectures and Baneplanlegging are the same
   JSON as before plot was described. The demo's three plots run in `lysark check` and
   `check-editor`.

@@ -16,6 +16,8 @@
 // - a profile's anchored label shows, with a dwell (the motion settles in it)
 //   and without one (it never settles: once the camera has arrived);
 // - under `control: time` the curve's and the joints graph's markers move;
+// - a comparison shows the slide's `label` as its title, or without one the
+//   quantity it shows;
 // - the toggle swaps which robot of agilus-duo is the ghost, and a toggle on a
 //   slide without a trajectory starts at the first robot, whatever the toggle
 //   before it was left at;
@@ -179,7 +181,11 @@ try {
   // under `time` the curve's and the joints graph's markers follow the playback
   await show('time-markers')
   a = await state()
-  check(a.widgets === a.wanted && a.wanted === 2, 'time-markers: the curve and the joints graph are on the page', [a.widgets, a.wanted])
+  check(a.widgets === a.wanted && a.wanted === 3, 'time-markers: the curve, the joints graph and the comparison are on the page', [a.widgets, a.wanted])
+  /** the shown slide's comparison's title */
+  const compareTitle = () => page.evaluate(() => document.querySelector('.slide-content.shown .compare-plot .compare-title')?.textContent ?? null)
+  let title = await compareTitle()
+  check(title === 'Two profiles', "time-markers: the comparison has the slide's label as its title", title)
   check(await playing(), 'time-markers: joint_1 gets its playback')
   /** where each plot's marker is over 1.5 s, by the plot's class */
   const markers = async (...plots) => {
@@ -207,6 +213,9 @@ try {
   await show('compare')
   a = await state()
   check(a.widgets === a.wanted && a.wanted === 3, 'compare: transport, compare and toggle are on the page', [a.widgets, a.wanted])
+  // without a label, the quantity shown over time, in the test course's Norwegian
+  title = await compareTitle()
+  check(title === 'posisjon vs. tid', 'compare: the comparison without a label names the quantity it shows', title)
   check((await playing('joint_1')) && (await playing('ghost_joint_1')), 'compare: both robots get their playback')
   xs = await run()
   const ghost = await run('ghost_joint_1')

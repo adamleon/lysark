@@ -29,9 +29,9 @@ media-limit: 200
 - **`language`**: the language of the engine's own words, `en` (English, the default) or `nb`
   (Norwegian Bokmål). They are:
   - the robotics widgets' words: the transport's ▶ Run / ▶ Kjør, the toggle's Highlighted: /
-    Fremhevet:, the comparison's title and tabs (position vs. time / posisjon vs. tid), and the
-    titles `curve` and `jointgraph` get when the slide gives none (Time scaling – cubic /
-    Tidsskalering – cubic, Joint values q(s) / Leddverdier q(s));
+    Fremhevet:, the comparison's tabs, and the titles `curve`, `compare` and `jointgraph` get
+    when the slide gives none (Time scaling – cubic / Tidsskalering – cubic, position vs. time /
+    posisjon vs. tid, Joint values q(s) / Leddverdier q(s));
   - the page's `<html lang>`, which the browser uses for hyphenation and screen readers;
   - the course site's index page (Open, Download / Åpne, Last ned).
 

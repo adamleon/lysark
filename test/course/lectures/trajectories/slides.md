@@ -144,10 +144,16 @@ widgets:
     show: [s, v]
   - type: jointgraph
     label: q(s)
+  - type: compare
+    label: Two profiles
+    profiles: [cubic, quintic]
+    labels: [cubic, quintic]
+    quantities: [s, v]
 ---
 ## A time profile's markers
 
-The curve's and the joints graph's markers follow the time.
+The curve's and the joints graph's markers follow the time. The comparison has the slide's
+title.
 
 ---
 id: between

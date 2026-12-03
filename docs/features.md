@@ -70,8 +70,8 @@ runs), and rests in its dwells, on the path widget (`slider`) and while the tran
 So the labels of a trajectory with a dwell show as before, as the motion settles in its first
 dwell; only if the camera is still flying then do they show as it arrives, where before they
 waited for the next dwell. One with `dwell: 0` never rests: its labels show once the camera has
-arrived, where before they never showed. The PDF export waits for the motion to settle, or 4 s at most, and this doesn't change
-that: `moving()` only decides when the labels show.
+arrived, where before they never showed. The PDF export waits for the motion to settle, or 4 s
+at most, and this doesn't change that: `moving()` only decides when the labels show.
 
 ## Widgets by type
 
@@ -147,8 +147,10 @@ is made.
 - The check lecture `test/course/lectures/trajectories`: a slide for each kind of trajectory
   and each robotics widget. `scripts/check-trajectories.mjs` steps through it in a browser and
   checks the widgets, the traces, idle and that leaving it puts its setpoints back (the slide
-  `after-idle`), the playback, the path slider and the toggle. Engine CI
-  builds it, checks it and runs the probe.
+  `after-idle`), the playback, the path slider and the toggle; since 2026-12-03 also the labels
+  of a profile with a dwell and without one (`no-dwell`), the markers and the comparison's title
+  under `time` (`time-markers`), and a toggle on a slide without a trajectory (`toggle-alone`).
+  Engine CI builds it, checks it and runs the probe.
 
 ## What comes later
 
