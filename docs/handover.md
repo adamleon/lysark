@@ -291,7 +291,13 @@ section 8:
 - the type-check way was left to me: declarations for the API in the engine, `typescript` and
   `@types/three` in a course that wants its code checked, built with step 17 (api.md);
 - yes to three.js in the versioning rule (api.md, CLAUDE.md);
-- yes to the dependency updates (below);
+- yes to the dependency updates, done in two commits. vite 6.4.6, markdown-it 14.3.3, vitest
+  4.1.12, postcss 8.5.33, nanoid 3.3.20 and source-map-js 1.2.2 (its fix release; 1.2.3 and
+  1.2.4 rewrote it the day after) change no student file by a byte, nor any compiled slide.
+  katex 0.19.1 renames twenty of its internal classes with a `katex-` prefix and brings its own
+  types (`@types/katex` is gone). The compiled maths is the same apart from those renames, and
+  the PDF's maths pages are the same within each export's noise. npm audit finds nothing now;
+  every version is more than two weeks old (installed with `--before=2026-11-18`);
 - yes to holding a playing trajectory's end in the PDF: built (features.md, "In the PDF";
   `EngineHost.printing` in the API).
 
