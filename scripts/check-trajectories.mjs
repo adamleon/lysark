@@ -15,6 +15,7 @@
 //   a profile moves them by itself, and the path slider moves them;
 // - a profile's anchored label shows, with a dwell (the motion settles in it)
 //   and without one (it never settles: once the camera has arrived);
+// - under `control: time` the curve's and the joints graph's markers move;
 // - the toggle swaps which robot of agilus-duo is the ghost;
 // - leaving a trajectory's slide for one without a scene frees its playback
 //   and traces;
@@ -172,6 +173,28 @@ try {
   const settled = await page.evaluate(() => window.__lysark.motion.settled())
   check(moves(xs) && !settled, "no-dwell: joint_1 moves by itself, and the motion isn't settled", [xs, settled])
   check(await revealed(), 'no-dwell: the anchored label shows all the same')
+
+  // under `time` the curve's and the joints graph's markers follow the playback
+  await show('time-markers')
+  a = await state()
+  check(a.widgets === a.wanted && a.wanted === 2, 'time-markers: the curve and the joints graph are on the page', [a.widgets, a.wanted])
+  check(await playing(), 'time-markers: joint_1 gets its playback')
+  /** where each plot's marker is over 1.5 s, by the plot's class */
+  const markers = async (...plots) => {
+    const seen = plots.map(() => [])
+    for (let i = 0; i < 7; i++) {
+      const lefts = await page.evaluate(
+        (plots) => plots.map((plot) => document.querySelector(`.slide-content.shown .${plot} .curve-marker`)?.style.left ?? null),
+        plots,
+      )
+      lefts.forEach((left, k) => seen[k].push(left))
+      await page.waitForTimeout(250)
+    }
+    return seen
+  }
+  const [curveAt, jointsAt] = await markers('curve-plot', 'joints-plot')
+  check(new Set(curveAt).size > 2, "time-markers: the curve's marker moves", curveAt)
+  check(new Set(jointsAt).size > 2, "time-markers: the joints graph's marker moves", jointsAt)
 
   // a slide without a scene frees the playback and the traces
   await show('between')

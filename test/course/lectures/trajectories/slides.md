@@ -125,6 +125,31 @@ anchored:
 It never rests, so the motion never settles: the label shows once the camera has arrived.
 
 ---
+id: time-markers
+scene: agilus
+layout: graph
+camera:
+  lookAt: [-1.1, 0.55, 0]
+  offset: [0.6, 1.5, 3.2]
+trajectory:
+  control: time
+  profile: cubic
+  duration: 1.4
+  dwell: 0.7
+  from: { joint_1: -1.5, joint_2: -0.5, joint_3: 1.3, joint_4: 0.0, joint_5: 0.7, joint_6: 0.0 }
+  to:   { joint_1:  1.5, joint_2: -1.6, joint_3: 0.4, joint_4: 0.0, joint_5: 1.3, joint_6: 0.0 }
+widgets:
+  - type: curve
+    profile: cubic
+    show: [s, v]
+  - type: jointgraph
+    label: q(s)
+---
+## A time profile's markers
+
+The curve's and the joints graph's markers follow the time.
+
+---
 id: between
 ---
 ## Without a scene

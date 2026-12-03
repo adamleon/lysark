@@ -36,7 +36,7 @@ import { createTraces } from './traces'
 
 /** what the trajectory's widgets read and drive (./widgets.ts) */
 export interface TrajectoryState extends TimeClock {
-  /** the path parameter s: the curve's and the joints graph's markers show it, the path widget sets it */
+  /** the path parameter s: the curve's and the joints graph's markers show it; the playback sets it (`auto`, `time`), the path widget does (`slider`) */
   s: number
   /** which robot the comparison toggle shows solid; back to the first on entering a slide with a trajectory */
   solid: number
@@ -184,9 +184,12 @@ export function createTrajectory(world: THREE.Object3D): { feature: Feature; sta
       // it rests while paused, in a dwell, and at an end (where a dwell starts)
       moves = state.running && !dwelling && state.time > 0 && state.time < 1
       const tReal = state.time * spec.duration
+      // the path parameter the curve's and the joints graph's markers read: the
+      // first track's, as under auto
+      state.s = tracks[0].prof(tReal, spec.duration).s
       if (taskMode) {
         // Lin: one profile maps u→s, then the tool follows the straight line via IK
-        applyTaskIk(tracks[0].prof(tReal, spec.duration).s)
+        applyTaskIk(state.s)
       } else {
         for (const track of tracks) {
           const smp = track.prof(tReal, spec.duration)

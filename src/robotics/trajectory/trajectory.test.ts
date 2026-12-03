@@ -133,6 +133,19 @@ describe('the trajectory feature', () => {
     expect(c.state.time).toBeCloseTo(0.1)
   })
 
+  it("gives the curve's and the joints graph's markers the path parameter under `time` too", () => {
+    const channels = { joint1: channel(-1), joint2: channel(0.2) }
+    const { feature, state } = setup(spec({ control: 'time', dwell: 0 }), channels)
+    for (const now of [0, 100, 200, 300]) feature.frame!(now, 0) // armed at q₀, then 0.3 s of a 1 s leg
+    expect(state.time).toBeCloseTo(0.3)
+    expect(state.s).toBeCloseTo(PROFILES.cubic(0.3, 1).s)
+    expect(channels.joint1.playback!.x).toBeCloseTo(-1 + 2 * state.s)
+    state.running = false
+    state.time = 0.75 // the transport scrubbed
+    feature.frame!(400, 0)
+    expect(state.s).toBeCloseTo(PROFILES.cubic(0.75, 1).s)
+  })
+
   it('is moving while it plays, and not while easing, in a dwell, on the path widget or paused', () => {
     const channels = () => ({ joint1: channel(-1), joint2: channel(0.2) })
     const auto = setup(spec(), channels())

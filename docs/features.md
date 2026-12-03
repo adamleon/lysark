@@ -113,15 +113,28 @@ folders. General code under `src/` imports nothing from robotics; `vite-plugin-s
 it on purpose, in `ENGINE_SCENE_FOLDERS` (its scenes) and `ENGINE_MODULES` (which imports its
 compile half) (docs/robotics.md).
 
+## The trajectory's widgets
+
+The trajectory feature keeps a small state that its widgets read and drive (`TrajectoryState`
+in `src/robotics/trajectory/feature.ts`, the builders in `src/robotics/trajectory/widgets.ts`):
+
+- the path parameter s, how far along the path the robot is, from 0 to 1. The playback sets it
+  under `auto` and `time` (the first robot's, on a comparison), and the `path` widget sets it
+  under `slider`. The `curve`'s and the joints graph's markers show it. Until 2026-12-03 `time`
+  didn't set it, so on a `time` slide those markers stayed at 0.
+- the time, from 0 to 1 along a leg, under `time`: the `transport` runs and scrubs it, and the
+  `compare` plot's marker shows it.
+- which robot of a comparison is solid: the `toggle` sets it.
+
 ## Checks
 
 - Unit tests: the hook's order and the still rule (`features.test.ts`), idle on its own and in a
   lecture run by the slide engine, the scene manager and the features, across a scene boundary
   and back (`idle.test.ts`),
   the slide engine entering a slide once, before its widgets (`slide-engine.test.ts`), the
-  widget builders (`widgets.test.ts`), and the trajectory's timing, samples and playback, and
-  when its slide's labels show, with and without a dwell, over 6 s of frames
-  (`src/robotics/trajectory/trajectory.test.ts`).
+  widget builders (`widgets.test.ts`), and the trajectory's timing, samples and playback, the
+  path parameter under `time`, and when its slide's labels show, with and without a dwell, over
+  6 s of frames (`src/robotics/trajectory/trajectory.test.ts`).
 - The check lecture `test/course/lectures/trajectories`: a slide for each kind of trajectory
   and each robotics widget. `scripts/check-trajectories.mjs` steps through it in a browser and
   checks the widgets, the traces, idle and that leaving it puts its setpoints back (the slide
