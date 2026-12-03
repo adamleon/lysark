@@ -122,6 +122,12 @@ jobs:
           node scripts/check-dev.mjs test/course/lectures/course-files
           node scripts/check-dev.mjs test/course/lectures/every-scene
 
+      # a course scene whose build fails: its slide is shown without it, with a
+      # note saying why, and lysark check and the PDF export stop on it
+      # (scripts/check-failed-scene.mjs, docs/course-scenes.md)
+      - name: Check a scene that fails
+        run: node scripts/check-failed-scene.mjs
+
       - uses: actions/upload-artifact@v4
         with:
           name: demo

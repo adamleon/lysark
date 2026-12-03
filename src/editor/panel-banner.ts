@@ -42,10 +42,14 @@ export interface DeckPlace {
  * (its features stop then, and its widgets as its text starts to fade,
  * src/main.ts), and the panel is leaving that slide. A promise that failed
  * (`rejected`) is the entering itself, the scene built or a feature started,
- * and is the slide's.
+ * and is the slide's. One that says its slide (`of`: a slide whose scene
+ * couldn't be put in place, src/engine/slide-engine.ts) is that slide's, and
+ * named only while the deck shows it: the deck may have gone past it, on to
+ * the slide a faster key asked for.
  */
-export function errorSlide(deck: DeckPlace | undefined, how: 'thrown' | 'rejected'): number | null {
+export function errorSlide(deck: DeckPlace | undefined, how: 'thrown' | 'rejected', of?: number): number | null {
   if (!deck || deck.currentIndex < 0) return null
+  if (of !== undefined) return of === deck.currentIndex ? of : null
   if (deck.entering && how === 'thrown') return null
   return deck.currentIndex
 }

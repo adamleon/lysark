@@ -2,8 +2,9 @@
 
 Step 17 of [lysark-for-others-proposal.md](lysark-for-others-proposal.md), its first part, built
 2026-12-03: a course can have 3D scenes of its own, beside the engine's, and its lectures use them
-as they use the engine's. Writing lectures still needs nothing installed; writing a scene needs a
-clone of the course with Node, as `lysark dev` does.
+as they use the engine's. Its second part, the same day: a scene that fails doesn't stop the deck
+(below, "A scene that fails"). Writing lectures still needs nothing installed; writing a scene
+needs a clone of the course with Node, as `lysark dev` does.
 
 ## Where they are
 
@@ -77,6 +78,48 @@ runs: three.js warns "Multiple instances of Three.js being imported", and the ch
 Tried on a stand-in course with its own copy of three.js and a scene that imports it: with the
 dedupe the check passes; without it, it fails on that line.
 
+## A scene that fails
+
+A scene's code can fail as it runs, where no build can see it: `build()` throws, or the promise
+it returns rejects (it waits for something it never gets), or `restore()` or `serialize()`
+throws. Before, that left the deck in a wrong state: the last scene's picture over an empty view,
+and the slide's text never shown. Now:
+
+- **The slide is shown without its scene.** Its text is there, the 3D view is hidden, and no
+  picture of the scene before is left over it. What on the slide needs the scene (its joints'
+  targets, its camera, its labels, and widgets bound to its channels) is left out. A note in the
+  stage's lower left corner says "The 3D scene couldn't be shown" ("3D-scenen kunne ikke vises" in
+  a Norwegian course, as `lysark/course.yaml` says) and why, naming the scene: "scene 'cart'
+  couldn't be built: the rope was never loaded". The note goes with the slide.
+- **The page says it as an error too**, so it is in the browser's console, and the VS Code panel's
+  banner shows it on that slide, as it does a feature's error.
+- **A build that waits gets 20 s.** One that returns a promise which hasn't settled 20 s later
+  fails: "scene 'cart' couldn't be built: it didn't finish within 20 s", and a scene it gives
+  after that is never shown. A build that returns its scene at once (the engine's scenes do) is
+  never cut short, however long its work takes: the 20 s are for waiting, which is where a scene
+  can hang, not for work, which a slow machine makes slower.
+- **A scene that failed isn't tried again** until the page loads again: its next slide fails at
+  once, with the same note. A build that failed once would most likely fail again, and every slide
+  of the scene would wait for it. In `lysark dev` the page loads again when the scene's code
+  changes, so a fix is tried at once.
+- **`restore()` throwing** (the scene coming back to a slide after one without it) fails as
+  "couldn't be shown again", and the scene isn't tried again either. **`serialize()` throwing**
+  (the deck leaving the scene) fails as "couldn't be put away": the scene is freed all the same,
+  and the slide the deck goes to is shown without a scene, with the note naming the scene that
+  failed. From the next slide the deck goes on as usual, and the scene that failed comes back
+  when a slide shows it again, without what its `serialize()` would have kept.
+- **A faster key wins.** When the presenter goes on before a failing scene has failed, the slide
+  they go to is shown as usual, without a note; the page still says the error.
+- **`lysark check` fails the lecture file**, with the error naming the scene, and **the PDF
+  export stops** on the slide: "slide 3: its scene couldn't be shown: scene 'cart' couldn't be
+  built: …". Both wait up to 30 s for a slide's scene, longer than a build may.
+
+Engine CI checks this on a course of its own, `test/failing-course`, whose scene `broken` waits
+and then fails as it is built (`scripts/check-failed-scene.mjs`): the slide's text, the note,
+no picture and no label of the scene before, nothing else failing, the next slide of the scene
+failing at once, another scene after it shown as usual, a faster key past the failing slide, and
+`lysark check` and the PDF export stopping on it.
+
 ## In the builds
 
 - **The lecture file** imports only the scenes its slides run, the engine's from the engine and
@@ -99,9 +142,6 @@ or the course's", with the names there are.
 
 ## Still to come in step 17
 
-- A scene whose build fails: today a failed course scene leaves the page in a wrong state (the
-  last scene's picture over an empty view). The engine will show the slide without its scene
-  and say why.
 - `lysark check` freeing and counting everything a course scene can make, not only what the
   engine's scenes make.
 - Size limits for the files (models, meshes) a course's scene brings with it.

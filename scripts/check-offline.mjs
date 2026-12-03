@@ -172,9 +172,16 @@ export async function checkOffline(file) {
     // three's lighting table is looked for once the slide's scene is built: a
     // large scene can take longer than the waits below, and until it is built
     // there is no scene to look in (goTo starts the transition at once)
-    const lookForThreeLut = async () => {
-      await page.waitForFunction(() => !window.__lysark.sceneManager.busy, null, { timeout: 15000 })
-      await page.evaluate(findThreeLut)
+    // (the wait is longer than a scene's build may take, BUILD_TIMEOUT_MS in
+    // src/engine/scene-manager.ts: a scene whose build fails, or never finishes,
+    // is the page's error, said with the others, and the deck goes on without it)
+    const lookForThreeLut = async (n) => {
+      const built = await page
+        .waitForFunction(() => !window.__lysark.sceneManager.busy, null, { timeout: 30000 })
+        .then(() => true)
+        .catch(() => false)
+      if (!built) pageErrors.push(`slide ${n + 1}: its scene was still being put in place after 30 s`)
+      else await page.evaluate(findThreeLut)
     }
     // each scene the lecture runs, compared once with its description
     const compared = new Map()
@@ -214,7 +221,7 @@ export async function checkOffline(file) {
       await page.waitForTimeout(450) // transition + a few frames
       if (await page.evaluate(() => window.__lysark.engine.current.scene === undefined)) sceneless.push(i)
       else {
-        await lookForThreeLut()
+        await lookForThreeLut(i)
         await compareScene()
       }
       await waitForMedia(i)
@@ -223,7 +230,7 @@ export async function checkOffline(file) {
     for (let i = slideCount - 2; i >= 0; i--) {
       await page.evaluate((n) => window.__lysark.engine.goTo(n, 'backward'), i)
       await page.waitForTimeout(300)
-      await lookForThreeLut()
+      await lookForThreeLut(i)
     }
 
     // KaTeX font integrity: a broken CSS inline pass drops fonts WITHOUT any

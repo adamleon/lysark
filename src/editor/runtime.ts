@@ -3,6 +3,7 @@ import { lectureObjects, readSceneFiles } from '../compiler/scene-files'
 import { channelNamed } from '../engine/channel-binding'
 import type { Deck } from '../engine/deck'
 import { messageOf } from '../engine/frame-loop'
+import { SlideSceneError } from '../engine/slide-engine'
 import type { SceneObject } from '../engine/object-types'
 import type { CameraTargetSpec } from '../engine/slide-types'
 import { placeNode } from '../scene/objects'
@@ -530,10 +531,11 @@ function drawBanner(fresh = false): void {
  * slide shown, until the panel shows another slide (docs/editor-host.md, "The
  * banner"). Before the deck has started there is no slide to name, and one
  * thrown while the deck enters a slide is the slide before's (errorSlide):
- * VS Code's status bar is told of those anyway.
+ * VS Code's status bar is told of those anyway. `of`: the slide the error
+ * says it is of (a slide whose scene couldn't be put in place)
  */
-function runError(text: string, how: 'thrown' | 'rejected'): void {
-  const slide = errorSlide(lysark()?.engine, how)
+function runError(text: string, how: 'thrown' | 'rejected', of?: number): void {
+  const slide = errorSlide(lysark()?.engine, how, of)
   if (slide !== null && bannerState.slideError(slide, text)) drawBanner()
 }
 
@@ -1983,7 +1985,9 @@ window.addEventListener('error', (e) => {
 window.addEventListener('unhandledrejection', (e) => {
   const text = messageOf(e.reason)
   post({ type: 'lysark:error', message: text })
-  runError(text, 'rejected')
+  // a slide whose scene failed says which slide it is (SlideSceneError): the deck may have gone on
+  const of = e.reason instanceof SlideSceneError ? e.reason.slide : undefined
+  runError(text, 'rejected', of)
 })
 
 // a link to another slide (`[back to the setup](#3)`): VS Code's panel swallows

@@ -388,6 +388,25 @@ scene makes; size limits for a course scene's files; type-checking course code.
   course builds it, in `lysark dev`, and in the editor runtime. Messages say "a scene of the
   engine's or the course's" where they said "engine scene". The demo's lecture file is byte for
   byte as before.
+- Part 2, a scene that fails ([course-scenes.md](course-scenes.md), "A scene that fails"): the
+  scene manager's transition catches a scene that can't be brought in or put away, sweeps what
+  was active, removes the snapshot, hides the canvas, and crosses a boundary next
+  (`boundaryNext`, which replaces `virgin`); it rejects with an error naming the scene
+  (`sceneFailure`), and remembers a failed build or restore (`failed`) so the next slide of the
+  scene fails at once. The slide engine enters the slide without its scene, keeps the error as
+  `failure` (the PDF export stops on it) and rejects with `SlideSceneError`, which carries the
+  slide's number so the editor panel's banner names the right slide (`errorSlide`'s `of`).
+  main.ts shows the note (src/overlay/scene-note.ts, `.scene-note` in styles.css). Decided on
+  the way, as plain defaults: the slide is shown without its scene and with a note in the
+  course's language, not a blank page or a modal; a build that waits gets 20 s
+  (`BUILD_TIMEOUT_MS`) and one that doesn't wait is never timed, so a heavy scene on a slow
+  machine isn't failed for its work; a failed scene isn't tried again until the page loads
+  again; a `serialize()` that throws still frees the scene and fails the transition, so the
+  error is seen where it happens; `lysark check` and the export wait 30 s for a slide's scene,
+  longer than a build may. scripts/check-failed-scene.mjs checks it in engine CI on
+  `test/failing-course`, whose `broken` scene waits 400 ms and fails; its broken slide has a
+  joint, a camera, a label, a slider and a plot, all left out without another error. The engine's
+  camera, labels, idle, trajectory and widgets already did nothing without a scene.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**

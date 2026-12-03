@@ -43,17 +43,25 @@ export async function exportPdf(file, outFile, log = () => {}) {
     const waitSlideReady = async () => {
       // the slide entered first: goTo returns before its targets are set, and
       // until then the motion still answers for the slide before, settled or not.
-      // A slide that can't be entered (its scene fails to build, a feature throws)
-      // stops the export with its number and why, not the slide before's picture
+      // A slide that can't be entered (a feature throws) stops the export with
+      // its number and why, not the slide before's picture. The wait is longer
+      // than a scene's build may take (BUILD_TIMEOUT_MS, src/engine/scene-manager.ts)
       await page
         .waitForFunction(() => !window.__lysark.engine.entering && !window.__lysark.sceneManager.busy, null, {
-          timeout: 15000,
+          timeout: 30000,
         })
         .catch(async (err) => {
           const at = await page.evaluate(() => window.__lysark.engine.currentIndex + 1).catch(() => '?')
           const why = pageErrors.at(-1) ?? String(err.message).split('\n')[0]
-          throw new Error(`slide ${at} was not entered within 15 s: ${why}`)
+          throw new Error(`slide ${at} was not entered within 30 s: ${why}`)
         })
+      // a slide entered without its scene, which couldn't be put in place
+      // (docs/course-scenes.md): its page would show the slide without it
+      const failed = await page.evaluate(() => {
+        const L = window.__lysark
+        return L.engine.failure ? { at: L.engine.currentIndex + 1, why: L.engine.failure.message } : null
+      })
+      if (failed) throw new Error(`slide ${failed.at}: its scene couldn't be shown: ${failed.why}`)
       await page.evaluate(
         (maxMs) =>
           new Promise((res) => {

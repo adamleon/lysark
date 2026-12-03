@@ -22,6 +22,7 @@ import { setLanguage } from './course/language.js'
 import { initTheme } from './theme'
 import { mountStage } from './stage'
 import { createBusyMark } from './overlay/busy-mark'
+import { createSceneNote } from './overlay/scene-note'
 import { createCourseLogo } from './overlay/course-logo'
 import { MediaStore } from './overlay/media'
 import { slideRender } from './scene/render-settings'
@@ -44,6 +45,8 @@ const stage = mountStage()
 const sceneLayer = new SceneLayer(document.getElementById('scene-layer')!, stage)
 // the logo in a corner while a scene builds for a while (docs/logo.md)
 const busyMark = createBusyMark(stage)
+// the note on a slide whose scene couldn't be put in place (src/engine/scene-manager.ts)
+const sceneNote = createSceneNote(stage)
 
 /** fade out the start-up screen (index.html, docs/logo.md); once */
 function hideSplash(): void {
@@ -134,6 +137,7 @@ const engine = new SlideEngine({
   onPrepareScene: (slide) => sceneLayer.setRender(slideRender(slide.render)),
   onSlideChange: (index, slide) => {
     hideSplash()
+    sceneNote.hide()
     presenter.setSlide(index)
     // the renderer's settings: the course's, with the slide's scene file's over
     // them (docs/render-settings.md)
@@ -146,6 +150,9 @@ const engine = new SlideEngine({
     else viewShift.target = shift
     shiftSnaps = false
   },
+  // entered without its scene, just now: say so on the slide, with why (the error
+  // goes on to the console, and to the editor panel's banner)
+  onSceneFailed: (_slide, error) => sceneNote.show(error),
 })
 
 // presenter niceties: overview, help, position indicator, shortcuts (§11)

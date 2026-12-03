@@ -4,7 +4,7 @@ import type { SceneLayer } from '../scene/scene-layer'
 import { PidChannel, type MotionSystem } from './motion-system'
 import { PID } from './pid'
 import type { ModelLoader, SceneObject } from './object-types'
-import { SceneManager } from './scene-manager'
+import { BUILD_TIMEOUT_MS, SceneManager } from './scene-manager'
 import type { SceneModule } from './scene-types'
 
 // colours come from CSS tokens, which a test has none of
@@ -91,5 +91,192 @@ describe('SceneManager', () => {
     expect(binding!.anchors.bracket.children).toHaveLength(0)
     expect(error).toHaveBeenCalledTimes(1)
     expect(String(error.mock.calls[0][0])).toMatch(/^scene 'arm': its models couldn't be built/)
+  })
+})
+
+/** a scene with one channel, its parts on the GPU once drawn, and its own serialize */
+function scene(id: string, serialize: () => unknown = () => null): { module: SceneModule; built: () => number } {
+  let builds = 0
+  const module: SceneModule = {
+    id,
+    build: () => {
+      builds++
+      return {
+        root: new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial())),
+        anchors: {},
+        channels: { a: new PidChannel({ x0: 0, pid: new PID({ kp: 1, ki: 0, kd: 0 }) }) },
+        defaults: { camera: { lookAt: [0, 0, 0], offset: [1, 1, 1] } },
+        defaultGains: {},
+        serialize,
+        restore: () => undefined,
+        dispose: () => undefined,
+      }
+    },
+  }
+  return { module, built: () => builds }
+}
+
+/**
+ * a page as much as a change of scene uses one: the picture of the old scene
+ * goes into the container, and the canvas's style is the scene layer's
+ */
+function page() {
+  const container = { children: [] as { className: string; remove(): void; style: Record<string, string> }[] }
+  ;(container as unknown as HTMLElement).appendChild = ((img: (typeof container.children)[number]) => {
+    container.children.push(img)
+    img.remove = () => container.children.splice(container.children.indexOf(img), 1)
+    return img
+  }) as never
+  vi.stubGlobal('window', globalThis)
+  vi.stubGlobal('document', { createElement: () => ({ className: '', style: {}, offsetWidth: 0 }) })
+  const layer = fakeLayer()
+  const channels = new Set<string>()
+  const motion = { add: (name: string) => channels.add(name), remove: (name: string) => channels.delete(name) } as unknown as MotionSystem
+  return { container, layer, channels, motion, canvas: layer.renderer.domElement as unknown as { style: Record<string, string> } }
+}
+
+describe("SceneManager: a scene that can't be put in place", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it("takes the old scene's picture and the canvas away, sweeps the old scene, names the scene, and crosses a boundary next", async () => {
+    const { container, layer, channels, motion, canvas } = page()
+    const arm = scene('arm')
+    const cause = new TypeError('rope is undefined')
+    let builds = 0
+    const crane: SceneModule = {
+      id: 'crane',
+      build: async () => {
+        builds++
+        throw cause
+      },
+    }
+    const manager = new SceneManager(layer, motion, { arm: arm.module, crane }, container as unknown as HTMLElement)
+    const { binding } = await manager.transitionTo('arm')
+    expect(channels).toEqual(new Set(['arm.a']))
+    const failed = await manager.transitionTo('crane').catch((error: Error) => error)
+    expect(failed).toBeInstanceOf(Error)
+    expect((failed as Error).message).toBe("scene 'crane' couldn't be built: TypeError: rope is undefined")
+    expect((failed as Error).cause).toBe(cause)
+    // nothing of the arm left: not in the view, not on the motion, and no picture of it
+    expect(layer.scene.children).not.toContain(binding!.root)
+    expect(channels).toEqual(new Set())
+    expect(container.children).toEqual([])
+    expect(canvas.style.opacity).toBe('0')
+    expect(canvas.style.visibility).toBe('hidden')
+    expect(manager.active).toBeNull()
+    expect(manager.busy).toBe(false)
+    // a slide without a scene next crosses a boundary, though no scene is shown
+    expect(await manager.transitionTo(undefined)).toEqual({ binding: null, boundary: true })
+    // and the scene that failed fails at once from then on, not built again
+    const again = await manager.transitionTo('crane').catch((error: Error) => error)
+    expect((again as Error).message).toBe("scene 'crane' couldn't be built: TypeError: rope is undefined")
+    expect(builds).toBe(1)
+    expect(canvas.style.visibility).toBe('hidden')
+    // another scene still comes in, over no picture
+    const back = await manager.transitionTo('arm')
+    expect(back.boundary).toBe(true)
+    expect(manager.active).toBe(binding)
+    expect(canvas.style.visibility).toBe('visible')
+    expect(container.children).toEqual([])
+  })
+
+  it('goes on without a scene whose build waits longer than BUILD_TIMEOUT_MS, and drops it when it comes', async () => {
+    const { layer, channels, motion, canvas, container } = page()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const late = scene('late')
+    let finish!: () => void
+    const slow: SceneModule = { id: 'slow', build: () => new Promise((resolve) => (finish = () => resolve(late.module.build() as never))) }
+    const manager = new SceneManager(layer, motion, { slow }, container as unknown as HTMLElement)
+    const failed = manager.transitionTo('slow').catch((error: Error) => error)
+    await vi.advanceTimersByTimeAsync(BUILD_TIMEOUT_MS - 1)
+    expect(manager.busy).toBe(true)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(((await failed) as Error).message).toBe(`scene 'slow' couldn't be built: it didn't finish within ${BUILD_TIMEOUT_MS / 1000} s`)
+    expect(manager.busy).toBe(false)
+    expect(canvas.style.visibility).toBe('hidden')
+    // the build that comes after all is never shown
+    finish()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(layer.scene.children).toEqual([])
+    expect(channels).toEqual(new Set())
+    expect(manager.active).toBeNull()
+  })
+
+  it("never cuts short a build that doesn't wait, however long it takes", async () => {
+    const { layer, motion, container } = page()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const arm = scene('arm')
+    const heavy: SceneModule = {
+      id: 'heavy',
+      build: () => {
+        // a build that parses for longer than the time a waiting one is given
+        vi.advanceTimersByTime(BUILD_TIMEOUT_MS * 2)
+        return arm.module.build()
+      },
+    }
+    const manager = new SceneManager(layer, motion, { heavy }, container as unknown as HTMLElement)
+    const { binding } = await manager.transitionTo('heavy')
+    expect(binding).not.toBeNull()
+  })
+
+  it('sweeps a scene whose serialize throws all the same, names it, and builds the next scene on the next slide', async () => {
+    const { layer, channels, motion, canvas, container } = page()
+    const arm = scene('arm', () => {
+      throw new Error('no state')
+    })
+    const crane = scene('crane')
+    const manager = new SceneManager(layer, motion, { arm: arm.module, crane: crane.module }, container as unknown as HTMLElement)
+    const { binding } = await manager.transitionTo('arm')
+    const failed = await manager.transitionTo('crane').catch((error: Error) => error)
+    expect((failed as Error).message).toBe("scene 'arm' couldn't be put away: no state")
+    expect(layer.scene.children).not.toContain(binding!.root)
+    expect(channels).toEqual(new Set())
+    expect(container.children).toEqual([])
+    expect(canvas.style.visibility).toBe('hidden')
+    // the crane wasn't the one that failed: it comes in on the next slide that has it
+    const next = await manager.transitionTo('crane')
+    expect(next.boundary).toBe(true)
+    expect(channels).toEqual(new Set(['crane.a']))
+    // and the arm comes back as it was left, though its state couldn't be kept
+    await manager.transitionTo('arm').catch(() => undefined)
+  })
+
+  it("says a scene that can't be shown again, as it comes back, and leaves nothing of it", async () => {
+    const { layer, channels, motion, container } = page()
+    const arm = scene('arm')
+    const crane = scene('crane')
+    const manager = new SceneManager(layer, motion, { arm: arm.module, crane: crane.module }, container as unknown as HTMLElement)
+    const { binding } = await manager.transitionTo('arm')
+    binding!.restore = () => {
+      throw new Error('state from another version')
+    }
+    await manager.transitionTo('crane')
+    const failed = await manager.transitionTo('arm').catch((error: Error) => error)
+    expect((failed as Error).message).toBe("scene 'arm' couldn't be shown again: state from another version")
+    expect(layer.scene.children).not.toContain(binding!.root)
+    expect(channels).toEqual(new Set())
+    expect(arm.built()).toBe(1)
+  })
+
+  it('hides the canvas when the first scene of all fails, which it shows nothing of', async () => {
+    const { layer, motion, canvas, container } = page()
+    const crane: SceneModule = { id: 'crane', build: () => Promise.reject(new Error('no rope')) }
+    const manager = new SceneManager(layer, motion, { crane }, container as unknown as HTMLElement)
+    expect(((await manager.transitionTo('crane').catch((error: Error) => error)) as Error).message).toBe("scene 'crane' couldn't be built: no rope")
+    expect(canvas.style).toMatchObject({ opacity: '0', visibility: 'hidden' })
+    expect(await manager.transitionTo(undefined)).toEqual({ binding: null, boundary: true })
+    // one that throws as it is called, not in a promise, is the same
+    const winch: SceneModule = {
+      id: 'winch',
+      build: () => {
+        throw new Error('no drum')
+      },
+    }
+    const other = new SceneManager(layer, motion, { winch }, container as unknown as HTMLElement)
+    expect(((await other.transitionTo('winch').catch((error: Error) => error)) as Error).message).toBe("scene 'winch' couldn't be built: no drum")
   })
 })

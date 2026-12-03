@@ -1,6 +1,6 @@
 import type { CompiledSlide, WidgetSpec } from './slide-types'
 import type { SceneInstance } from './scene-types'
-import type { SceneManager } from './scene-manager'
+import type { SceneManager, TransitionResult } from './scene-manager'
 import { channelNamed } from './channel-binding'
 import { Overlay, type OverlayContext } from '../overlay/overlay'
 
@@ -29,6 +29,29 @@ export interface SlideEngineOptions {
   /** fired for every destination slide (not just boundaries) — drives the
       presenter position indicator and overview highlight (§11) */
   onSlideChange?(index: number, slide: CompiledSlide): void
+  /**
+   * the slide's scene couldn't be put in place (src/engine/scene-manager.ts):
+   * the slide was entered without it, just now (onSlideChange first), and
+   * `error` says why, naming the scene. Not for a navigation a faster one
+   * overtook. The navigation rejects with the error after this, so the page's
+   * console (and the editor panel) hear of it as of any other
+   */
+  onSceneFailed?(slide: CompiledSlide, error: SlideSceneError): void
+}
+
+/**
+ * The error a navigation rejects with when its slide's scene couldn't be put
+ * in place: the scene manager's, which names the scene, with the slide's
+ * number (from 0), so the editor panel's banner can tell one that belongs to a
+ * slide the deck went past from the slide it shows (src/editor/panel-banner.ts)
+ */
+export class SlideSceneError extends Error {
+  constructor(
+    readonly slide: number,
+    cause: unknown,
+  ) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause })
+  }
 }
 
 /**
@@ -49,6 +72,8 @@ export class SlideEngine {
   /** destination overlay not shown yet: fragment keys must not touch the
       outgoing slide's DOM */
   private pendingShow = false
+  /** why the slide shown has no scene, though it names one: its scene couldn't be put in place */
+  private sceneFailure: SlideSceneError | null = null
 
   constructor(private readonly opts: SlideEngineOptions) {}
 
@@ -72,6 +97,15 @@ export class SlideEngine {
    */
   get entering(): boolean {
     return this.pendingShow
+  }
+
+  /**
+   * The error of the slide shown, entered without the scene it names because
+   * the scene couldn't be put in place; null otherwise, and while a slide is
+   * being entered. The PDF export stops on it (scripts/export-pdf.mjs).
+   */
+  get failure(): SlideSceneError | null {
+    return this.pendingShow ? null : this.sceneFailure
   }
 
   start(index = 0): void {
@@ -133,11 +167,29 @@ export class SlideEngine {
     this.visibleChunks = direction === 'backward' ? slide.fragments.length : 1
     window.location.hash = String(index + 1)
     this.pendingShow = true
-    void this.transitionAndApply(slide, ++this.navSeq)
+    this.sceneFailure = null
+    void this.transitionAndApply(slide, index, ++this.navSeq)
   }
 
-  private async transitionAndApply(slide: CompiledSlide, seq: number): Promise<void> {
-    const { binding, boundary } = await this.opts.scenes.transitionTo(slide.scene, () => this.opts.onPrepareScene?.(slide))
+  private async transitionAndApply(slide: CompiledSlide, index: number, seq: number): Promise<void> {
+    let result: TransitionResult
+    try {
+      result = await this.opts.scenes.transitionTo(slide.scene, () => this.opts.onPrepareScene?.(slide))
+    } catch (error) {
+      // the slide's scene couldn't be put in place, and the scene manager shows
+      // none (it crosses a boundary with its next transition, the overtaking
+      // navigation's included). A navigation still the deck's enters its slide
+      // without the scene, at a boundary, and says why; then the error goes on
+      // with the slide's number, as an error of entering the slide
+      const failure = new SlideSceneError(index, error)
+      if (seq !== this.navSeq) throw failure
+      this.pendingBoundary = false
+      this.sceneFailure = failure
+      this.enter(slide, null, true)
+      this.opts.onSceneFailed?.(slide, failure)
+      throw failure
+    }
+    const { binding, boundary } = result
     // latch before the supersession check: if THIS navigation crossed the
     // boundary but a faster one wins, the survivor must still fire the
     // boundary side effects (snap camera, onSceneChange)
@@ -145,6 +197,11 @@ export class SlideEngine {
     if (seq !== this.navSeq) return // superseded by faster navigation
     const crossed = this.pendingBoundary
     this.pendingBoundary = false
+    this.enter(slide, binding, crossed)
+  }
+
+  /** the slide in place: its joints, the features, its text and widgets */
+  private enter(slide: CompiledSlide, binding: SceneInstance | null, crossed: boolean): void {
     if (binding && slide.scene) this.applyTargets(slide, binding)
     if (crossed) this.opts.onSceneChange?.(binding)
     // the features on every slide (not just boundaries): moving within a scene

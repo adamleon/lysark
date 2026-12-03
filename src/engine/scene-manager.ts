@@ -17,6 +17,30 @@ const SNAPSHOT_FADE_MS = 350
 const CANVAS_FADE_MS = 280
 
 /**
+ * How long a scene's build may wait for something (a build may return a
+ * promise, lysark/api) before the deck goes on without the scene: one that
+ * never finishes would otherwise hold every slide after it. A build that works
+ * without waiting (the engine's scenes) is never cut short, however long it takes.
+ */
+export const BUILD_TIMEOUT_MS = 20_000
+
+/** the errors this made, which name their scene: one thrown in a transition otherwise is said with the scene's name too */
+const failures = new WeakSet<Error>()
+
+/** an error that names the scene it is the error of: `scene 'cart' couldn't be built: …`, the error itself its cause */
+function sceneFailure(scene: string, what: string, error: unknown): Error {
+  let detail: string
+  try {
+    detail = error instanceof Error ? (error.name && error.name !== 'Error' ? `${error.name}: ${error.message}` : error.message) : String(error)
+  } catch {
+    detail = '(an error that has no message)'
+  }
+  const failure = new Error(`scene '${scene}' ${what}: ${detail}`, { cause: error })
+  failures.add(failure)
+  return failure
+}
+
+/**
  * Every channel gets a default, once, right after the scene is built (spec
  * §4.3): a joint the scene's `defaults.joints` leaves out defaults to the
  * setpoint it was built with, and a channel its `defaultGains` leaves out to
@@ -40,6 +64,13 @@ export function fillDefaults(instance: SceneInstance): void {
  * re-entry), and the visual transition is a snapshot crossfade — the old
  * scene's last frame fades out as a DOM image over the live new scene, so
  * two scenes never hold GPU resources simultaneously.
+ *
+ * A scene that can't be brought in (its build throws, fails or takes longer
+ * than BUILD_TIMEOUT_MS; restoring it throws) or put away (serializing it
+ * throws) makes the transition reject with an error naming the scene. The
+ * manager then shows no scene: the old one is swept, the picture of it and the
+ * canvas are taken away, and the next transition crosses a boundary. A scene
+ * that failed isn't tried again: it fails at once until the page loads again.
  */
 export class SceneManager {
   private activeId: string | undefined
@@ -49,7 +80,10 @@ export class SceneManager {
   private queue: Promise<unknown> = Promise.resolve()
   private pending = 0
   private gen = 0
-  private virgin = true
+  /** the next transition crosses a boundary whatever it is: the first, and the one after a failed one */
+  private boundaryNext = true
+  /** the scenes that couldn't be built or shown again, with why: they fail at once from then on */
+  private readonly failed = new Map<string, Error>()
 
   constructor(
     private readonly layer: SceneLayer,
@@ -100,78 +134,152 @@ export class SceneManager {
       return { binding: this.activeInstance, boundary: false }
     }
     // the very first transition is always a boundary, even scene-less→scene-less:
-    // deep-linked boots (§6) need their onSceneChange side effects
-    const first = this.virgin
-    this.virgin = false
+    // deep-linked boots (§6) need their onSceneChange side effects; and so is
+    // the one after a failed transition, which left no scene behind
+    const first = this.boundaryNext
+    this.boundaryNext = false
     if (!first && sceneId === this.activeId) {
       return { binding: this.activeInstance, boundary: false }
     }
     const canvas = this.layer.renderer.domElement
     const hadScene = this.activeInstance !== null
+    const previous = this.activeId
+    let snapshot: HTMLImageElement | null = null
 
-    if (hadScene && sceneId !== undefined) {
-      // scene → scene, in §4.1's prescribed order: render one last frame,
-      // capture, SHOW the snapshot, dispose the old scene, build the new one,
-      // fade the snapshot out — so an async build never paints a bare gap
-      this.layer.render()
-      const snapshot = this.showSnapshot(canvas.toDataURL('image/jpeg', 0.92))
-      this.suspendActive()
-      prepare?.()
-      await this.activate(sceneId)
-      this.layer.render()
-      this.fadeOutSnapshot(snapshot)
-    } else if (hadScene) {
-      // scene → scene-less: fade the canvas out, never yank it (§3)
-      await this.fadeCanvas(0)
-      this.suspendActive()
-      canvas.style.visibility = 'hidden'
-    } else if (sceneId !== undefined) {
-      // scene-less → scene, or first activation: build/restore, fade in
+    try {
+      if (hadScene && sceneId !== undefined) {
+        // scene → scene, in §4.1's prescribed order: render one last frame,
+        // capture, SHOW the snapshot, dispose the old scene, build the new one,
+        // fade the snapshot out — so an async build never paints a bare gap
+        this.layer.render()
+        snapshot = this.showSnapshot(canvas.toDataURL('image/jpeg', 0.92))
+        this.suspendActive()
+        prepare?.()
+        await this.activate(sceneId)
+        this.layer.render()
+        this.fadeOutSnapshot(snapshot)
+      } else if (hadScene) {
+        // scene → scene-less: fade the canvas out, never yank it (§3)
+        await this.fadeCanvas(0)
+        this.suspendActive()
+        canvas.style.visibility = 'hidden'
+      } else if (sceneId !== undefined) {
+        // scene-less → scene, or first activation: build/restore, fade in
+        canvas.style.opacity = '0'
+        canvas.style.visibility = 'visible'
+        prepare?.()
+        await this.activate(sceneId)
+        this.layer.render()
+        void this.fadeCanvas(1)
+      }
+    } catch (error) {
+      // a scene couldn't be brought in or put away: show none rather than the old
+      // scene's last picture over an empty view, with nothing on the GPU (the
+      // sweep, should it not have run), and cross a boundary next, which a
+      // slide without a scene otherwise wouldn't (its debug panel, the view's shift)
+      try {
+        this.suspendActive()
+      } catch {
+        // swept all the same; the error to say is the first
+      }
+      snapshot?.remove()
       canvas.style.opacity = '0'
-      canvas.style.visibility = 'visible'
-      prepare?.()
-      await this.activate(sceneId)
-      this.layer.render()
-      void this.fadeCanvas(1)
+      canvas.style.visibility = 'hidden'
+      this.boundaryNext = true
+      const scene = sceneId ?? previous
+      throw error instanceof Error && failures.has(error) ? error : sceneFailure(scene ?? '(none)', "couldn't be shown", error)
     }
     return { binding: this.activeInstance, boundary: true }
   }
 
+  /** puts the active scene away; throws, once it is swept all the same, if serializing it throws */
   private suspendActive(): void {
     if (!this.activeInstance || this.activeId === undefined) return
-    this.saved.set(this.activeId, this.activeInstance.serialize())
-    for (const name of Object.keys(this.activeInstance.channels)) {
-      this.motion.remove(`${this.activeId}.${name}`)
+    const id = this.activeId
+    const instance = this.activeInstance
+    let failure: Error | undefined
+    try {
+      this.saved.set(id, instance.serialize())
+    } catch (error) {
+      // it comes back as it was left, the next time a slide shows it
+      this.saved.delete(id)
+      failure = sceneFailure(id, "couldn't be put away", error)
     }
-    this.layer.hide(this.activeInstance.root)
+    for (const name of Object.keys(instance.channels)) {
+      this.motion.remove(`${id}.${name}`)
+    }
+    this.layer.hide(instance.root)
     // GPU-only sweep; the CPU graph is retained for near-instant re-entry (§4.1)
-    disposeSceneGraph(this.activeInstance.root)
+    disposeSceneGraph(instance.root)
     this.activeInstance = null
     this.activeId = undefined
+    if (failure) throw failure
+  }
+
+  /**
+   * a scene's build. One that returns its scene at once is never cut short; one
+   * that waits (returns a promise) is given BUILD_TIMEOUT_MS from then, and a
+   * scene it gives later is dropped
+   */
+  private build(module: SceneModule): Promise<SceneInstance> {
+    let built: SceneInstance | PromiseLike<SceneInstance>
+    try {
+      built = module.build()
+    } catch (error) {
+      return Promise.reject(error)
+    }
+    const waits = typeof (built as PromiseLike<SceneInstance> | null)?.then === 'function'
+    if (!waits) return Promise.resolve(built)
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(
+        () => reject(new Error(`it didn't finish within ${BUILD_TIMEOUT_MS / 1000} s`)),
+        BUILD_TIMEOUT_MS,
+      )
+      Promise.resolve(built)
+        .then(
+          (instance) => {
+            clearTimeout(timer)
+            resolve(instance)
+          },
+          (error: unknown) => {
+            clearTimeout(timer)
+            reject(error)
+          },
+        )
+    })
   }
 
   private async activate(sceneId: string): Promise<void> {
     const module = this.modules[sceneId]
     if (!module) throw new Error(`scene '${sceneId}' is not registered in the deck manifest`)
+    const failed = this.failed.get(sceneId)
+    if (failed) throw failed
     let instance = this.instances.get(sceneId)
     if (!instance) {
-      instance = await module.build()
-      fillDefaults(instance)
-      const objects = this.objects[sceneId] ?? []
-      // models are parsed here, after suspendActive has swept the outgoing
-      // scene, and parsing makes CPU data only: two scenes' GPU resources are
-      // still never alive together. A model must never make this throw, or the
-      // snapshot would stay on screen: the loader never rejects, and should one
-      // anyway, the objects are built without their models
-      const models = this.models
-        ? await this.models.load(objects).catch((error: unknown) => {
-            console.error(`scene '${sceneId}': its models couldn't be built:`, error)
-            return undefined
-          })
-        : undefined
-      // the lecture's objects (scene files) are part of the scene from now on,
-      // kept and swept with it, and its anchors by their names
-      addObjects(instance, objects, sceneColor, models)
+      try {
+        instance = await this.build(module)
+        fillDefaults(instance)
+        const objects = this.objects[sceneId] ?? []
+        // models are parsed here, after suspendActive has swept the outgoing
+        // scene, and parsing makes CPU data only: two scenes' GPU resources are
+        // still never alive together. A model must never make this throw: the
+        // loader never rejects, and should one anyway, the objects are built
+        // without their models
+        const models = this.models
+          ? await this.models.load(objects).catch((error: unknown) => {
+              console.error(`scene '${sceneId}': its models couldn't be built:`, error)
+              return undefined
+            })
+          : undefined
+        // the lecture's objects (scene files) are part of the scene from now on,
+        // kept and swept with it, and its anchors by their names
+        addObjects(instance, objects, sceneColor, models)
+      } catch (error) {
+        // not kept: what it made is CPU data only, never shown, so nothing is on the GPU
+        const failure = sceneFailure(sceneId, "couldn't be built", error)
+        this.failed.set(sceneId, failure)
+        throw failure
+      }
       this.instances.set(sceneId, instance)
       if (!instance.defaults.camera?.lookAt || !instance.defaults.camera.offset) {
         console.warn(
@@ -180,16 +288,24 @@ export class SceneManager {
       }
     } else {
       const saved = this.saved.get(sceneId)
-      if (saved !== undefined) instance.restore(saved)
+      try {
+        if (saved !== undefined) instance.restore(saved)
+      } catch (error) {
+        const failure = sceneFailure(sceneId, "couldn't be shown again", error)
+        this.failed.set(sceneId, failure)
+        throw failure
+      }
     }
+    // active as soon as it is shown: should anything after throw, the transition's
+    // clean-up puts it away again, and no scene is left in the view unswept
     this.layer.show(instance.root)
+    this.activeId = sceneId
+    this.activeInstance = instance
     const background = this.layer.scene.background as THREE.Color
     background.set(sceneColor('--background'))
     for (const [name, channel] of Object.entries(instance.channels)) {
       this.motion.add(`${sceneId}.${name}`, channel)
     }
-    this.activeId = sceneId
-    this.activeInstance = instance
   }
 
   private showSnapshot(url: string): HTMLImageElement {

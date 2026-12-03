@@ -204,6 +204,37 @@ body {
   transition: opacity 200ms ease;
 }
 
+/* A slide whose scene couldn't be put in place (src/overlay/scene-note.ts):
+   its text is shown without the scene, and this says so in the stage's lower
+   left corner, with the error, until the deck goes to another slide. */
+.scene-note {
+  position: absolute;
+  left: 16px;
+  bottom: 12px;
+  max-width: min(60%, 640px);
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--text);
+  background: rgba(var(--surface-rgb), 0.9);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.scene-note.shown {
+  display: flex;
+}
+
+.scene-note span {
+  color: var(--text-dim);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 /* The editor panel's aids (src/editor/panel-aids.ts, docs/stage.md). Only the
    editor runtime sets these classes; the student file never has them. H hides
    the slide's text, math, images, widgets and plots, keeping its place, so the

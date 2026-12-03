@@ -1,11 +1,20 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import * as THREE from 'three'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Overlay } from '../overlay/overlay'
 import { PidChannel } from './motion-system'
 import { PID } from './pid'
-import type { SceneManager } from './scene-manager'
-import type { SceneInstance } from './scene-types'
-import { SlideEngine } from './slide-engine'
+import type { SceneLayer } from '../scene/scene-layer'
+import type { MotionSystem } from './motion-system'
+import { SceneManager } from './scene-manager'
+import type { SceneInstance, SceneModule } from './scene-types'
+import { SlideEngine, SlideSceneError } from './slide-engine'
 import type { CompiledSlide, WidgetSpec } from './slide-types'
+
+// colours come from CSS tokens, which a test has none of (a scene's background, as it comes in)
+vi.mock('../theme', () => ({ themeColor: () => '#808080' }))
+
+/** Node's process, which src/ has no types of: the tests here run in Node */
+const node = (globalThis as unknown as { process: { on(event: string, listener: (reason: unknown) => void): void; off(event: string, listener: (reason: unknown) => void): void } }).process
 
 const GAINS = { kp: 12, ki: 0, kd: 2.5 }
 
@@ -174,5 +183,115 @@ describe('SlideEngine: entering a slide (the features, src/engine/features.ts)',
     // its features start while it is still entering (the camera's flight is set there)
     expect(entering).toEqual([['two', true]])
     expect(engine.entering).toBe(false)
+  })
+})
+
+describe("SlideEngine: a slide whose scene can't be put in place", () => {
+  // each such navigation ends in a rejection no one waits for, which the page's
+  // console (and the editor panel's banner) hear of
+  let rejected: unknown[] = []
+  const heard = (reason: unknown) => rejected.push(reason)
+  beforeEach(() => {
+    rejected = []
+    node.on('unhandledRejection', heard)
+  })
+  afterEach(() => {
+    node.off('unhandledRejection', heard)
+  })
+
+  /** a deck of an arm slide, a crane slide whose build fails when the test says, and a slide without a scene */
+  function deck() {
+    vi.stubGlobal('window', { location: { hash: '' }, setTimeout: globalThis.setTimeout.bind(globalThis) })
+    vi.stubGlobal('document', { createElement: () => ({ className: '', style: {}, remove: () => undefined }) })
+    const scene = new THREE.Scene()
+    scene.background = new THREE.Color()
+    const layer = {
+      scene,
+      show: (root: THREE.Object3D) => scene.add(root),
+      hide: (root: THREE.Object3D) => scene.remove(root),
+      render: () => undefined,
+      renderer: { domElement: { style: {}, toDataURL: () => 'data:,' } },
+    } as unknown as SceneLayer
+    const motion = { add: () => undefined, remove: () => undefined } as unknown as MotionSystem
+    const armModule: SceneModule = { id: 'arm', build: () => ({ ...arm(), root: new THREE.Group(), defaults: { camera: { lookAt: [0, 0, 0], offset: [1, 1, 1] } } }) }
+    let fail!: (error: Error) => void
+    const crane: SceneModule = { id: 'crane', build: () => new Promise((_, reject) => (fail = reject)) }
+    const manager = new SceneManager(layer, motion, { arm: armModule, crane }, { appendChild: () => undefined } as unknown as HTMLElement)
+    const log: string[] = []
+    const failures: SlideSceneError[] = []
+    let shown: (id: string) => void = () => undefined
+    const slides: CompiledSlide[] = [
+      { ...slide({}), id: 's0' },
+      { ...slide({}), id: 's1', scene: 'crane' },
+      { ...slide({}), id: 's2', scene: undefined },
+    ]
+    const engine = new SlideEngine({
+      slides,
+      scenes: manager,
+      overlay: { show: (s: CompiledSlide) => (log.push(`show ${s.id}`), shown(s.id)), setVisibleChunks: () => undefined } as unknown as Overlay,
+      overlayCtx: { createWidget: () => null },
+      onSceneChange: (binding) => log.push(`scene ${binding === null ? 'none' : 'one'}`),
+      enterSlide: (s, binding, boundary) => log.push(`enter ${s.id} ${binding === null ? 'none' : 'one'} ${boundary}`),
+      onSlideChange: (index) => log.push(`slide ${index}`),
+      onSceneFailed: (s, error) => (log.push(`failed ${s.id}`), failures.push(error)),
+    })
+    /** resolves once slide `id` is shown */
+    const showing = (id: string) => new Promise<void>((resolve) => (shown = (at) => at === id && resolve()))
+    return { engine, manager, log, failures, fail: (error: Error) => fail(error), showing }
+  }
+  /** past the microtask checkpoint, when a rejection no one waited for is told */
+  const told = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+  it('enters the slide without its scene, at a boundary, says why, and the navigation rejects with the slide', async () => {
+    const { engine, manager, log, failures, fail, showing } = deck()
+    let at = showing('s0')
+    engine.start(0)
+    await at
+    log.length = 0
+    at = showing('s1')
+    engine.goTo(1)
+    await told()
+    fail(new Error('no rope'))
+    await at
+    expect(log).toEqual(['scene none', 'enter s1 none true', 'show s1', 'slide 1', 'failed s1'])
+    expect(failures).toHaveLength(1)
+    expect(failures[0].slide).toBe(1)
+    expect(failures[0].message).toBe("scene 'crane' couldn't be built: no rope")
+    expect(engine.entering).toBe(false)
+    expect(engine.failure).toBe(failures[0])
+    expect(manager.active).toBeNull()
+    await told()
+    expect(rejected).toEqual([failures[0]])
+    // the next slide has none of it
+    at = showing('s2')
+    engine.goTo(2)
+    await at
+    expect(engine.failure).toBeNull()
+  })
+
+  it('leaves a failure a faster key overtook to its own slide: the slide the deck went on to is entered, at a boundary', async () => {
+    const { engine, log, failures, fail, showing } = deck()
+    let at = showing('s0')
+    engine.start(0)
+    await at
+    log.length = 0
+    at = showing('s2')
+    engine.goTo(1)
+    await told()
+    // a faster key, on to the slide without a scene, while the crane's build waits
+    engine.goTo(2)
+    fail(new Error('no rope'))
+    await at
+    // slide 2 is entered as the deck's: across the boundary the crane's failure left
+    expect(log).toEqual(['scene none', 'enter s2 none true', 'show s2', 'slide 2'])
+    expect(failures).toEqual([])
+    expect(engine.failure).toBeNull()
+    expect(engine.currentIndex).toBe(2)
+    await told()
+    // the failure is still told, as slide 1's
+    expect(rejected).toHaveLength(1)
+    expect(rejected[0]).toBeInstanceOf(SlideSceneError)
+    expect((rejected[0] as SlideSceneError).slide).toBe(1)
+    expect((rejected[0] as SlideSceneError).message).toBe("scene 'crane' couldn't be built: no rope")
   })
 })

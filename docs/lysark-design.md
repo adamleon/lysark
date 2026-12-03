@@ -148,6 +148,14 @@ Full evidence and the framework comparison table are in `docs/archive/lysark-des
   "destroy GPU resources" requirement; improves on its "rebuild on re-entry" latency.
 - **Scene → scene-less:** fade the canvas out, then stop the loop and hide the canvas. Never yank
   it. Re-entering a scene uses the same restore mechanism as scene-to-scene boundaries.
+- **A scene that can't be put in place** (v2 step 17): its build throws, rejects, or waits longer
+  than `BUILD_TIMEOUT_MS` (20 s; a build that doesn't wait is never timed), or its restore or
+  serialize throws. The transition rejects with an error naming the scene; the scene manager
+  sweeps what was active, removes the snapshot and hides the canvas, so no picture is left over
+  an empty view, and its next transition crosses a boundary. A scene whose build or restore
+  failed fails at once from then on, until the page loads again. The slide engine enters the
+  slide without its scene (`SlideEngine.failure`) and the page says why
+  ([course-scenes.md](course-scenes.md), "A scene that fails").
 
 ### 4.2 Overlay system
 

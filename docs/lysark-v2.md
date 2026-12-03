@@ -713,9 +713,14 @@ extension stays 0.4.4.
   description beside it, written against `lysark/api`; a course's scene with an engine scene's
   name takes its place with a build warning; one three.js, the engine's, for course code too,
   which `lysark check` now holds a lecture file to; the test course's own scene, `cart`, in
-  engine CI: [course-scenes.md](course-scenes.md). The rest of step 17 (a scene whose build
-  fails, freeing and counting what a course scene makes, its files' size limits, type-checking)
-  follows, each its own part.
+  engine CI: [course-scenes.md](course-scenes.md).
+- 17, its second part (2026-12-03): a scene that fails (its build throws, rejects or waits more
+  than 20 s; its restore or serialize throws) leaves its slide shown without it, with a note
+  saying why, rather than the scene before's picture over an empty view; it isn't tried again
+  until the page loads again; `lysark check` and the PDF export stop on it; engine CI checks it
+  on a course of its own, `test/failing-course`: [course-scenes.md](course-scenes.md), "A scene
+  that fails". The rest of step 17 (freeing and counting what a course scene makes, its files'
+  size limits, type-checking) follows, each its own part.
 
 ## 7. Postponed
 

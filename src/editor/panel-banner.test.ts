@@ -86,4 +86,12 @@ describe('errorSlide', () => {
     // entering failed (a feature that throws as it starts): that is slide 4's
     expect(errorSlide({ currentIndex: 3, entering: true }, 'rejected')).toBe(3)
   })
+
+  it("names a slide whose scene couldn't be put in place only while the deck shows it", () => {
+    // slide 4's scene failed, and the deck entered it without
+    expect(errorSlide({ currentIndex: 3, entering: false }, 'rejected', 3)).toBe(3)
+    // a faster key went on to slide 5 while slide 4's scene was failing: not slide 5's error
+    expect(errorSlide({ currentIndex: 4, entering: false }, 'rejected', 3)).toBeNull()
+    expect(errorSlide({ currentIndex: 4, entering: true }, 'rejected', 3)).toBeNull()
+  })
 })

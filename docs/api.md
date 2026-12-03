@@ -61,6 +61,13 @@ writable, as the type has always declared them; an instance that is frozen, or h
 getters only, fails as its scene is built. A minor tag: the type is unchanged, and code that
 already named every channel sees the same defaults.
 
+From engine v2.22.0 a scene's code failing doesn't stop the deck: a `build()` that throws or
+rejects, or returns a promise that hasn't settled after 20 s, or a `restore()` or `serialize()`
+that throws, leaves its slide shown without the scene, with a note saying why
+([course-scenes.md](course-scenes.md), "A scene that fails"). The 20 s are the one new limit: a
+build that returns a promise must settle within them (one that returns its scene at once is
+never timed). A minor tag: the types are unchanged, and a scene that worked works as it did.
+
 `THREE` is the engine's own three.js. Code that takes three.js from the API draws with the
 three.js the engine was tested with, and its objects are the ones the engine's renderer knows;
 a course doesn't install three.js itself. Robotics takes it from the API too.
