@@ -259,6 +259,28 @@ each other (0.1-0.9 %, the open question about a looping trajectory's picture): 
 marker, which now shows time, sits near the start of a leg in either picture. Page 15
 (`sammenligning`) is the same with both.
 
+**The author's list (2026-12-03, given in the session's last message).**
+- **Blocking step 17:**
+  - the course-code rule: lysark-v2.md section 8 proposes "scene code", the proposal doc's
+    decision 5 "scene, widget and script code";
+  - how course code is type-checked (api.md).
+- **Also open:**
+  - three.js in the versioning rule (api.md);
+  - the dependency updates, which are downloads: vite 6.4.6, markdown-it 14.3.3, vite's postcss,
+    nanoid and source-map-js, and vitest 4.1.12 in one change; katex 0.19.1 later, with a maths
+    PDF check;
+  - a looping trajectory's PDF picture (the proposal below).
+- **Choices made overnight**, which stand unless the author says otherwise:
+  - the trajectory's `moving()`, the curve's marker (time; at 0 on slider slides), the duo's
+    first robot solid on entry, `compare`'s label (features.md, widgets.md);
+  - the banner's rules (editor-host.md, "The banner");
+  - idle's put-back (features.md).
+- **The proposals below**, each a yes or no.
+- **For the author to do:**
+  - move the course to v2.19.0;
+  - delete the merged branch `baneplanlegging-lecture` and the worktree `modest-volhard-d22092`
+    (local only; its commit is replaced on main, config and docs/typecheck.md).
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
@@ -965,6 +987,53 @@ Proposals (not built):
     (src/robotics/trajectory/feature.ts), so when its slide is left, a joint the next slide
     doesn't set (its own joints, carried ones or the scene's defaults) moves back to `from`
     rather than staying where the playback left it.
+
+  Both are real on main (checked 2026-12-03 with probes that run the scene manager, the slide
+  engine, idle and the real trajectory feature).
+  - **What breaks.** A joint without a scene default keeps the last value anything wrote to it:
+    a later slide, a slider, a trajectory's `from`, the editor's J jog, or an earlier visit to
+    the scene. agilus has defaults only for joint_2, 3 and 5, and agilus-duo has none.
+  - **Where it shows today.**
+    - Baneplanlegging: `tittel`, reached back from `konfigurasjon` or by a jump from any
+      trajectory slide, sweeps joint_1 around 0.3, -1.2 or -1.5 instead of 0. Forward order
+      and the PDF are not affected.
+    - The test course's `trajectories` lecture: `toggle-alone` after `compare` shows both robots
+      at compare's `from`, and `after-idle` reached backward has joint_1 at -1.2.
+    - The demo can't reach it through its slides.
+  - **Fix (recommended; it settles both):** every slide sets every channel. Right after
+    `module.build()` in `SceneManager.activate` (src/engine/scene-manager.ts), the scene's
+    `defaults.joints` is filled with each channel's setpoint as built, under the module's own
+    defaults. Restore doesn't recompute it. The scene's PID gains (`defaultGains`) can be
+    filled the same way, for a course scene that leaves a channel out.
+
+    A slide then looks the same however it is reached. A probe deck with every kind of slide,
+    arrived at every way, had 195 mismatches today and none with the fix, and idle's tests
+    still pass. It changes the documented rule "a joint neither names stays where it is", which
+    is why it is the author's call:
+    - a J jog no longer carries to the next slides;
+    - Save pose writes the build value for a joint no slide names;
+    - `toggle-alone` in the test course shows the robots' build pose.
+
+    Idle's put-back (src/features/idle.ts) and the editor's fallbacks for a joint no slide
+    names (`jointMoved`, and the `jogged` map and `carried` branch in `updateInPlace`) can no
+    longer be reached, and are removed in a follow-up commit. Docs to update:
+    - lysark-design.md 4.3 and 7;
+    - features.md ("The order", idle);
+    - scene-files.md (the jog);
+    - scene-catalogue.md (the ghost joints);
+    - api.md: the engine fills `defaults`, so it must be a writable data property;
+    - the comments in scene-types.ts, slide-engine.ts, idle.ts and check-trajectories.mjs.
+
+    Check it with a unit test that compares each slide with its deep link from every arrival
+    (idle.test.ts's harness), and with check-trajectories showing `after-idle` and
+    `toggle-alone` again after the trajectory slides.
+  - **The alternative, for the trajectory alone:** a feature's `stop` owes the setpoints it
+    changed, and one put-back runs between the stops and the starts. Idle's put-back moves
+    there, and the trajectory owes each joint the setpoint it had before `from`.
+
+    It keeps the "stays where it is" rule, but it leaves the first problem as it is. It also
+    grows the API: `Feature.stop(exit?)` with an optional parameter is a minor tag, and a
+    required one would be a major tag (api.md). Four test calls of `stop()` change with it.
 
 The **framework** (M1–M7 + theme + Agilus mesh) is complete. On top of it, the
 **first real lecture** — *Baneplanlegging* (trajectory planning, AIS2105, Norwegian)
