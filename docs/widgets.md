@@ -73,6 +73,11 @@ show it as their title, in place of the one they make in the course's language
 Until 2026-12-03 `compare`'s check carried its `label` and its builder dropped it, so a
 comparison showed its own title, never the slide's.
 
+The label must be text, as a plot's is: "slides: slide 4 curve label must be text". A number is
+quoted (`label: "2024"`). Until engine v2.22.0 the six took whatever was written, and a list or
+a mapping showed "[object Object]" on the slide with nothing to say why (the author's yes,
+2026-12-03). No lecture had such a label.
+
 The compiler takes the checks in this order: the slider's, then the described widgets', then
 the modules'. An unknown type's error lists them in that order: "unknown widget type 'gauge'
 on slide 1 (supports: slider, plot, curve, path, toggle, transport, compare, jointgraph)". A

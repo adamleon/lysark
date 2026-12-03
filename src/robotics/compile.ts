@@ -14,13 +14,24 @@ import { PROFILES, type ProfileName } from './time-scaling'
 const PROFILE_NAMES = Object.keys(PROFILES)
 const CURVE_SERIES = ['s', 'v', 'a']
 
+/**
+ * A widget's `label`, which it shows as its title or caption: text, as a plot's is
+ * (src/overlay/widgets/plot.yaml). A number must be quoted (`label: "2024"`), and a list or a
+ * mapping, which would show "[object Object]", is an error.
+ */
+function labelOf(w: Record<string, unknown>, type: string, slideNo: number): { label?: string } {
+  if (w.label === undefined) return {}
+  if (typeof w.label !== 'string') throw new Error(`slides: slide ${slideNo} ${type} label must be text`)
+  return { label: w.label }
+}
+
 function validatePath(w: Record<string, unknown>, slideNo: number): WidgetSpec {
   for (const key of Object.keys(w)) {
     if (!['type', 'label'].includes(key)) {
       throw new Error(`slides: slide ${slideNo} path widget has unknown key '${key}'`)
     }
   }
-  return { type: 'path', ...(w.label !== undefined ? { label: w.label as string } : {}) }
+  return { type: 'path', ...labelOf(w, 'path', slideNo) }
 }
 
 function validateToggle(w: Record<string, unknown>, slideNo: number): WidgetSpec {
@@ -39,7 +50,7 @@ function validateToggle(w: Record<string, unknown>, slideNo: number): WidgetSpec
   return {
     type: 'toggle',
     labels: w.labels as [string, string],
-    ...(w.label !== undefined ? { label: w.label as string } : {}),
+    ...labelOf(w, 'toggle', slideNo),
   }
 }
 
@@ -49,7 +60,7 @@ function validateTransport(w: Record<string, unknown>, slideNo: number): WidgetS
       throw new Error(`slides: slide ${slideNo} transport widget has unknown key '${key}'`)
     }
   }
-  return { type: 'transport', ...(w.label !== undefined ? { label: w.label as string } : {}) }
+  return { type: 'transport', ...labelOf(w, 'transport', slideNo) }
 }
 
 function validateJointGraph(w: Record<string, unknown>, slideNo: number): WidgetSpec {
@@ -58,7 +69,7 @@ function validateJointGraph(w: Record<string, unknown>, slideNo: number): Widget
       throw new Error(`slides: slide ${slideNo} jointgraph widget has unknown key '${key}'`)
     }
   }
-  return { type: 'jointgraph', ...(w.label !== undefined ? { label: w.label as string } : {}) }
+  return { type: 'jointgraph', ...labelOf(w, 'jointgraph', slideNo) }
 }
 
 function validateCompare(w: Record<string, unknown>, slideNo: number): WidgetSpec {
@@ -93,7 +104,7 @@ function validateCompare(w: Record<string, unknown>, slideNo: number): WidgetSpe
     profiles: w.profiles as [ProfileName, ProfileName],
     labels: w.labels as [string, string],
     quantities: quantities as ('s' | 'v' | 'a')[],
-    ...(w.label !== undefined ? { label: w.label as string } : {}),
+    ...labelOf(w, 'compare', slideNo),
   }
 }
 
@@ -117,7 +128,7 @@ function validateCurve(w: Record<string, unknown>, slideNo: number): WidgetSpec 
     type: 'curve',
     profile: w.profile as ProfileName,
     show: show as ('s' | 'v' | 'a')[],
-    ...(w.label !== undefined ? { label: w.label as string } : {}),
+    ...labelOf(w, 'curve', slideNo),
   }
 }
 

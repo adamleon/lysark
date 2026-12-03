@@ -1034,14 +1034,6 @@ Proposals (not built):
   so it belongs in step 17 at the latest. A first fix that only
   caught the overtaken navigation's failure in the slide engine was dropped: the next slide
   stayed broken and nothing said why.
-- From the trajectory fixes (2026-12-03), asked again in plain words on 2026-12-03: robotics'
-  six widgets (`curve`, `path`, `toggle`, `transport`, `compare`, `jointgraph`) each take a
-  `label:`, the text shown on them as a title or caption. The build takes whatever is written
-  there: a list or a `key: value` there shows "[object Object]" on the slide, and nothing says
-  why. The engine's `plot` refuses anything but text already. Should these six refuse it too, so
-  the build stops with "label must be text"? A number would need quotes then, `label: "2024"`,
-  as on a plot. No lecture writes such a label, so nothing that builds today would stop. Yes or
-  no; a yes is a check in src/robotics/compile.ts for all six.
 - From the idle hold in the PDF (2026-12-03), on screen: a slide whose camera looks at an
   anchor its `idle:` keeps moving never ends its camera flight. The flight follows the anchor
   (`afterMotion`, src/features/camera.ts) and ends only once every camera channel is within

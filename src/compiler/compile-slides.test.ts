@@ -513,6 +513,27 @@ describe('compileSlides — trajectory playback + curve widget', () => {
       compileSlides('---\nscene: arm\nwidgets:\n  - type: curve\n    profile: cubic\n    show: [s, jerk]\n---\nx'),
     ).toThrow(/curve 'show'/)
   })
+
+  it("wants each of robotics' six widgets' label as text, as a plot's (2026-12-03)", () => {
+    const rest: Record<string, string> = {
+      path: '',
+      toggle: '    labels: [a, b]\n',
+      transport: '',
+      jointgraph: '',
+      compare: '    profiles: [cubic, quintic]\n    labels: [a, b]\n',
+      curve: '    profile: cubic\n',
+    }
+    for (const [type, lines] of Object.entries(rest)) {
+      const widget = (label: string) => () => compileSlides(`---\nscene: arm\nwidgets:\n  - type: ${type}\n${lines}${label}---\nx`)
+      // a list or a mapping showed "[object Object]"; a number and an empty label: are refused too, as on a plot
+      expect(widget('    label: { a: 1 }\n')).toThrow(`slides: slide 1 ${type} label must be text`)
+      expect(widget('    label: [a, b]\n')).toThrow(`slides: slide 1 ${type} label must be text`)
+      expect(widget('    label: 2024\n')).toThrow(`slides: slide 1 ${type} label must be text`)
+      expect(widget('    label:\n')).toThrow(`slides: slide 1 ${type} label must be text`)
+      expect(widget('    label: "2024"\n')().map((slide) => slide.widgets[0])).toEqual([expect.objectContaining({ type, label: '2024' })])
+      expect(widget('')()[0].widgets[0]).not.toHaveProperty('label')
+    }
+  })
 })
 
 describe('compileSlides — channel names (docs/scene-catalogue.md)', () => {
