@@ -228,9 +228,10 @@ export async function checkOffline(file) {
     // three's lighting table is looked for once the slide's scene is built: a
     // large scene can take longer than the waits below, and until it is built
     // there is no scene to look in (goTo starts the transition at once)
-    // (the wait is longer than a scene's build may take, BUILD_TIMEOUT_MS in
-    // src/engine/scene-manager.ts: a scene whose build fails, or never finishes,
-    // is the page's error, said with the others, and the deck goes on without it)
+    // (the wait is longer than a build that waits may take, BUILD_TIMEOUT_MS in
+    // src/engine/scene-manager.ts, so a build that fails or never finishes is the
+    // page's error, said with the others, and the deck goes on without it; a scene
+    // that takes longer than the wait, working or waiting, fails the check)
     const lookForThreeLut = async (n) => {
       const built = await page
         .waitForFunction(() => !window.__lysark.sceneManager.busy, null, { timeout: 30000 })

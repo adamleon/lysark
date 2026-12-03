@@ -144,15 +144,20 @@ export class SceneManager {
     const canvas = this.layer.renderer.domElement
     const hadScene = this.activeInstance !== null
     const previous = this.activeId
-    let snapshot: HTMLImageElement | null = null
+    let snapshot = null as HTMLImageElement | null
 
     try {
       if (hadScene && sceneId !== undefined) {
         // scene → scene, in §4.1's prescribed order: render one last frame,
         // capture, SHOW the snapshot, dispose the old scene, build the new one,
         // fade the snapshot out — so an async build never paints a bare gap
-        this.layer.render()
-        snapshot = this.showSnapshot(canvas.toDataURL('image/jpeg', 0.92))
+        try {
+          this.layer.render()
+          snapshot = this.showSnapshot(canvas.toDataURL('image/jpeg', 0.92))
+        } catch (error) {
+          // the last frame is the scene before's: the error is its, not the next scene's
+          throw sceneFailure(previous!, "couldn't be put away", error)
+        }
         this.suspendActive()
         prepare?.()
         await this.activate(sceneId)
@@ -180,7 +185,7 @@ export class SceneManager {
       try {
         this.suspendActive()
       } catch {
-        // swept all the same; the error to say is the first
+        // swept as far as it goes, and none is active; the error to say is the first
       }
       snapshot?.remove()
       canvas.style.opacity = '0'
@@ -192,29 +197,44 @@ export class SceneManager {
     return { binding: this.activeInstance, boundary: true }
   }
 
-  /** puts the active scene away; throws, once it is swept all the same, if serializing it throws */
+  /**
+   * puts the active scene away: none is active after it, whatever happens.
+   * Throws, once the scene is put away as far as it goes, if serializing it or
+   * sweeping it throws (a material of its own whose dispose() fails, say)
+   */
   private suspendActive(): void {
     if (!this.activeInstance || this.activeId === undefined) return
     const id = this.activeId
     const instance = this.activeInstance
+    // none active from here: a scene left active because its sweep throws would be
+    // put away again by every transition after, and fail each of them
+    this.activeInstance = null
+    this.activeId = undefined
     let failure: Error | undefined
+    const failed = (error: unknown) => (failure ??= sceneFailure(id, "couldn't be put away", error))
     try {
       this.saved.set(id, instance.serialize())
     } catch (error) {
       // it comes back as it was left, the next time a slide shows it
       this.saved.delete(id)
-      failure = sceneFailure(id, "couldn't be put away", error)
+      failed(error)
     }
-    for (const name of Object.keys(instance.channels)) {
-      this.motion.remove(`${id}.${name}`)
+    try {
+      for (const name of Object.keys(instance.channels)) {
+        this.motion.remove(`${id}.${name}`)
+      }
+    } catch (error) {
+      failed(error)
     }
-    this.layer.hide(instance.root)
-    // GPU-only sweep; the CPU graph is retained for near-instant re-entry (§4.1),
-    // and first what three.js itself never frees (a point light's shadow depth)
-    freePointShadowDepths(instance.root, this.layer.renderer)
-    disposeSceneGraph(instance.root)
-    this.activeInstance = null
-    this.activeId = undefined
+    try {
+      this.layer.hide(instance.root)
+      // GPU-only sweep; the CPU graph is retained for near-instant re-entry (§4.1),
+      // and first what three.js itself never frees (a point light's shadow depth)
+      freePointShadowDepths(instance.root, this.layer.renderer)
+      disposeSceneGraph(instance.root)
+    } catch (error) {
+      failed(error)
+    }
     if (failure) throw failure
   }
 

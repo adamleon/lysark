@@ -9,6 +9,7 @@ import type { WidgetHandle } from './overlay'
  * something on a slide that may have come to rest.
  */
 export interface WidgetContext {
+  /** the scene shown; null on a slide without one, and on one whose scene couldn't be shown */
   scene(): SceneInstance | null
   wake(): void
 }

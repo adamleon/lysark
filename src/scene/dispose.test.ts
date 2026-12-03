@@ -135,6 +135,19 @@ describe('disposeSceneGraph', () => {
     expect(light.shadow.map).toBeNull()
   })
 
+  it('frees the rest when one dispose() throws, and throws the first error after', () => {
+    const broken = new THREE.MeshBasicMaterial()
+    broken.dispose = () => {
+      throw new Error('glow is null')
+    }
+    const geometry = new THREE.BoxGeometry()
+    const material = new THREE.MeshBasicMaterial({ map: new THREE.DataTexture(new Uint8Array(4), 1, 1) })
+    const root = new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(), broken), new THREE.Mesh(geometry, material))
+    const count = disposals(geometry, material, material.map!)
+    expect(() => disposeSceneGraph(root)).toThrow('glow is null')
+    expect([...count.values()]).toEqual([1, 1, 1])
+  })
+
   it("deletes a point light's shadow depth texture, which three.js 0.185 never does, before the sweep", () => {
     const bulb = new THREE.PointLight()
     bulb.castShadow = true

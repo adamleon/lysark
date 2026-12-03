@@ -18,7 +18,7 @@ import type { CompiledSlide } from './slide-types'
  */
 export interface SlideEntry {
   slide: CompiledSlide
-  /** the slide's scene, built; null on a slide without one */
+  /** the slide's scene, built; null on a slide without one, and on one whose scene couldn't be shown */
   scene: SceneInstance | null
   /** a scene boundary was crossed to get here: the camera cuts rather than flies */
   boundary: boolean

@@ -20,13 +20,22 @@ import type * as THREE from 'three'
  * WebGL objects left on a slide without a scene, and fails on it.
  *
  * Each geometry, material and texture is freed once, however many objects or
- * materials share it.
+ * materials share it. One whose dispose() throws (a scene's own material, say)
+ * doesn't stop the others: the first error is thrown once all are freed.
  */
 export function disposeSceneGraph(root: THREE.Object3D): void {
   const geometries = new Set<THREE.BufferGeometry>()
   const materials = new Set<THREE.Material>()
   const textures = new Set<THREE.Texture>()
   const instanced: THREE.InstancedMesh[] = []
+  const errors: unknown[] = []
+  const free = (dispose: () => void) => {
+    try {
+      dispose()
+    } catch (error) {
+      errors.push(error)
+    }
+  }
   root.traverse((obj) => {
     // whatever draws a geometry with a material
     const drawn = obj as THREE.Mesh
@@ -46,7 +55,7 @@ export function disposeSceneGraph(root: THREE.Object3D): void {
     for (const value of Object.values(obj)) if (isTexture(value)) textures.add(value)
     const light = obj as THREE.DirectionalLight
     if (light.isLight && light.shadow) {
-      light.shadow.dispose()
+      free(() => light.shadow.dispose())
       // three only reallocates the shadow render target when map is null
       light.shadow.map = null
     }
@@ -56,11 +65,12 @@ export function disposeSceneGraph(root: THREE.Object3D): void {
     const uniforms = (material as THREE.ShaderMaterial).uniforms
     if (uniforms) for (const uniform of Object.values(uniforms)) texturesIn(uniform?.value, textures)
   }
-  for (const geometry of geometries) geometry.dispose()
-  for (const material of materials) material.dispose()
-  for (const texture of textures) texture.dispose()
+  for (const geometry of geometries) free(() => geometry.dispose())
+  for (const material of materials) free(() => material.dispose())
+  for (const texture of textures) free(() => texture.dispose())
   // not InstancedMesh.dispose(), which also drops its morph texture from the CPU graph
-  for (const mesh of instanced) mesh.dispatchEvent({ type: 'dispose' })
+  for (const mesh of instanced) free(() => mesh.dispatchEvent({ type: 'dispose' }))
+  if (errors.length > 0) throw errors[0]
 }
 
 /**

@@ -43,10 +43,11 @@ const printing = initTheme(course.palette) === 'print'
 // size, not the window's (src/stage.ts, docs/stage.md)
 const stage = mountStage()
 const sceneLayer = new SceneLayer(document.getElementById('scene-layer')!, stage)
-// the logo in a corner while a scene builds for a while (docs/logo.md)
-const busyMark = createBusyMark(stage)
-// the note on a slide whose scene couldn't be put in place (src/engine/scene-manager.ts)
-const sceneNote = createSceneNote(stage)
+// the logo in a corner while a scene builds for a while (docs/logo.md), and the note on a
+// slide whose scene couldn't be put in place (src/engine/scene-manager.ts): in the overlay
+// layer, under the presenter's overview and help card, as the course logo is
+const busyMark = createBusyMark(document.getElementById('overlay-layer')!)
+const sceneNote = createSceneNote(document.getElementById('overlay-layer')!)
 
 /** fade out the start-up screen (index.html, docs/logo.md); once */
 function hideSplash(): void {

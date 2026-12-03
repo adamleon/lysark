@@ -238,7 +238,8 @@ agent trying to refute it, found nothing wrong in the runtime or the compiler's 
 - a scene that fails to build for a slide passed over on the way to another is put in the
   panel's banner as the next slide's error, and the failed change of scene leaves the next slide
   shown wrong; a first fix in the slide engine only hid it, and was dropped on review; the fix
-  is a proposal below (a failed change of scene), as it is unreachable until course scenes;
+  was a proposal (a failed change of scene), unreachable until course scenes, and is built with
+  step 17's second part;
 - docs: the type-check proposal's sizes (35 MB, not 28), the channel-name proposal put back in
   the list below (it went with the anchor bullet), and three wrong pointers.
 
@@ -410,11 +411,21 @@ scene makes; size limits for a course scene's files; type-checking course code.
   (`BUILD_TIMEOUT_MS`) and one that doesn't wait is never timed, so a heavy scene on a slow
   machine isn't failed for its work; a failed scene isn't tried again until the page loads
   again; a `serialize()` that throws still frees the scene and fails the transition, so the
-  error is seen where it happens; `lysark check` and the export wait 30 s for a slide's scene,
-  longer than a build may. scripts/check-failed-scene.mjs checks it in engine CI on
+  error is seen where it happens; `lysark check` and the export wait 30 s for a slide's scene
+  and fail one that takes longer, working or waiting, though the deck never times a build that
+  doesn't wait. scripts/check-failed-scene.mjs checks it in engine CI on
   `test/failing-course`, whose `broken` scene waits 400 ms and fails; its broken slide has a
   joint, a camera, a label, a slider and a plot, all left out without another error. The engine's
-  camera, labels, idle, trajectory and widgets already did nothing without a scene.
+  camera, labels, idle, trajectory and widgets already did nothing without a scene. This builds
+  the proposal from the review of the panel's errors, a failed change of scene. Its review
+  found (all fixed, each fix of code with a test that failed before it): a `dispose()` of the scene's own that
+  threw in the sweep left the scene half put away, its channels and active scene behind, so the
+  sweep now frees the rest and throws after, and putting away frees what it can and fails once;
+  the scene before's last frame failing to draw was blamed on the next scene, which was then
+  never tried again; the editor panel's joints, objects, camera and pose said "loading" forever
+  on a failed slide (their check is one function now, `sceneToEdit`); the note and the busy mark were over the presenter's overview and help (now
+  in the overlay layer, under them); the PDF export said "its scene" of a scene that wasn't the
+  slide's; and docs claimed more than was true of the 30 s and of `serialize()`.
 - Part 3, its first half, freed and counted ([course-scenes.md](course-scenes.md), "Freed and
   counted"): `disposeSceneGraph` frees what every kind of three.js object holds (sprites;
   instanced meshes' buffers, by their `dispose` event, not `dispose()`, which drops the morph
@@ -1089,24 +1100,6 @@ Proposals (not built):
   `#n` entry, so browser Back in github.dev doesn't step through preview slides.
 - From step 13: a task-space comparison would copy the first robot into the ghost (one IK
   solution for both tracks); unreachable today, as agilus-duo has no IK.
-- From the review of the panel's errors (2026-12-03), a failed change of scene. When the scene of
-  a slide fails to build, `SceneManager.doTransition` (src/engine/scene-manager.ts) has already
-  put the old scene's last picture over the canvas and put the old scene away, and nothing
-  undoes either: the picture stays over the canvas (over a scene built later too, until the page
-  reloads), and a next slide without a scene isn't counted as crossing a boundary, so the old
-  scene's frame stays behind its text and the debug panel keeps the old scene's sliders. When a
-  faster navigation overtook the failing one, the editor panel also names the failure after the
-  slide the deck went on to (`errorSlide`, src/editor/panel-banner.ts). Fix: the scene manager
-  removes the picture, hides the canvas and makes the next transition a boundary when a scene
-  fails to come in, then rethrows; the slide engine marks an overtaken navigation's failure with
-  its slide, so the banner leaves it out and VS Code still hears of it. Unreachable today: the
-  engine's scenes build at once, a lecture's models load without ever failing (`activate`
-  catches it), and the objects added after them are checked by the compiler first, so nothing
-  fails after a wait long enough for a second key; a scene whose build waits and can fail (the
-  API's `SceneModule.build` may return a promise, step 17's course scenes) makes it reachable,
-  so it belongs in step 17 at the latest. A first fix that only
-  caught the overtaken navigation's failure in the slide engine was dropped: the next slide
-  stayed broken and nothing said why.
 
 The **framework** (M1–M7 + theme + Agilus mesh) is complete. On top of it, the
 **first real lecture** — *Baneplanlegging* (trajectory planning, AIS2105, Norwegian)

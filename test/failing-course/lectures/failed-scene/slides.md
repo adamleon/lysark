@@ -9,6 +9,9 @@ is built, and checks what the deck does on each slide (docs/course-scenes.md).
 ---
 id: arm
 scene: arm
+anchored:
+  - anchor: end_effector
+    content: the tool
 ---
 ## The arm, before
 

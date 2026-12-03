@@ -62,8 +62,9 @@ getters only, fails as its scene is built. A minor tag: the type is unchanged, a
 already named every channel sees the same defaults.
 
 From engine v2.22.0 a scene's code failing doesn't stop the deck: a `build()` that throws or
-rejects, or returns a promise that hasn't settled after 20 s, or a `restore()` or `serialize()`
-that throws, leaves its slide shown without the scene, with a note saying why
+rejects, or returns a promise that hasn't settled after 20 s, or a `restore()` that throws,
+leaves its slide shown without the scene, with a note saying why; a `serialize()` that throws
+leaves the slide the deck goes to shown without a scene, with the note naming the scene
 ([course-scenes.md](course-scenes.md), "A scene that fails"). The 20 s are the one new limit: a
 build that returns a promise must settle within them (one that returns its scene at once is
 never timed). A minor tag: the types are unchanged, and a scene that worked works as it did.

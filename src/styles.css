@@ -183,7 +183,8 @@ body {
 
 /* The scene-build indicator (src/overlay/busy-mark.ts): in the stage's lower
    right corner, above the slide counter, while a scene builds for a while. It
-   hides at once (no fade out), so the PDF export never catches it. */
+   hides at once (no fade out), so the PDF export never catches it. In the
+   overlay layer, under the overview and the help (z-index 10). */
 .busy-mark {
   position: absolute;
   right: 16px;
@@ -206,7 +207,8 @@ body {
 
 /* A slide whose scene couldn't be put in place (src/overlay/scene-note.ts):
    its text is shown without the scene, and this says so in the stage's lower
-   left corner, with the error, until the deck goes to another slide. */
+   left corner, with the error, until the deck goes to another slide. In the
+   overlay layer, under the overview and the help (z-index 10). */
 .scene-note {
   position: absolute;
   left: 16px;

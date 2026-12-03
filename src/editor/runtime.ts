@@ -30,6 +30,7 @@ import { toolDragOf, type ToolDrag } from './modules'
 import { EDITOR_PROTOCOL } from './panel-page.js'
 import { panelAids, type AidsState } from './panel-aids'
 import { BannerState, errorSlide, type BannerKind, type BannerSays } from './panel-banner'
+import { sceneToEdit } from './scene-to-edit'
 import {
   motionOf,
   namedPoseEdit,
@@ -128,6 +129,8 @@ interface LysarkHandle {
     currentIndex: number
     /** the slide currentIndex names isn't entered yet (src/engine/slide-engine.ts) */
     entering: boolean
+    /** why the slide shown has no scene, though it names one: its scene couldn't be put in place */
+    failure: { message: string } | null
     slideCount: number
     current: {
       scene?: string
@@ -793,8 +796,12 @@ function currentView(): { view: CameraView; rounded: NonNullable<typeof savedVie
     showBanner('This slide has no 3D scene, so there is no camera view to save.')
     return null
   }
-  if (L.sceneManager.busy || L.sceneManager.activeSceneId !== slide.scene) {
-    // the slide has changed but its scene is still being swapped in
+  const at = sceneToEdit(slide.scene, L.engine, L.sceneManager)
+  if (at.state === 'failed') {
+    showBanner(`This slide's scene couldn't be shown, so there is no camera view to save: ${at.why}`)
+    return null
+  }
+  if (at.state === 'loading') {
     showBanner('The scene is still loading; try again in a moment.')
     return null
   }
@@ -975,10 +982,12 @@ const jointPanel = createJointPanel((): PanelState => {
   const slide = L.engine.current
   const index = L.engine.currentIndex
   if (!slide.scene) return { key: `${index}`, joints: [], note: 'This slide has no 3D scene, so there is no robot to pose.' }
-  const active = L.sceneManager.active
-  if (L.sceneManager.busy || L.sceneManager.activeSceneId !== slide.scene || !active) {
-    return { key: `${index}:loading`, joints: [], note: 'The scene is loading…' }
+  const at = sceneToEdit(slide.scene, L.engine, L.sceneManager)
+  if (at.state === 'failed') {
+    return { key: `${index}:failed`, joints: [], note: `This slide's scene couldn't be shown, so there is no robot to pose: ${at.why}` }
   }
+  if (at.state === 'loading') return { key: `${index}:loading`, joints: [], note: 'The scene is loading…' }
+  const active = at.active
   const why = movesItself(slide)
   const joints = sceneJoints(slide.scene)
     .filter((j) => channelNamed(active.channels, j.name))
@@ -1136,11 +1145,16 @@ function robotPose(): {
     showBanner('This slide has no 3D scene, so there is no pose to save.')
     return null
   }
-  const active = L.sceneManager.active
-  if (L.sceneManager.busy || L.sceneManager.activeSceneId !== slide.scene || !active) {
+  const at = sceneToEdit(slide.scene, L.engine, L.sceneManager)
+  if (at.state === 'failed') {
+    showBanner(`This slide's scene couldn't be shown, so there is no pose to save: ${at.why}`)
+    return null
+  }
+  if (at.state === 'loading') {
     showBanner('The scene is still loading; try again in a moment.')
     return null
   }
+  const active = at.active
   const why = movesItself(slide)
   if (why) {
     showBanner(`The pose was not saved: ${why}.`)
@@ -1454,10 +1468,12 @@ const objectHandles = createObjectHandles((): ObjectsState => {
   const slide = L.engine.current
   const index = L.engine.currentIndex
   if (!slide.scene) return { key: `${index}`, objects: [], note: 'This slide has no 3D scene, so there are no objects to move.' }
-  const active = L.sceneManager.active
-  if (L.sceneManager.busy || L.sceneManager.activeSceneId !== slide.scene || !active) {
-    return { key: `${index}:loading`, objects: [], note: 'The scene is loading…' }
+  const at = sceneToEdit(slide.scene, L.engine, L.sceneManager)
+  if (at.state === 'failed') {
+    return { key: `${index}:failed`, objects: [], note: `This slide's scene couldn't be shown, so there are no objects to move: ${at.why}` }
   }
+  if (at.state === 'loading') return { key: `${index}:loading`, objects: [], note: 'The scene is loading…' }
+  const active = at.active
   const scene = slide.scene
   const specs = runningDeck?.objects?.[scene] ?? []
   if (specs.length === 0) {

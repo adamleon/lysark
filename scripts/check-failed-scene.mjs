@@ -102,7 +102,10 @@ try {
     await go(page, 'arm')
     await page.waitForTimeout(600)
     const arm = await state(page)
-    expect(arm.scene === 'arm' && arm.canvas === 'visible' && arm.note === null, `the arm is shown before (${JSON.stringify(arm)})`)
+    expect(
+      arm.scene === 'arm' && arm.canvas === 'visible' && arm.note === null && arm.labels === 1,
+      `the arm is shown before, with its label (${JSON.stringify(arm)})`,
+    )
 
     await go(page, 'broken')
     const broken = await state(page)
@@ -116,6 +119,19 @@ try {
       `no picture of the arm over it, no 3D view, and no label of the scene (${JSON.stringify(broken)})`,
     )
     expect(broken.failure === WHY, `the deck says the slide's failure, for the PDF export (${broken.failure})`)
+    // the presenter's overview (o) covers the note, as it covers the slide
+    await page.keyboard.press('o')
+    const covered = await page.evaluate(() => {
+      // the note lets clicks through, so elementFromPoint would pass over it: for this look only, it doesn't
+      const note = document.querySelector('.scene-note')
+      note.style.pointerEvents = 'auto'
+      const box = note.getBoundingClientRect()
+      const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+      note.style.pointerEvents = ''
+      return { overview: !!top?.closest('.overview'), note: !!top?.closest('.scene-note') }
+    })
+    await page.keyboard.press('Escape')
+    expect(covered.overview && !covered.note, `the presenter's overview covers the note (${JSON.stringify(covered)})`)
     await page.waitForTimeout(100)
     expect(
       errors.length === 1 && errors[0] === WHY,
@@ -195,7 +211,7 @@ try {
     () => 'made',
     (error) => error.message,
   )
-  expect(pdf === `slide 3: its scene couldn't be shown: ${WHY}`, `the PDF export stops on the slide, naming the scene (${pdf})`)
+  expect(pdf === `slide 3: ${WHY}`, `the PDF export stops on the slide, naming the scene (${pdf})`)
 } finally {
   rmSync(course, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 }

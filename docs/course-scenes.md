@@ -115,15 +115,18 @@ and the slide's text never shown. Now:
   changes, so a fix is tried at once.
 - **`restore()` throwing** (the scene coming back to a slide after one without it) fails as
   "couldn't be shown again", and the scene isn't tried again either. **`serialize()` throwing**
-  (the deck leaving the scene) fails as "couldn't be put away": the scene is freed all the same,
-  and the slide the deck goes to is shown without a scene, with the note naming the scene that
-  failed. From the next slide the deck goes on as usual, and the scene that failed comes back
-  when a slide shows it again, without what its `serialize()` would have kept.
+  (the deck leaving the scene) fails as "couldn't be put away", as does a `dispose()` of the
+  scene's own throwing as the sweep frees it, or the scene's last frame, the picture held over
+  the change, failing to draw. The scene is freed all the same (the sweep frees the rest when one
+  `dispose()` throws), and the slide the deck goes to is shown without a scene, with the note
+  naming the scene that failed. From the next slide the deck goes on as usual, and the scene
+  that failed comes back when a slide shows it again, built anew if its `serialize()` failed.
 - **A faster key wins.** When the presenter goes on before a failing scene has failed, the slide
   they go to is shown as usual, without a note; the page still says the error.
 - **`lysark check` fails the lecture file**, with the error naming the scene, and **the PDF
-  export stops** on the slide: "slide 3: its scene couldn't be shown: scene 'cart' couldn't be
-  built: …". Both wait up to 30 s for a slide's scene, longer than a build may.
+  export stops** on the slide: "slide 3: scene 'cart' couldn't be built: …". Both wait up to
+  30 s for a slide's scene: one that takes longer, working or waiting, fails them, though the
+  deck would only be slow (a build that works without waiting is never timed).
 
 Engine CI checks this on a course of its own, `test/failing-course`, whose scene `broken` waits
 and then fails as it is built (`scripts/check-failed-scene.mjs`): the slide's text, the note,

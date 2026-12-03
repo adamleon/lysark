@@ -716,8 +716,9 @@ extension stays 0.4.4.
   engine CI: [course-scenes.md](course-scenes.md).
 - 17, its second part (2026-12-03): a scene that fails (its build throws, rejects or waits more
   than 20 s; its restore or serialize throws) leaves its slide shown without it, with a note
-  saying why, rather than the scene before's picture over an empty view; it isn't tried again
-  until the page loads again; `lysark check` and the PDF export stop on it; engine CI checks it
+  saying why, rather than the scene before's picture over an empty view; one that couldn't be
+  built or restored isn't tried again until the page loads again, one that couldn't be put away
+  is; `lysark check` and the PDF export stop on it; engine CI checks it
   on a course of its own, `test/failing-course`: [course-scenes.md](course-scenes.md), "A scene
   that fails".
 - 17, its third part, first half (2026-12-03): the sweep frees what every kind of three.js object

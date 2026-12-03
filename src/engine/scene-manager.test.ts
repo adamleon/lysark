@@ -5,7 +5,7 @@ import { PidChannel, type MotionSystem } from './motion-system'
 import { PID } from './pid'
 import type { ModelLoader, SceneObject } from './object-types'
 import { BUILD_TIMEOUT_MS, SceneManager } from './scene-manager'
-import type { SceneModule } from './scene-types'
+import type { SceneInstance, SceneModule } from './scene-types'
 
 // colours come from CSS tokens, which a test has none of
 vi.mock('../theme', () => ({ themeColor: () => '#808080' }))
@@ -241,8 +241,71 @@ describe("SceneManager: a scene that can't be put in place", () => {
     const next = await manager.transitionTo('crane')
     expect(next.boundary).toBe(true)
     expect(channels).toEqual(new Set(['crane.a']))
-    // and the arm comes back as it was left, though its state couldn't be kept
-    await manager.transitionTo('arm').catch(() => undefined)
+    // and the arm comes back as it was left, though its state couldn't be kept: not built again
+    const back = await manager.transitionTo('arm')
+    expect(back.binding).toBe(binding)
+    expect(manager.activeSceneId).toBe('arm')
+    expect(channels).toEqual(new Set(['arm.a']))
+    expect(arm.built()).toBe(1)
+  })
+
+  it('puts away a scene whose sweep throws all the same, once, and goes on with the next', async () => {
+    const { layer, channels, motion, container, canvas } = page()
+    // a material of the scene's own, whose dispose() fails, beside one that doesn't
+    class Glow extends THREE.MeshBasicMaterial {
+      glow: THREE.Texture | null = null
+      override dispose() {
+        this.glow!.dispose()
+        super.dispose()
+      }
+    }
+    const plain = new THREE.MeshBasicMaterial()
+    let plainFreed = 0
+    plain.addEventListener('dispose', () => plainFreed++)
+    const sticky = scene('sticky')
+    const built = sticky.module.build
+    sticky.module.build = () => {
+      const instance = built() as SceneInstance
+      instance.root.add(new THREE.Mesh(new THREE.BoxGeometry(), new Glow()), new THREE.Mesh(new THREE.BoxGeometry(), plain))
+      return instance
+    }
+    const arm = scene('arm')
+    const manager = new SceneManager(layer, motion, { sticky: sticky.module, arm: arm.module }, container as unknown as HTMLElement)
+    const { binding } = await manager.transitionTo('sticky')
+
+    // leaving it for a slide without a scene fails, naming it; it is put away all the same
+    const failed = await manager.transitionTo(undefined).catch((error: Error) => error)
+    expect((failed as Error).message).toBe("scene 'sticky' couldn't be put away: TypeError: Cannot read properties of null (reading 'dispose')")
+    expect(manager.active).toBeNull()
+    expect(manager.activeSceneId).toBeUndefined()
+    expect(layer.scene.children).not.toContain(binding!.root)
+    expect(channels).toEqual(new Set())
+    expect(canvas.style.visibility).toBe('hidden')
+    expect(plainFreed).toBe(1)
+    // the next scene comes in as usual, and leaving it leaves none active, so the loop can stop
+    expect((await manager.transitionTo('arm')).binding).not.toBeNull()
+    expect(manager.activeSceneId).toBe('arm')
+    await manager.transitionTo(undefined)
+    expect(manager.active).toBeNull()
+  })
+
+  it("names the scene before when its last frame, the picture over the change, fails", async () => {
+    const { layer, motion, container } = page()
+    const arm = scene('arm')
+    const crane = scene('crane')
+    const manager = new SceneManager(layer, motion, { arm: arm.module, crane: crane.module }, container as unknown as HTMLElement)
+    await manager.transitionTo('arm')
+    // the arm can't be drawn any more (a uniform of its own shader gone, say)
+    layer.render = () => {
+      if (manager.activeSceneId === 'arm') throw new Error('uniform value is undefined')
+    }
+    const failed = await manager.transitionTo('crane').catch((error: Error) => error)
+    expect((failed as Error).message).toBe("scene 'arm' couldn't be put away: uniform value is undefined")
+    expect(manager.active).toBeNull()
+    expect(container.children).toEqual([])
+    // the crane wasn't the one that failed: it is built on the next slide that has it
+    expect(crane.built()).toBe(0)
+    expect((await manager.transitionTo('crane')).binding).not.toBeNull()
   })
 
   it("says a scene that can't be shown again, as it comes back, and leaves nothing of it", async () => {
