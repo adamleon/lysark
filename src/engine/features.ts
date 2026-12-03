@@ -96,8 +96,13 @@ export class Features {
    * once no feature is settling (the camera has arrived).
    */
   afterRender(now: number, settled: boolean): void {
-    const still = this.list.some((f) => f.moving?.() === true) ? !this.settling() : settled
+    const still = this.moving() ? !this.settling() : settled
     for (const feature of this.list) feature.afterRender?.(now, still)
+  }
+
+  /** whether a feature moves channels on purpose (idle, a trajectory as it plays): the motion doesn't settle meanwhile */
+  moving(): boolean {
+    return this.list.some((f) => f.moving?.() === true)
   }
 
   /** whether a feature is still on its way: the loop keeps going */

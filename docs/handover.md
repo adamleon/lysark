@@ -1034,20 +1034,6 @@ Proposals (not built):
   so it belongs in step 17 at the latest. A first fix that only
   caught the overtaken navigation's failure in the slide engine was dropped: the next slide
   stayed broken and nothing said why.
-- From the idle hold in the PDF (2026-12-03), on screen: a slide whose camera looks at an
-  anchor its `idle:` keeps moving never ends its camera flight. The flight follows the anchor
-  (`afterMotion`, src/features/camera.ts) and ends only once every camera channel is within
-  2e-3 of its target and slower than 2e-3 per second (`settledNow`,
-  src/scene/camera-controller.ts), which a target that never stops never allows. While the camera
-  flies the scene counts as settling, so the slide's anchored labels never appear, and the orbit
-  controls get the view back only when the presenter clicks the scene. Only the test course's `trajectories` lecture has such a
-  slide (`idle`: `lookAt: tool0` with joint_1 and joint_4 sweeping, and a label on tool0); its
-  label appeared only when the slide was entered straight after a scene-less one, by luck of the
-  first frame. The PDF isn't affected (idle holds still there). Fix: a flight follows its anchor
-  for at most about 2 s, then hands the view back to the orbit controls where it is, as a settled
-  flight does. The camera then stops following a robot that keeps moving, which is how a view
-  without an anchor behaves already. Check it with a camera test that moves the anchor every
-  frame, and a browser check that the idle slide's label appears.
 
 The **framework** (M1–M7 + theme + Agilus mesh) is complete. On top of it, the
 **first real lecture** — *Baneplanlegging* (trajectory planning, AIS2105, Norwegian)

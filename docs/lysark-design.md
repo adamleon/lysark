@@ -236,7 +236,9 @@ class PID {
   with a declarative `idle:` sweep (§8) never fully settles — its setpoints move every frame — so
   on idle slides the reveal falls back to *camera* settle, matching §4's "camera settle + anchored
   fade-in". The label tracks the still-idling node meanwhile. Without this an idle+anchored slide
-  would compile fine yet never reveal its labels. In the print theme, and so in the PDF, idle
+  would compile fine yet never reveal its labels. A camera that looks at a node idle moves
+  follows it for 2 s at most and then comes to rest, or it would never settle either (engine
+  v2.22.0; docs/features.md). In the print theme, and so in the PDF, idle
   doesn't sweep (§9c), and the labels wait for the motion to settle as on any slide.)
 
 ## 6. Navigation

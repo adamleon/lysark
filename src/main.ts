@@ -68,6 +68,8 @@ const { feature: cameraFeature, controls, cameraCtl } = createCamera({
   sceneLayer,
   motion,
   anchors: () => sceneManager.active?.anchors,
+  // idle and a playing trajectory keep an anchor moving: a flight follows it for a while only
+  moving: () => features.moving(),
 })
 
 // the split layout's shift of the view (docs/layouts.md), on the camera's spring, so it

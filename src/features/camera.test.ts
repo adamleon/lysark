@@ -11,13 +11,23 @@ function element() {
   return { ...listens, style: {}, getRootNode: () => listens, ownerDocument: listens }
 }
 
-/** the camera feature over a scene whose anchors the test changes */
-function camera() {
+/** the camera feature over a scene whose anchors the test changes; `moving`: whether a feature moves joints on purpose */
+function camera({ moving }: { moving?: () => boolean } = {}) {
   const sceneLayer = { camera: new THREE.PerspectiveCamera(), renderer: { domElement: element() } } as unknown as SceneLayer
   const tool = new THREE.Object3D()
   tool.position.set(0.5, 0.6, 0)
   let anchors: Record<string, THREE.Object3D> | undefined = { tool0: tool }
-  const { feature, cameraCtl } = createCamera({ sceneLayer, motion: new MotionSystem(), anchors: () => anchors })
+  const motion = new MotionSystem()
+  const { feature, cameraCtl, controls } = createCamera({ sceneLayer, motion, anchors: () => anchors, moving })
+  let t = 0
+  /** a frame of the page's loop, the tool where `at` puts it at that time (in seconds) */
+  const frame = (at: (t: number) => [number, number, number]) => {
+    const dt = 1 / 60
+    t += dt
+    tool.position.set(...at(t))
+    motion.step(dt)
+    feature.afterMotion!(t * 1000, dt)
+  }
   /** enters a slide of the scene that looks at this anchor */
   const enter = (lookAt: string) =>
     feature.start!({
@@ -26,8 +36,11 @@ function camera() {
       boundary: false,
       now: 0,
     } as unknown as SlideEntry)
-  return { feature, cameraCtl, enter, tool, setAnchors: (next: typeof anchors) => (anchors = next) }
+  return { feature, cameraCtl, controls, enter, tool, frame, setAnchors: (next: typeof anchors) => (anchors = next) }
 }
+
+/** the tool as idle sweeps it: it never stops */
+const sweeping = (t: number): [number, number, number] => [0.5 + 0.2 * Math.sin(2 * t), 0.6, 0.1 * Math.cos(2 * t)]
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -63,5 +76,39 @@ describe('the camera feature (src/features/camera.ts)', () => {
     expect(moveTo).not.toHaveBeenCalled()
     expect(cameraCtl.active).toBe(true)
     expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('follows an anchor a feature keeps moving (idle) for two seconds, then comes to rest and hands the view back', () => {
+    const { cameraCtl, controls, enter, frame } = camera({ moving: () => true })
+    const moveTo = vi.spyOn(cameraCtl, 'moveTo')
+    enter('tool0')
+    moveTo.mockClear()
+    // each frame of the first two seconds aims at where the tool is, and none after
+    for (let i = 0; i < 180; i++) frame(sweeping)
+    expect(moveTo.mock.calls.length).toBeGreaterThanOrEqual(119)
+    expect(moveTo.mock.calls.length).toBeLessThanOrEqual(120)
+    // the flight comes to rest where it last aimed, though the tool sweeps on, and the
+    // orbit controls get the view back: the slide's labels, which wait for it, can show
+    let frames = 0
+    while (cameraCtl.active && frames++ < 600) frame(sweeping)
+    expect(cameraCtl.active).toBe(false)
+    expect(controls.enabled).toBe(true)
+    expect(frames).toBeLessThan(600)
+  })
+
+  it('follows an anchor to the end while nothing moves it on purpose: joints that ring come to rest', () => {
+    const { cameraCtl, controls, enter, frame } = camera({ moving: () => false })
+    enter('tool0')
+    // the tool swings for four seconds, as a joint with a low kd rings, then stops
+    const ringing = (t: number): [number, number, number] =>
+      t < 4 ? [0.5 + 0.3 * Math.exp(-t) * Math.sin(6 * t), 0.6, 0] : [0.5, 0.6, 0]
+    for (let i = 0; i < 240; i++) frame(ringing)
+    expect(cameraCtl.active).toBe(true)
+    let frames = 0
+    while (cameraCtl.active && frames++ < 1200) frame(ringing)
+    expect(cameraCtl.active).toBe(false)
+    expect(controls.enabled).toBe(true)
+    // it came to rest on where the tool ended up
+    expect(cameraCtl.lookTarget.toArray().map((x) => +x.toFixed(2))).toEqual([0.5, 0.6, 0])
   })
 })

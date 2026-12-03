@@ -13,7 +13,8 @@ import type { SceneLayer } from '../scene/scene-layer'
  * view. On a slide with a scene, the slide's `camera:` merged key by key over
  * the scene's defaults (§4.3) flies there, or cuts there across a scene
  * boundary (§4.1); a view that looks at an anchor follows it while the joints
- * move. A click on the scene ends a flight. The camera is settling while it
+ * move (for FOLLOW_SECONDS at most while a feature keeps them moving on
+ * purpose). A click on the scene ends a flight. The camera is settling while it
  * flies: the loop keeps going, and labels wait.
  */
 export interface Camera {
@@ -27,9 +28,24 @@ export interface CameraOptions {
   motion: MotionSystem
   /** the active scene's anchors, which a view can look at by name */
   anchors(): Record<string, THREE.Object3D> | undefined
+  /**
+   * whether a feature moves channels on purpose (idle, a trajectory as it plays): an anchor may
+   * then never stop, and a flight follows it for FOLLOW_SECONDS at most. Nothing does, unless given
+   */
+  moving?(): boolean
 }
 
-export function createCamera({ sceneLayer, motion, anchors: activeAnchors }: CameraOptions): Camera {
+/**
+ * How long a flight follows an anchor while a feature keeps the joints moving on purpose, in
+ * seconds. A flight that follows an anchor ends once the camera has come to rest on it, which it
+ * never does on an `idle:` slide: the camera would follow the sweep for good, the orbit controls
+ * would stay off, and the slide's labels, which wait for the camera, would never show. After
+ * this long the flight stops following, comes to rest where the anchor was, and hands the view
+ * back. A slide whose joints only ring (a low `kd`) still comes to rest, and is followed to the end.
+ */
+export const FOLLOW_SECONDS = 2
+
+export function createCamera({ sceneLayer, motion, anchors: activeAnchors, moving = () => false }: CameraOptions): Camera {
   const controls = new OrbitControls(sceneLayer.camera, sceneLayer.renderer.domElement)
   controls.target.set(0, 0.45, 0)
   controls.enableDamping = true
@@ -115,6 +131,8 @@ export function createCamera({ sceneLayer, motion, anchors: activeAnchors }: Cam
   // a slide that moves both joints and camera must settle on where the anchor
   // ENDS UP, not where it was at slide entry
   let cameraTrack: CameraTargetSpec | null = null
+  /** how long the flight has followed its anchor, in seconds (FOLLOW_SECONDS) */
+  let followed = 0
 
   // spring gains reset to these on every slide camera application — mirrors the
   // defaultGains pattern for PID, keeping backward navigation reversible (§4.3)
@@ -146,6 +164,7 @@ export function createCamera({ sceneLayer, motion, anchors: activeAnchors }: Cam
       return
     }
     cameraTrack = typeof spec.lookAt === 'string' ? spec : null
+    followed = 0
     if (snap) {
       // scene boundary: hard cut (§4.1), then — for anchor targets — a zero-
       // length flight so tracking follows the anchor while the robot settles
@@ -171,14 +190,21 @@ export function createCamera({ sceneLayer, motion, anchors: activeAnchors }: Cam
       if (spec) applyCameraSpec(spec, { snap: boundary, sceneDefaults: scene.defaults.camera })
     },
     // after the motion (a view that looks at an anchor follows it), before the render
-    afterMotion: () => {
+    afterMotion: (_now, dt) => {
       if (cameraCtl.active) {
         if (cameraTrack) {
-          // follow the anchor while joints are still moving (mid-flight re-target);
-          // when the next slide changes scenes, there's no scene for some frames,
-          // and then another's, until its slide starts: the flight keeps its target
-          const pose = resolveCameraPose(cameraTrack, undefined, true)
-          if (pose) cameraCtl.moveTo(pose.position, pose.look, controls.target)
+          followed += dt
+          if (followed >= FOLLOW_SECONDS && moving()) {
+            // a feature keeps the anchor moving (idle): stop following, and come to rest
+            // where it was last aimed at, which hands the view back below
+            cameraTrack = null
+          } else {
+            // follow the anchor while joints are still moving (mid-flight re-target);
+            // when the next slide changes scenes, there's no scene for some frames,
+            // and then another's, until its slide starts: the flight keeps its target
+            const pose = resolveCameraPose(cameraTrack, undefined, true)
+            if (pose) cameraCtl.moveTo(pose.position, pose.look, controls.target)
+          }
         }
         if (cameraCtl.drive()) {
           // settled this frame — hand the pose back to the orbit camera

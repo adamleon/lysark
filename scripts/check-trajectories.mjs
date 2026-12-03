@@ -9,7 +9,8 @@
 // - every widget the slide has is on the page (a widget whose builder gives up
 //   is left out without an error: a joints graph without samples, say);
 // - the traces: both on the two slider slides, none anywhere else;
-// - idle moves its joints' setpoints; the slide after it puts those it
+// - idle moves its joints' setpoints, and its label shows once the camera,
+//   which looks at the swept tool, has stopped following it; the slide after it puts those it
 //   doesn't set back where the scene is built with them, also when a slide
 //   without a scene came between, and after the trajectories ran;
 // - a trajectory plays: the joints get their playback once eased to the start,
@@ -135,6 +136,15 @@ try {
   check(a.traces === 0, 'idle: no traces', a.traces)
   const labels = () => page.evaluate(() => document.querySelectorAll('.anchor-label').length)
   check((await labels()) === 1, 'idle: the anchored label is built', await labels())
+  // the camera looks at tool0, which idle keeps moving: it follows it for two seconds, comes to
+  // rest and hands the view back, and the label, which waits for it, shows (src/features/camera.ts;
+  // until engine v2.22.0 it followed for good, and the label never showed)
+  const idleShown = await page
+    .waitForFunction(() => document.querySelector('.anchor-label.revealed') !== null, null, { timeout: 8000 })
+    .then(() => true)
+    .catch(() => false)
+  const handedBack = await page.evaluate(() => !window.__lysark.cameraCtl.active && window.__lysark.controls.enabled)
+  check(idleShown && handedBack, 'idle: the camera stops following the swept tool and hands the view back, and the label shows', { idleShown, handedBack })
 
   // after idle, joint_1 is back at the scene's default, and joint_4 at the next slide's 0.3
   // (idle swept it around its own slide's -0.3); the same after a slide without a scene, which

@@ -25,7 +25,14 @@ The engine's three features:
 - **camera** (`src/features/camera.ts`): the orbit controls and the flight to each slide's view.
   The slide's `camera:` is merged key by key over the scene's defaults, as joints are. The camera
   flies to that view, or cuts to it across a scene boundary. A view that looks at an anchor
-  follows the anchor while the joints move. It is settling while it flies.
+  follows the anchor while the joints move, and its flight ends once the camera has come to rest
+  on it. It is settling while it flies. While a feature moves channels on purpose (idle, a
+  trajectory as it plays), the anchor may never stop, so the flight follows it for 2 s at most
+  (`FOLLOW_SECONDS`), then comes to rest where it last aimed and hands the view back to the orbit
+  controls (from engine v2.22.0, the author's yes, 2026-12-03). Before, on an `idle:` slide that
+  looked at a joint idle swept, the camera followed it for good: the orbit controls stayed off
+  until a click, and the slide's labels never showed. Joints that only ring (a low `kd`) come to
+  rest, and the camera follows them to the end, as before.
 - **anchored** (`src/features/anchored.ts`): the labels on a slide's anchors. They show once the
   view is still.
 - **idle** (`src/features/idle.ts`): `idle:` sweeps its channels' setpoints around the pose the
@@ -70,8 +77,8 @@ entered (`src/engine/frame-loop.ts`), says only this slide's.
 
 The labels wait until the view is still. Normally that is once the motion has settled. While a
 feature moves channels on purpose, the motion doesn't settle, so the view counts as still once
-no feature is settling, which means once the camera has arrived. Idle moves its channels all
-the time. A trajectory moves its joints while it plays (`auto`, or `time` while the transport
+no feature is settling, which means once the camera has arrived (`Features.moving()` says
+whether one does; the camera asks it too, above). Idle moves its channels all the time. A trajectory moves its joints while it plays (`auto`, or `time` while the transport
 runs), and rests in its dwells, on the path widget (`slider`) and while the transport is paused.
 So the labels of a trajectory with a dwell show as before, as the motion settles in its first
 dwell; only if the camera is still flying then do they show as it arrives, where before they

@@ -49,6 +49,10 @@ into the PDF (`EngineHost.printing`), so a feature that moves on its own can hol
 as the trajectory does (docs/features.md, "In the PDF"). A field added to a type the engine
 hands out: a minor tag.
 
+From engine v2.22.0 `Features` has `moving()`, whether a feature moves channels on purpose,
+which the camera asks before it stops following an anchor (docs/features.md). A method added to
+a type the engine hands out: a minor tag.
+
 From engine v2.21.0 a scene's `SceneInstance` needs to name in `defaults.joints` and
 `defaultGains` only what differs from how its channels are built: once `build()` returns, the
 scene manager fills in every other channel, with the setpoint and the gains it was built with
