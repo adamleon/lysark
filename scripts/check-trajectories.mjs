@@ -53,13 +53,17 @@ const browser = await launchChromium()
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } })
   const messages = []
-  page.on('console', (msg) => {
-    if (msg.type() !== 'error' && msg.type() !== 'warning') return
-    if (msg.text().startsWith('THREE.ColladaLoader: You are loading an asset with a Z-UP coordinate system.')) return
-    if (/^\[\.WebGL-\w+\]GL Driver Message \(OpenGL, Performance,/.test(msg.text())) return
-    messages.push(`${msg.type()}: ${msg.text()}`)
-  })
-  page.on('pageerror', (err) => messages.push(`pageerror: ${err.message}`))
+  /** the console's errors and warnings, and what a page throws, but the notes above */
+  const listen = (page, which = '') => {
+    page.on('console', (msg) => {
+      if (msg.type() !== 'error' && msg.type() !== 'warning') return
+      if (msg.text().startsWith('THREE.ColladaLoader: You are loading an asset with a Z-UP coordinate system.')) return
+      if (/^\[\.WebGL-\w+\]GL Driver Message \(OpenGL, Performance,/.test(msg.text())) return
+      messages.push(`${msg.type()}${which}: ${msg.text()}`)
+    })
+    page.on('pageerror', (err) => messages.push(`pageerror${which}: ${err.message}`))
+  }
+  listen(page)
   await page.goto(pathToFileURL(resolve(file)).href, { waitUntil: 'load' })
   await page.waitForFunction(() => !!window.__lysark, null, { timeout: 15000 })
 
@@ -275,10 +279,10 @@ try {
   check(a.traces === 0 && a.joint1 === null, 'end: no traces, no scene', [a.traces, a.joint1])
 
   // in the PDF's print theme a playing trajectory holds the end of its leg (docs/features.md):
-  // joint_1 at `to` (1.5), both robots of a comparison, the plots' markers at the right end, the
+  // joint_1 at `to` (1.5), both robots of a comparison, each plot's marker at the right end, the
   // motion settled; and it stays there, so the export's picture doesn't depend on when it is taken
   const printed = await browser.newPage({ viewport: { width: 1280, height: 720 } })
-  printed.on('pageerror', (err) => messages.push(`pageerror (print): ${err.message}`))
+  listen(printed, ' (print theme)')
   await printed.addInitScript(() => (window.__LYSARK_THEME__ = 'print'))
   await printed.goto(pathToFileURL(resolve(file)).href, { waitUntil: 'load' })
   await printed.waitForFunction(() => !!window.__lysark, null, { timeout: 15000 })
@@ -292,6 +296,16 @@ try {
       .waitForFunction(() => window.__lysark.motion.settled(), null, { timeout: 4000 })
       .then(() => true)
       .catch(() => false)
+    // the motion settles a frame after the slide is entered, before its text and widgets are in:
+    // the overlay builds them after the old text's 160 ms fade, as the PDF export waits for too
+    await printed.waitForFunction(
+      (id) => window.__lysark.engine.current.id === id && document.querySelectorAll('.slide-content').length === 1 && !!document.querySelector('.slide-content.shown'),
+      id,
+      { timeout: 4000 },
+    )
+    await printed.waitForTimeout(100) // a few frames, for each plot's marker to be placed
+    // a marker for each plot the slide has: the curve, the joints graph, the comparison
+    const plots = await printed.evaluate(() => window.__lysark.engine.current.widgets.filter((w) => ['curve', 'jointgraph', 'compare'].includes(w.type)).length)
     const seen = []
     for (let i = 0; i < 4; i++) {
       seen.push(
@@ -305,9 +319,9 @@ try {
       )
       await printed.waitForTimeout(400)
     }
-    const held = seen.every((at) => at.x === 1.5 && (id !== 'compare' || at.ghost === 1.5) && at.markers.length > 0 && at.markers.every((m) => Math.abs(m - 1) < 0.01))
+    const held = seen.every((at) => at.x === 1.5 && (id !== 'compare' || at.ghost === 1.5) && at.markers.length === plots && at.markers.every((m) => Math.abs(m - 1) < 0.01))
     const same = seen.every((at) => JSON.stringify(at) === JSON.stringify(seen[0]))
-    check(settled && held && same, `print theme, ${id}: held at the end of the leg, settled, the markers at the end`, { settled, seen })
+    check(settled && held && same, `print theme, ${id}: held at the end of the leg, settled, ${plots} plot marker${plots === 1 ? '' : 's'} at the end`, { settled, plots, seen })
   }
   await printed.close()
 

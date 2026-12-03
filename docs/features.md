@@ -156,6 +156,13 @@ a comparison too, and s and the time are 1, so the curve's, the comparison's and
 graph's markers stand at the end and the transport's slider at 1.00. It doesn't ease to `from`
 first. A `slider` trajectory is unchanged: the robot is where the path widget is, at the start.
 
+In task space (`space: task`) the PDF shows `to` too. That puts the tool at the end of its
+straight line, where the trace ends, since the line runs to the tool's place at `to`. On screen
+the robot gets there by IK from the frame before, and the joints graph's curves by an IK sweep
+from `from`; the IK places the tool only, so their joints at the end can differ from `to` in
+the ones that don't move the tool's point, the wrist above all. No lecture plays a task-space
+trajectory today (Baneplanlegging's and the check lecture's are `slider`).
+
 Before, a looping trajectory was photographed wherever its loop happened to be. The motion
 settles 0.15 s into a dwell, and the export takes its picture 0.55 s after that. With a dwell
 near 0.7 s, as Baneplanlegging's profile slides have, that is just as the next play starts, so
@@ -190,8 +197,8 @@ their setpoints are still `from`, so the next slide's page doesn't change.
   under `time` (`time-markers`: the curve's marker where the comparison's is, the joints graph's
   at the robot's s), and a toggle on a slide without a trajectory (`toggle-alone`). Engine CI
   builds it, checks it and runs the probe. In the print theme it also checks that `profile`,
-  `no-dwell`, `time-markers` and `compare` hold the end of their leg, settled, with their
-  markers at the end, and stay there (unit tests: `trajectory.test.ts`, "holds the end of the
+  `no-dwell`, `time-markers` and `compare` hold the end of their leg, settled, with each plot's
+  marker at the end (`no-dwell` has none), and stay there (unit tests: `trajectory.test.ts`, "holds the end of the
   leg in the PDF").
 
 ## What comes later
