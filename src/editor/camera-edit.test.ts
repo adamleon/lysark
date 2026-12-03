@@ -209,16 +209,16 @@ describe('save view as (docs/scene-files.md)', () => {
 })
 
 describe('save view as, review cases', () => {
-  const files = (_slides: string) => ({ 'scenes/agilus.yaml': 'base: agilus\nviews:\n  top:\n    lookAt: tcp\n    offset: [1, 1, 1]\n' })
+  const files = (_slides: string) => ({ 'scenes/agilus.yaml': 'base: agilus\nviews:\n  top:\n    lookAt: tool0\n    offset: [1, 1, 1]\n' })
   it('keeps an anchor when a slide that names a view gets its own camera', () => {
     const slides =
       '---\nscene: agilus\ncamera:\n  lookAt: [0, 0, 0]\n  offset: [5, 5, 5]\n---\n# A\n' +
       '---\nscene: agilus\ncamera: top\n---\n# B\n' +
       '---\nscene: agilus\n---\n# C\n'
-    const out = setCameraView(slides, 1, { lookAt: 'tcp', offset: [0.4, 0.2, 0.5] })
+    const out = setCameraView(slides, 1, { lookAt: 'tool0', offset: [0.4, 0.2, 0.5] })
     const compiled = compileSlides(out, files(out))
-    expect(compiled[1].effective.camera).toEqual({ lookAt: 'tcp', offset: [0.4, 0.2, 0.5] })
-    expect(compiled[2].effective.camera).toEqual({ lookAt: 'tcp', offset: [0.4, 0.2, 0.5] })
+    expect(compiled[1].effective.camera).toEqual({ lookAt: 'tool0', offset: [0.4, 0.2, 0.5] })
+    expect(compiled[2].effective.camera).toEqual({ lookAt: 'tool0', offset: [0.4, 0.2, 0.5] })
   })
 
   it('replaces a name written on the next line, or as a block scalar', () => {

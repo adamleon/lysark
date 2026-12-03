@@ -61,7 +61,8 @@ poses:                       # q in radians
   lecture's files with that base may add (see [Objects](#objects)).
 - **`views`**: names, each a whole camera:
   - `lookAt`: the point the camera looks at, `[x, y, z]`, or the name of an anchor of the scene
-    (such as `tool0`), which the camera then follows.
+    (such as `tool0`) or of one of its [objects](#objects), which the camera then follows. The
+    build checks the name (see [Anchor names](#anchor-names-are-checked-too)).
   - `offset`: where the camera is, `[x, y, z]` from that point. (`distance` isn't allowed in a
     view: a view must look the same from whichever slide flies to it.)
   - `spring` (optional): how the camera flies there, `{ omega, zeta }`. Without it, the default
@@ -211,7 +212,8 @@ a robot's anchor takes the robot's own frame (see `parent` below).
   | `agilus-duo` | `base`, `tool0` (robot 0's) | none: a slide can draw either robot as the ghost, and an object on it would turn ghost too |
 - **Names** are a word or two, as for views. Each object is an anchor of the scene by its name,
   as the scene's own anchors in the table above are: `lookAt: grip` in a slide's `camera:` or a
-  named view, and `anchored:` with `anchor: grip`. A name can't be one of the scene's own anchors,
+  named view, and `anchored:` with `anchor: grip`, on the slides of every scene file with the
+  same base (see [Which scene](#which-scene)). A name can't be one of the scene's own anchors,
   nor a word JavaScript keeps for itself (`constructor`, `toString`, …).
 - **Every slide of the scene shows them**, from its first slide to its last: objects are part of
   the scene and don't come and go per slide. Scene files with the same base are one running
@@ -632,6 +634,9 @@ The build (and the panel) names the file, the line and what to do. For example:
   joint_2, joint_3, joint_4, joint_5, joint_6`
 - `slides.md, line 30: slide 8 names the pose 'q1', which scenes/agilus.yaml doesn't have. Did you
   mean 'q0'? Its poses: konfigurasjon, q0, qf, vri.`
+- `scenes/agilus.yaml, line 12: view 'verktøy' looks at the anchor 'tol0', which 'agilus' doesn't
+  have. Did you mean 'tool0'? Its anchors: base, tool0.` (see
+  [Anchor names](#anchor-names-are-checked-too) for a slide's)
 - `slides.md, line 14: slide 5 trajectory 'from' (the pose 'q0') sets joint_1, joint_2, joint_3,
   joint_4, joint_5, joint_6, but 'to' (the pose 'vri') sets joint_4, joint_6. Both ends must set
   the same joints: two list poses always do.`
@@ -752,6 +757,36 @@ now `camrea:` stops the build: `slides.md, line 9: slide 3 has the key 'camrea',
 doesn't have. Did you mean 'camera'?` A slide's keys are `id`, `scene`, `layout`, `joints`,
 `camera`, `widgets`, `anchored`, `idle` and `trajectory`. Both existing lectures use only these.
 
+### Anchor names are checked too
+
+From 2026-12-03 (a proposal from v2.13.1, the author's yes). A name the camera looks at
+(`lookAt:` in a slide's `camera:` block or in a named view) and each `anchored:` entry's `anchor:`
+must be an anchor of the slide's scene: one in the table under [Objects](#objects), or an
+object of that scene. Before, a misspelled one only warned in the browser's console, which the
+panel doesn't show: the camera didn't go there, or the label never showed. Now it stops the
+build, at its own line, with the closest name and the list, and in the panel it shows in the red
+box:
+
+- `slides.md, line 9: slide 3 looks at the anchor 'tol0', which the scene 'agilus' doesn't have.
+  Did you mean 'tool0'? Its anchors: base, tool0.`
+- `slides.md, line 14: slide 5 labels the anchor 'gripp', which the scene 'arm' doesn't have. Did
+  you mean 'grip'? Its anchors: base, end_effector, and the objects in scenes/arm.yaml: table,
+  base frame, tool frame, part, bracket, tray, marker, sign, grip.` (an `anchored:` entry, label
+  or vector, at its `anchor:` line; the objects are listed parents first, as the scene builds
+  them)
+- A slide whose `scene:` is a scene file built on another scene names both: `… which the scene
+  'celle' (scenes/celle.yaml, built on 'agilus') doesn't have.`
+- A view: `scenes/agilus.yaml, line 12: view 'verktøy' looks at the anchor 'tol0', which 'agilus'
+  doesn't have. …`, at its `lookAt:` line, whether a slide uses the view or not.
+
+The objects count on every slide of their running scene: a view in `scenes/celle-a.yaml` can look
+at an object in `scenes/celle-b.yaml` when both build on `agilus`, and so can a slide that says
+`scene: agilus`, as the object is in the scene on all of them. Another scene's objects don't
+count. Letter case must match (`xA` isn't `xa`), and a name every JavaScript object has
+(`constructor`, `__proto__`, `toString`) is no anchor. A `scene:` that is neither a scene file nor
+an engine scene is its own error, which the build gives instead (`uses unknown scene`). A slide's
+channel names (`joints:`, a slider's `bind:`, `idle:`) aren't checked against the scene yet.
+
 ## How it works
 
 The compiler gets the text of the lecture's scene files from whoever calls it (the build reads
@@ -807,6 +842,18 @@ theme (`--object-*` and `--frame-*` in `src/styles.css`), and each an anchor of 
 check names and parents, the compiler needs each scene's anchors, and like the joints it can't
 load the scenes: it asks the scene's description ([scene-catalogue.md](scene-catalogue.md)),
 which a test checks against the scene's own `anchors:`.
+
+The anchor names slides and views use are checked with the same lists (`sceneAnchors` in
+`src/compiler/scene-files.ts`): a running scene's anchors are its description's, and the names
+of the objects that the one file of its base with objects gives it, as the scene manager adds
+them. `compileLecture` checks every view's `lookAt` once all the scene files are read
+(`checkViewAnchors`), since the objects may be in another file of the same base, and then each
+slide's own `camera:` `lookAt` and `anchored:` entries against the scene it runs. A `lookAt` a
+slide carries on was checked where it was written. `readSceneFiles` alone doesn't check views'
+anchors: the panel reads one scene file by itself in places (the views and poses Save view as…
+and Save pose as… offer), without the objects another file may have. The names are compared as
+a list, never looked up as keys of an object, so `constructor` is no anchor; the scene's own
+lookups at run time use `Object.hasOwn` for the same reason (v2.13.1).
 
 Models take the images' road. The compiler reads no files, so it only checks what the text
 shows (the path's form and names, the file type, `unit` and `up`: `src/compiler/model-types.ts`)

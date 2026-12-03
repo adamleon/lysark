@@ -32,6 +32,8 @@ export interface NamedView {
   camera: CameraTargetSpec
   /** where it is written, for errors */
   line: number
+  /** where its lookAt is written, for an anchor it names that the scene doesn't have (checkViewAnchors) */
+  lookAtLine: number
 }
 
 export interface SceneFile {
@@ -142,6 +144,67 @@ export function lectureObjects(scenes: Map<string, SceneFile>): Record<string, S
   return out
 }
 
+/** what a running scene's slides can look at and label by name (sceneAnchors) */
+export interface SceneAnchors {
+  /** the anchors in the scene's description */
+  anchors: string[]
+  /** the names of the objects the lecture's scene files add to it, parents first (SceneFile.objects) */
+  objects: string[]
+  /** the scene file the objects are in */
+  file?: string
+}
+
+/**
+ * What the slides of the running scene `base` can look at (`lookAt:`) and
+ * label (`anchored:`) by name, as the scene manager has them
+ * (src/scene/objects.ts): the anchors in its description, and the objects
+ * the lecture's scene files add to it, from whichever of its files has them
+ * (readSceneFiles). Undefined for a scene that isn't one of the engine's,
+ * which the build reports itself (vite-plugin-lecture.ts).
+ */
+export function sceneAnchors(base: string, scenes: Map<string, SceneFile>): SceneAnchors | undefined {
+  const description = sceneDescription(base)
+  if (!description) return undefined
+  const owner = [...scenes.values()].find((file) => file.base === base && file.objects.length > 0)
+  return { anchors: description.anchors, objects: owner?.objects.map((object) => object.name) ?? [], file: owner?.path }
+}
+
+/**
+ * Why `name` isn't one of `known`'s names, said after "…, which X doesn't
+ * have.": the closest name and the list; undefined when it is one. The names
+ * are a list, not keys of an object, so `constructor` or `__proto__` is no
+ * anchor (the scene's own lookups use Object.hasOwn, and find nothing there).
+ */
+export function anchorProblem(name: string, known: SceneAnchors): string | undefined {
+  const names = [...known.anchors, ...known.objects]
+  if (names.includes(name)) return undefined
+  const guess = closest(name, names)
+  const anchors = known.anchors.length > 0 ? `Its anchors: ${known.anchors.join(', ')}` : 'It has no anchors of its own'
+  const objects = known.objects.length > 0 ? `, and the objects in ${known.file}: ${known.objects.join(', ')}` : ''
+  return `${guess ? `Did you mean '${guess}'? ` : ''}${anchors}${objects}.`
+}
+
+/**
+ * Each view whose lookAt names an anchor, against the scene its file builds
+ * on (sceneAnchors): a name the scene doesn't have would only warn in the
+ * browser's console, and the camera wouldn't go there. Checked once the
+ * lecture's files are all read, since the objects of a base may be in another
+ * of its files; compileLecture asks it, so the build and the panel both do.
+ */
+export function checkViewAnchors(scenes: Map<string, SceneFile>): void {
+  for (const file of scenes.values()) {
+    const known = sceneAnchors(file.base, scenes)
+    if (!known) continue
+    for (const [name, view] of file.views) {
+      const lookAt = view.camera.lookAt
+      const problem = typeof lookAt === 'string' ? anchorProblem(lookAt, known) : undefined
+      if (problem) {
+        throw new Error(`${file.path}, line ${view.lookAtLine}: view '${name}' looks at the anchor '${lookAt as string}', which '${file.base}' doesn't have. ${problem}`)
+      }
+    }
+  }
+}
+
 /** a scene file, checked, and the line of its limits: key (0 without one) */
 function readSceneFile(path: string, name: string, text: string): { file: SceneFile; limitsLine: number } {
   const lines = new LineCounter()
@@ -229,7 +292,7 @@ function readSceneFile(path: string, name: string, text: string): { file: SceneF
         }
         camera.spring = spring as CameraTargetSpec['spring']
       }
-      views.set(name, { camera, line: lineOf(p.key) })
+      views.set(name, { camera, line: lineOf(p.key), lookAtLine: lineOf(pair(v as { items: unknown[] }, 'lookAt')?.value) })
     }
   }
   const poses = new Map<string, NamedPose>()

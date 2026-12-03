@@ -27,6 +27,7 @@ describe('readSceneFiles', () => {
     expect(agilus.views.get('nært')).toEqual({
       camera: { lookAt: [-0.5, 0.62, 0], offset: [1.15, 0.72, 2.6], spring: { omega: 5, zeta: 1.0 } },
       line: 7,
+      lookAtLine: 8,
     })
     expect(agilus.views.get('verktøy')!.camera.lookAt).toBe('tool0')
   })
@@ -753,5 +754,81 @@ describe('limits: off (decision 11, the author, 2026-11-26)', () => {
       { path: 'scenes/agilus.yaml', limits: 'on' },
       { path: 'scenes/arm.yaml', limits: 'off' },
     ])
+  })
+})
+
+describe('anchor names (handover.md proposal from v2.13.1, the author, 2026-12-03)', () => {
+  const problem = (files: Record<string, string>, slides = '---\nlayout: center\n---\n# x\n') => {
+    try {
+      compileLecture(slides, files)
+      return 'no error'
+    } catch (err) {
+      return (err as Error).message
+    }
+  }
+  const ARM_OBJECTS = 'base: arm\nobjects:\n  table: { box: [0.4, 0.3, 0.4], at: [0.6, 0, 0] }\n  grip: { at: [0, 0.3, 0], parent: table }\n'
+
+  it("refuses a view that looks at an anchor its scene doesn't have, at its lookAt's line, used by a slide or not", () => {
+    expect(problem({ 'scenes/agilus.yaml': AGILUS.replace('lookAt: tool0', 'lookAt: tol0') })).toBe(
+      "scenes/agilus.yaml, line 12: view 'verktøy' looks at the anchor 'tol0', which 'agilus' doesn't have. Did you mean 'tool0'? Its anchors: base, tool0.",
+    )
+  })
+
+  it("lets a view look at its base's objects, from whichever of the lecture's files has them, and at no other base's", () => {
+    const views = (lookAt: string) => `base: arm\nviews:\n  close:\n    lookAt: ${lookAt}\n    offset: [0.3, 0.2, 0.3]\n`
+    expect(problem({ 'scenes/arm.yaml': `${ARM_OBJECTS}views:\n  close:\n    lookAt: grip\n    offset: [1, 1, 1]\n` })).toBe('no error')
+    expect(problem({ 'scenes/arm.yaml': ARM_OBJECTS, 'scenes/arm-close.yaml': views('grip') })).toBe('no error')
+    expect(problem({ 'scenes/arm.yaml': ARM_OBJECTS, 'scenes/arm-close.yaml': views('gripp') })).toBe(
+      "scenes/arm-close.yaml, line 4: view 'close' looks at the anchor 'gripp', which 'arm' doesn't have. Did you mean 'grip'? " +
+        'Its anchors: base, end_effector, and the objects in scenes/arm.yaml: table, grip.',
+    )
+    expect(problem({ 'scenes/arm.yaml': ARM_OBJECTS, 'scenes/agilus.yaml': 'base: agilus\nviews:\n  v:\n    lookAt: grip\n    offset: [1, 1, 1]\n' })).toBe(
+      "scenes/agilus.yaml, line 4: view 'v' looks at the anchor 'grip', which 'agilus' doesn't have. Its anchors: base, tool0.",
+    )
+  })
+
+  it("refuses a slide's camera lookAt or anchored anchor its scene doesn't have, at its own line", () => {
+    expect(problem({}, '---\nscene: agilus\ncamera:\n  lookAt: tol0\n  offset: [1, 1, 1]\n---\n# A\n')).toBe(
+      "slides.md, line 4: slide 1 looks at the anchor 'tol0', which the scene 'agilus' doesn't have. Did you mean 'tool0'? Its anchors: base, tool0.",
+    )
+    // written on one line, the camera's own line
+    expect(problem({}, '---\nscene: agilus\ncamera: { offset: [1, 1, 1], lookAt: tool9 }\n---\n# A\n')).toMatch(
+      /^slides\.md, line 3: slide 1 looks at the anchor 'tool9', which the scene 'agilus' doesn't have\. Did you mean 'tool0'\?/,
+    )
+    // each entry at its own anchor: line, a vector as a label
+    const anchored = '---\nscene: arm\n---\n# A\n---\nscene: arm\nanchored:\n  - anchor: base\n    content: "b"\n  - content: "e"\n    anchor: end_efector\n---\n# B\n'
+    expect(problem({}, anchored)).toBe(
+      "slides.md, line 11: slide 2 labels the anchor 'end_efector', which the scene 'arm' doesn't have. Did you mean 'end_effector'? Its anchors: base, end_effector.",
+    )
+    expect(problem({}, '---\nscene: pendulum\nanchored:\n  - anchor: bobb\n    vector: { joints: [swing] }\n---\n# A\n')).toBe(
+      "slides.md, line 4: slide 1 labels the anchor 'bobb', which the scene 'pendulum' doesn't have. Did you mean 'bob'? Its anchors: pivot, bob.",
+    )
+  })
+
+  it("names a scene file built on another scene, and lists its objects; the engine scene's slides have them too", () => {
+    const files = { 'scenes/celle.yaml': 'base: agilus\nobjects:\n  bord: { box: [0.4, 0.2, 0.4] }\n  xA: { at: [0.3, 0.5, -0.7] }\n' }
+    expect(problem(files, '---\nscene: celle\nanchored:\n  - anchor: xa\n    content: "A"\n---\n# A\n')).toBe(
+      "slides.md, line 4: slide 1 labels the anchor 'xa', which the scene 'celle' (scenes/celle.yaml, built on 'agilus') doesn't have. " +
+        "Did you mean 'xA'? Its anchors: base, tool0, and the objects in scenes/celle.yaml: bord, xA.",
+    )
+    expect(problem(files, '---\nscene: celle\ncamera:\n  lookAt: bord\n---\n# A\n---\nscene: agilus\nanchored:\n  - anchor: xA\n    content: "A"\n---\n# B\n')).toBe(
+      'no error',
+    )
+    // another base's slides don't have them
+    expect(problem(files, '---\nscene: arm\ncamera:\n  lookAt: bord\n---\n# A\n')).toBe(
+      "slides.md, line 4: slide 1 looks at the anchor 'bord', which the scene 'arm' doesn't have. Its anchors: base, end_effector.",
+    )
+    // a scene that isn't one has no anchors to check: the build says the scene is unknown (vite-plugin-lecture.ts)
+    expect(problem({}, '---\nscene: agilsu\ncamera:\n  lookAt: tol0\n---\n# A\n')).toBe('no error')
+  })
+
+  it('takes no name every JavaScript object has for an anchor', () => {
+    for (const name of ['constructor', '__proto__', 'toString']) {
+      expect(problem({}, `---\nscene: arm\ncamera:\n  lookAt: ${name}\n---\n# A\n`)).toMatch(`slide 1 looks at the anchor '${name}', which the scene 'arm' doesn't have`)
+      expect(problem({}, `---\nscene: arm\nanchored:\n  - anchor: ${name}\n    content: x\n---\n# A\n`)).toMatch(`slide 1 labels the anchor '${name}'`)
+      expect(problem({ 'scenes/arm.yaml': `base: arm\nviews:\n  v:\n    lookAt: ${name}\n    offset: [1, 1, 1]\n` })).toMatch(
+        `scenes/arm.yaml, line 4: view 'v' looks at the anchor '${name}', which 'arm' doesn't have`,
+      )
+    }
   })
 })

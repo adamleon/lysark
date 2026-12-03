@@ -1,6 +1,6 @@
 import MarkdownIt from 'markdown-it'
 import katex from 'katex'
-import { isMap, isScalar, LineCounter, parseDocument, parse as parseYaml, type Pair } from 'yaml'
+import { isMap, isScalar, isSeq, LineCounter, parseDocument, parse as parseYaml, type Pair } from 'yaml'
 import { mergeCameraSpec } from '../engine/camera-merge'
 import { layoutNamed, layoutNames } from '../engine/layouts'
 import { sceneJoints, sceneNames } from '../scenes/catalogue'
@@ -8,7 +8,7 @@ import type { SceneObject } from '../engine/object-types'
 import { closest } from './closest'
 import { extensionOf, MEDIA_ATTR, MEDIA_EXTENSIONS, mediaKindOf, mediaType, type MediaKind } from './media-types'
 import type { ModelRef } from './model-types'
-import { lectureObjects, readSceneFiles, type SceneFile } from './scene-files'
+import { anchorProblem, checkViewAnchors, lectureObjects, readSceneFiles, sceneAnchors, type SceneFile } from './scene-files'
 import { slideRanges, splitLines } from './slide-ranges'
 import { allSlideKeys, BUILT_IN_KEYS, SCENE_ONLY_BUILT_INS, type SlideKey, type SlideKeyContext } from './slide-keys'
 import { allWidgetCheckers, type WidgetChecker } from './widget-checkers'
@@ -54,7 +54,10 @@ interface RawSlide {
   lineOf: (key: string) => number
 }
 
-/** `nested`: the keys whose own keys get their lines too (slide-keys.ts) */
+/**
+ * `nested`: the keys whose own keys get their lines too (slide-keys.ts), as
+ * 'camera.lookAt'; for a list, its entries' keys, as 'anchored.0.anchor'
+ */
 function splitSlides(source: string, nested: string[]): RawSlide[] {
   // fences tolerate trailing whitespace (the classic invisible authoring error)
   // and are ignored inside code fences; slide-ranges.ts holds the rules
@@ -79,6 +82,16 @@ function splitSlides(source: string, nested: string[]): RawSlide[] {
             const k = inner.key as { value?: unknown; range?: [number, number, number] } | null
             if (isScalar(k) && k.range) keyLines.set(`${String(key.value)}.${String(k.value)}`, counter.linePos(k.range[0]).line)
           }
+        }
+        // a nested list's entries' own keys (an anchored: entry's anchor:), by the entry's number
+        if (isScalar(key) && nested.includes(String(key.value)) && isSeq(item.value)) {
+          item.value.items.forEach((entry, n) => {
+            if (!isMap(entry)) return
+            for (const inner of entry.items as Pair[]) {
+              const k = inner.key as { value?: unknown; range?: [number, number, number] } | null
+              if (isScalar(k) && k.range) keyLines.set(`${String(key.value)}.${n}.${String(k.value)}`, counter.linePos(k.range[0]).line)
+            }
+          })
         }
       }
     }
@@ -712,15 +725,19 @@ export function compileSlides(source: string, sceneFiles: Record<string, string>
  */
 export function compileLecture(source: string, sceneFiles: Record<string, string> = {}): CompiledLecture {
   const scenes = readSceneFiles(sceneFiles)
+  // a view's lookAt names an anchor of the scene its file builds on, the objects of that base included
+  checkViewAnchors(scenes)
   // the keys after the built-in ones, and every key a slide may have; any other is a typo the build reports (decision 8)
   const keys = slideKeys()
   const widgetCheckers = allWidgetCheckers([...ENGINE_WIDGETS, ...describedWidgetCheckers()])
   const keyNames = [...BUILT_IN_KEYS, ...keys.map((key) => key.name)]
   const sceneOnly = [...SCENE_ONLY_BUILT_INS, ...keys.filter((key) => key.sceneOnly).map((key) => key.name)]
-  const raw = splitSlides(
-    source,
-    keys.filter((key) => key.nested).map((key) => key.name),
-  )
+  const raw = splitSlides(source, [
+    // the lines of a camera's lookAt and an anchored entry's anchor, for an anchor the scene doesn't have
+    'camera',
+    'anchored',
+    ...keys.filter((key) => key.nested).map((key) => key.name),
+  ])
   const out: CompiledSlide[] = []
   const images: ImageRef[] = []
   const imageIndex = new Map<string, number>()
@@ -811,6 +828,16 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
         )
       }
     } else {
+      // a name the slide looks at or labels is an anchor of its scene (docs/scene-files.md);
+      // an unknown scene has none to check against, and the build says so itself
+      const known = sceneAnchors(scene, scenes)
+      const isAnchor = (name: string, does: string, line: number) => {
+        const problem = known && anchorProblem(name, known)
+        if (!problem) return
+        const written = frontmatter.scene as string
+        const which = sceneFile && written !== scene ? `the scene '${written}' (${sceneFile.path}, built on '${scene}')` : `the scene '${scene}'`
+        throw new Error(`slides.md, line ${line}: slide ${slideNo} ${does} the anchor '${name}', which ${which} doesn't have. ${problem}`)
+      }
       // a named pose sets the joints it lists, as a `joints:` block does (docs/scene-files.md)
       Object.assign(
         joints,
@@ -824,11 +851,15 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
           named<CameraTargetSpec>('view', frontmatter.camera, frontmatter.scene as string, sceneFile, scenes, slideNo, lineOf('camera')),
         )
       } else {
-        camera = mergeCameraSpec(camera, validateCamera(frontmatter.camera, slideNo))
+        // the block's own lookAt: a view's is checked in its scene file (checkViewAnchors), a carried one on the slide that wrote it
+        const own = validateCamera(frontmatter.camera, slideNo)
+        if (typeof own?.lookAt === 'string') isAnchor(own.lookAt, 'looks at', lineOf('camera.lookAt'))
+        camera = mergeCameraSpec(camera, own)
       }
       effective = { joints: { ...joints } }
       if (camera) effective.camera = structuredClone(camera)
       anchored = validateAnchored(frontmatter.anchored, slideNo)
+      anchored.forEach((entry, n) => isAnchor(entry.anchor, 'labels', lineOf(`anchored.${n}.anchor`)))
     }
     // the keys after the built-in ones, each on the slides it may be on
     const ctx: SlideKeyContext = {
