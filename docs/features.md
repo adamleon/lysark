@@ -78,14 +78,16 @@ entered (`src/engine/frame-loop.ts`), says only this slide's.
 The labels wait until the view is still. Normally that is once the motion has settled. While a
 feature moves channels on purpose, the motion doesn't settle, so the view counts as still once
 no feature is settling, which means once the camera has arrived (`Features.moving()` says
-whether one does; the camera asks it too, above). Idle moves its channels all the time. A trajectory moves its joints while it plays (`auto`, or `time` while the transport
-runs), and rests in its dwells, on the path widget (`slider`) and while the transport is paused.
+whether one does; the camera asks it too, above). Idle moves its channels all the time. A
+trajectory moves its joints while it plays (`auto`, or `time` while the transport runs), and
+rests in its dwells, on the path widget (`slider`) and while the transport is paused.
 So the labels of a trajectory with a dwell show as before, as the motion settles in its first
 dwell; only if the camera is still flying then do they show as it arrives, where before they
 waited for the next dwell. One with `dwell: 0` never rests: its labels show once the camera has
 arrived, where before they never showed. The PDF export waits for the motion to settle, or 4 s
-at most, and this doesn't change that: `moving()` only decides when the labels show. In the PDF
-a trajectory doesn't play at all (below, "In the PDF").
+at most, and this doesn't change that: on screen `moving()` decides when the labels show and when
+the camera stops following an anchor, but in the PDF nothing moves on purpose (idle holds still, a
+trajectory doesn't play at all), so it is always false there (below, "In the PDF").
 
 ## Widgets by type
 

@@ -20,9 +20,8 @@ function camera({ moving }: { moving?: () => boolean } = {}) {
   const motion = new MotionSystem()
   const { feature, cameraCtl, controls } = createCamera({ sceneLayer, motion, anchors: () => anchors, moving })
   let t = 0
-  /** a frame of the page's loop, the tool where `at` puts it at that time (in seconds) */
-  const frame = (at: (t: number) => [number, number, number]) => {
-    const dt = 1 / 60
+  /** a frame of the page's loop, `dt` seconds after the last, the tool where `at` puts it at that time (in seconds) */
+  const frame = (at: (t: number) => [number, number, number], dt = 1 / 60) => {
     t += dt
     tool.position.set(...at(t))
     motion.step(dt)
@@ -94,6 +93,18 @@ describe('the camera feature (src/features/camera.ts)', () => {
     expect(cameraCtl.active).toBe(false)
     expect(controls.enabled).toBe(true)
     expect(frames).toBeLessThan(600)
+  })
+
+  it('follows for two seconds from the entry though its first frame is long (a scene built just before it)', () => {
+    const { cameraCtl, enter, frame } = camera({ moving: () => true })
+    const moveTo = vi.spyOn(cameraCtl, 'moveTo')
+    enter('tool0')
+    moveTo.mockClear()
+    // the first frame comes a second late, as after a robot's build: it counts as a tenth of one
+    frame(sweeping, 1)
+    for (let i = 0; i < 180; i++) frame(sweeping)
+    expect(moveTo.mock.calls.length).toBeGreaterThanOrEqual(114)
+    expect(moveTo.mock.calls.length).toBeLessThanOrEqual(116)
   })
 
   it('follows an anchor to the end while nothing moves it on purpose: joints that ring come to rest', () => {

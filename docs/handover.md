@@ -357,6 +357,21 @@ export's 4 s wait runs out), 10 (the swinging pendulum) and 12 differ between an
 as they did with v2.20.0. The extension stays 0.4.4. Moving the course from v2.14.1 now brings
 these too (the Update engine workflow, with `v2.21.0`).
 
+**The author's answers (2026-12-03, after v2.21.0)**: "yes to 18, yes to the camera fix, start
+step 17" (lysark-v2.md section 8); 18 is the robotics `label` question above. Built, each its own
+commit with its docs:
+- 441cf67: robotics' six widgets (`curve`, `path`, `toggle`, `transport`, `compare`,
+  `jointgraph`) want their `label` as text, as a plot does: a list or a mapping stops the build
+  with "slides: slide N <type> label must be text" ([widgets.md](widgets.md)). No lecture changes.
+- 1057066: a camera flight whose anchor a feature keeps moving (idle, a playing trajectory)
+  follows it for 2 s at most, then comes to rest and hands the view back
+  ([features.md](features.md)). It fixes the test course's idle slide, whose labels waited for a
+  camera that never arrived; the PDF doesn't change. A review found the 2 s counted a long first
+  frame in full (a robot built just before the slide), so the follow was cut short on a slow
+  machine: a frame now counts as 0.1 s at most, as the trajectory's does.
+
+Step 17 (course scenes) starts.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`

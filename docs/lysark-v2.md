@@ -938,6 +938,14 @@ Decided by the author on 2026-12-03, late morning, answering the proposals in do
   ([scene-files.md](scene-files.md), "Channel names are checked too").
 - The fix for a failed change of scene is built with step 17.
 
+Decided by the author on 2026-12-03, after engine v2.21.0 ("yes to 18, yes to the camera fix,
+start step 17"):
+
+- Robotics' six widgets want their `label` as text, as a plot does ([widgets.md](widgets.md)).
+- A camera that follows an anchor a feature keeps moving (idle) comes to rest after 2 s and
+  hands the view back ([features.md](features.md)).
+- Step 17, course scenes, starts.
+
 ## 9. Open questions
 
 - ~~Marketplace publisher ID.~~ Answered in step 3: `simply-wyvern`, so the extension's ID is

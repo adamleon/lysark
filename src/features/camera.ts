@@ -193,7 +193,9 @@ export function createCamera({ sceneLayer, motion, anchors: activeAnchors, movin
     afterMotion: (_now, dt) => {
       if (cameraCtl.active) {
         if (cameraTrack) {
-          followed += dt
+          // a long frame (a scene built just before the slide, a tab back from the background)
+          // counts as 0.1 s, as the trajectory's does: the follow lasts its time from the entry
+          followed += Math.min(Math.max(dt, 0), 0.1)
           if (followed >= FOLLOW_SECONDS && moving()) {
             // a feature keeps the anchor moving (idle): stop following, and come to rest
             // where it was last aimed at, which hands the view back below
