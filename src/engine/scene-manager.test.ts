@@ -325,6 +325,32 @@ describe("SceneManager: a scene that can't be put in place", () => {
     expect(arm.built()).toBe(1)
   })
 
+  it('gives restore() what serialize() returned, undefined too, each time the deck comes back; not after a serialize() that threw', async () => {
+    const { layer, motion, container } = page()
+    // a scene that stops its own loop as the deck leaves it and starts it again on return, keeping no state
+    let returns: () => unknown = () => undefined
+    const fan = scene('fan', () => returns())
+    const crane = scene('crane')
+    const manager = new SceneManager(layer, motion, { fan: fan.module, crane: crane.module }, container as unknown as HTMLElement)
+    const { binding } = await manager.transitionTo('fan')
+    const restored: unknown[] = []
+    binding!.restore = (state) => restored.push(state)
+    await manager.transitionTo(undefined)
+    await manager.transitionTo('fan')
+    expect(restored).toEqual([undefined])
+    returns = () => ({ turns: 3 })
+    await manager.transitionTo('crane')
+    await manager.transitionTo('fan')
+    expect(restored).toEqual([undefined, { turns: 3 }])
+    returns = () => {
+      throw new Error('no state')
+    }
+    await manager.transitionTo(undefined).catch(() => undefined)
+    await manager.transitionTo('fan')
+    expect(restored).toEqual([undefined, { turns: 3 }])
+    expect(fan.built()).toBe(1)
+  })
+
   it('hides the canvas when the first scene of all fails, which it shows nothing of', async () => {
     const { layer, motion, canvas, container } = page()
     const crane: SceneModule = { id: 'crane', build: () => Promise.reject(new Error('no rope')) }

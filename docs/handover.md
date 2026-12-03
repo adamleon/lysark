@@ -438,21 +438,36 @@ scene makes; size limits for a course scene's files; type-checking course code.
   a point light's shadow depth (a `CubeDepthTexture`) is never deleted, a texture each time the
   scene is shown; `freePointShadowDepths` deletes it through the renderer before the sweep. The
   test course's `parts` scene has one of every kind, drawn, in `every-scene`. Decided on the
-  way: a render target a scene keeps outside its graph isn't freed (the check fails on it), and a
-  hook for one is a proposal for when a lecture needs it.
+  way: a render target a scene keeps outside its graph isn't freed by the sweep (the check fails
+  on it); the scene frees it itself in `serialize()` (part 3b's review).
 - Part 3, its second half, what else a scene leaves ([course-scenes.md](course-scenes.md),
-  "Freed and counted"): `lysark check` wraps the page's frame callbacks, timers, the window's and
-  document's listeners, 2D text drawing and WebGL texture uploads (`watchPage`), notes the page
-  just before the first slide (by wrapping `engine.start`), and on the last slide without a scene,
-  once the overlay has swapped and the frame loop stopped, fails on anything run in a second or
-  added since; and on any canvas with text uploaded as a texture. Measured first on the demo,
-  the test course's lectures and a copy of the course's lecture: all clean. Two things the first
-  measurement found and the check now leaves out: the browser automation's own window listeners
-  (only those added from the lecture file's code count) and the slide's own content element. The
-  failing test course's `leaky` scene leaves one of each; scripts/check-left-behind.mjs, in
-  engine CI, requires the check to name each. Decided on the way: a scene's own frame loop or
-  timer fails the check, as the engine has no way to stop it; a frame hook for scenes is a
-  proposal for when a lecture needs to move something beyond its channels.
+  "What else a scene leaves"): `lysark check` wraps the page's frame callbacks, timers, the
+  window's and document's listeners, 2D text drawing and WebGL texture uploads (`watchPage`),
+  notes the page just before the first slide (by wrapping `engine.start`), and on the last slide
+  without a scene, once the overlay has swapped and the frame loop stopped, fails on anything
+  still running (run in a second, an interval alive, a timeout set since and waiting) or left on
+  the page since (a window or document listener, added or set as an `on…` property; an element in
+  the head, the body or the stage; an object in the 3D world); and on any canvas with text
+  uploaded as a texture. Measured first on the demo, the test course's lectures and a copy of the
+  course's lecture: all clean. Two things the first measurement found and the check now leaves
+  out: the browser automation's own window listeners (only those added from the lecture file's
+  code count) and the slide's own content element. The failing test course has a lecture for each
+  verdict, `left-running` (`spinner`), `left-on-page` (`litter`) and `left-text`
+  (`signboard`), and `left-nothing` (`fan`), which stops its own loop and listeners in
+  `serialize()` and starts them in `restore()`; scripts/check-left-behind.mjs, in engine CI,
+  requires the check to fail each of the three on its own line alone and to pass the fan.
+- Its review found: the engine's own start-up fallback, a 10 s timeout, was never cleared and
+  failed a clean lecture whose check reached its last slide without a scene just then (src/main.ts
+  clears it as the first slide shows, and a timeout set before the deck starts doesn't count); a
+  timeout chain slower than the check's second, `on…` properties and the head went unseen; a
+  lecture whose every slide has a scene got no word that this wasn't checked; one lecture for every
+  verdict let one verdict fail the file for another; a timer's handler lost its `this`; and the
+  docs said a scene's own loop had nothing to stop it, when `serialize()` and `restore()` are
+  where a scene stops and starts what it runs. Decided on the way: the engine calls `restore()`
+  whatever `serialize()` returned, `undefined` too (it skipped it then), so a scene that keeps
+  no state starts again what it stopped; course scenes are new and the engine's own return their
+  state, so no scene behaves differently. A hook for a scene's own per-frame code is a proposal
+  (lysark-v2.md section 7, "Scene hooks").
 - Part 4, files a scene brings ([course-scenes.md](course-scenes.md), "Files a scene brings"):
   `sceneFilesPlugin` (vite-plugin-scenes.ts, `enforce: 'pre'`, since Vite's own resolver answers
   a relative import before a plugin in the usual place, which a first try missed) resolves each
@@ -1126,6 +1141,8 @@ Proposals (not built):
   `#n` entry, so browser Back in github.dev doesn't step through preview slides.
 - From step 13: a task-space comparison would copy the first robot into the ghost (one IK
   solution for both tracks); unreachable today, as agilus-duo has no IK.
+- From step 17: scene hooks, a scene's own code on each frame, through the engine's loop
+  (lysark-v2.md section 7, "Scene hooks"), when a lecture needs a scene that moves by itself.
 
 The **framework** (M1–M7 + theme + Agilus mesh) is complete. On top of it, the
 **first real lecture** — *Baneplanlegging* (trajectory planning, AIS2105, Norwegian)

@@ -28,7 +28,16 @@ export interface SceneInstance {
    * out keeps the gains it is built with: the scene manager fills them in, as the joints
    */
   defaultGains: Record<string, GainDefaults>
+  /**
+   * called each time the deck leaves the scene, before its GPU resources are
+   * freed; what it returns is given to restore(). The place to stop what the
+   * scene's own code started: a frame loop, a timer, a listener, an element
+   */
   serialize(): unknown
+  /**
+   * called each time the deck comes back to the scene after serialize(), with
+   * what that returned (undefined too); the place to start that again
+   */
   restore(state: unknown): void
   /** full teardown — the fallback path when a scene is truly destroyed */
   dispose(): void

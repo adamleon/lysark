@@ -727,10 +727,12 @@ extension stays 0.4.4.
   course's `parts` scene has one of every kind: [course-scenes.md](course-scenes.md), "Freed and
   counted".
 - 17, its third part, second half (2026-12-03): `lysark check` fails a scene that leaves
-  something running or added when the deck leaves it (a frame loop or timer of its own, an
-  interval, a window or document listener, an element in the page, an object in the 3D world),
-  and text drawn into a texture; engine CI checks it on the failing test course's `leaky` scene:
-  [course-scenes.md](course-scenes.md), "Freed and counted".
+  something running or added when the deck leaves it (a frame loop, interval or timeout of its
+  own, a window or document listener, an element in the page, an object in the 3D world), and
+  text drawn into a texture. A scene stops and starts what it runs in `serialize()` and
+  `restore()`, which the engine now calls whatever `serialize()` returned. Engine CI checks a
+  lecture for each on the failing test course, and a scene that puts away what it starts:
+  [course-scenes.md](course-scenes.md), "What else a scene leaves".
 - 17, its fourth part (2026-12-03): the files a course's scene brings, with `?inline` (bytes) or
   `?raw` (text), at most 5 MB each, never as an address; a model (.glb, .stl) checked as a scene
   file's and read with `loadModel`, which the API now hands out, rather than three.js's loaders:
@@ -810,6 +812,16 @@ and video and audio are built (section 6).
   name, a `model:` path and, as the file needs, `unit:`, `up:` and `material: file`
   ([scene-files.md](scene-files.md#models)). M then places it with the drag handles, so the panel
   would save little until a lecture uses many models.
+- **Scene hooks** (step 17, 2026-12-03): a scene's own code on each frame, run by the engine's
+  frame loop. A scene that moves by itself beyond its channels (a fan that turns) has a frame loop
+  of its own today, which it stops in `serialize()` and starts in `restore()`
+  ([course-scenes.md](course-scenes.md), "What else a scene leaves"). That works, but the engine
+  doesn't know the scene moves: it gives the scene no time step, doesn't wait for it to settle
+  before showing labels, and the PDF export shows it wherever it is. A hook would give it the
+  engine's time step and a say in settling. The likely way is step 18, a course's widgets and
+  scripts: a feature already has `frame` and `moving()`, and its type is in `lysark/api`, so
+  letting a course add its own features (registries.md, "Not now") covers it, rather than a new
+  `SceneInstance` method. Waits for a lecture that needs it.
 
 ## 8. Decisions
 

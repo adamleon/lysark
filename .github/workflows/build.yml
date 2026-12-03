@@ -128,9 +128,10 @@ jobs:
       - name: Check a scene that fails
         run: node scripts/check-failed-scene.mjs
 
-      # a course scene that leaves a frame loop, timers, a listener, an element and an
-      # object behind, and draws text into a texture: lysark check names each
-      # (scripts/check-left-behind.mjs, docs/course-scenes.md, "Freed and counted")
+      # course scenes that keep running, leave things on the page, or draw text into a
+      # texture: lysark check fails each on that alone, naming what; and one that stops
+      # and starts what it runs itself, which it passes (scripts/check-left-behind.mjs,
+      # docs/course-scenes.md, "What else a scene leaves")
       - name: Check what a scene leaves behind
         run: node scripts/check-left-behind.mjs
 

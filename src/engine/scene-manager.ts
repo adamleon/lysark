@@ -309,9 +309,11 @@ export class SceneManager {
         )
       }
     } else {
-      const saved = this.saved.get(sceneId)
+      // given what serialize() returned as the deck left it, whatever that was: a scene
+      // starts again here what it stopped there (docs/course-scenes.md, "What else a scene
+      // leaves"). Not after a serialize() that threw: it comes back as it was left
       try {
-        if (saved !== undefined) instance.restore(saved)
+        if (this.saved.has(sceneId)) instance.restore(this.saved.get(sceneId))
       } catch (error) {
         const failure = sceneFailure(sceneId, "couldn't be shown again", error)
         this.failed.set(sceneId, failure)

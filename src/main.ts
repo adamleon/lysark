@@ -49,8 +49,11 @@ const sceneLayer = new SceneLayer(document.getElementById('scene-layer')!, stage
 const busyMark = createBusyMark(document.getElementById('overlay-layer')!)
 const sceneNote = createSceneNote(document.getElementById('overlay-layer')!)
 
+/** the start-up screen's fallback, set below; hideSplash clears it, so it isn't left waiting */
+let splashFallback: number | undefined
 /** fade out the start-up screen (index.html, docs/logo.md); once */
 function hideSplash(): void {
+  window.clearTimeout(splashFallback)
   const splash = document.getElementById('lysark-splash')
   if (!splash || splash.classList.contains('gone')) return
   splash.classList.add('gone')
@@ -416,7 +419,7 @@ function frame(now: number, dt: number): void {
 const loop = new FrameLoop({
   frame,
   // keep ticking while a scene is live (orbiting needs frames); on scene-less
-  // slides, stop once everything has settled — zero rAF work at rest (§3)
+  // slides, stop once everything has settled — zero rAF work at rest (§4)
   more: () => sceneManager.active !== null || sceneManager.busy || mediaJoins > 0 || features.settling() || !motion.settled(0.5),
 })
 
@@ -428,11 +431,13 @@ for (const event of ['keydown', 'pointerdown', 'wheel', 'hashchange']) {
   window.addEventListener(event, () => ensureTicking())
 }
 
-ensureTicking()
-engine.start(initialSlide - 1)
-
 // the start-up screen (index.html) stays until the first slide is shown, so the
 // first scene's build (three.js parses its meshes on the main thread, which
 // freezes the page) happens behind it; at the latest after 10 s, so a deck that
-// fails to start doesn't hide behind it
-window.setTimeout(hideSplash, 10_000)
+// fails to start doesn't hide behind it. Set before the deck starts, so the first
+// slide clears it however soon it is shown: a slide without a scene runs no timer
+// of the engine's at rest (lysark-design.md §4, docs/course-scenes.md)
+splashFallback = window.setTimeout(hideSplash, 10_000)
+
+ensureTicking()
+engine.start(initialSlide - 1)

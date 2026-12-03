@@ -82,11 +82,18 @@ with `?inline` or `?raw`, never as an address (`?url`) or a worker
 imports the build now refuses would have failed in a lecture file opened from disk.
 
 From engine v2.22.0 `lysark check` fails a lecture whose scene leaves something behind when the
-deck leaves it: a frame loop or a timer of its own still running, an interval, a listener on the
+deck leaves it: a frame loop, an interval or a timeout of its own still running, a listener on the
 window or the document, an element in the page, an object in the 3D world outside its root; or
-whose scene draws text into a texture (same section). A minor tag: the API is unchanged, and
-these break rules the engine already had (a slide without a scene does no work, lysark-design.md
-§3; no text in the 3D scene, §4.2), which the check now holds a course's scenes to.
+whose scene draws text into a texture ([course-scenes.md](course-scenes.md), "What else a scene
+leaves"). A scene stops what it starts in `serialize()` and starts it again in `restore()`, which
+the engine now calls each time the deck comes back to the scene, whatever `serialize()` returned;
+before, it skipped `restore()` when that was `undefined`. A minor tag. `lysark check` isn't part of
+`lysark/api`. A course's own scenes are new in this version, so no scene a course had before can
+fail the check, and the engine's own scenes always return their state, so they are restored as
+before. A lecture without a course's scene passes as before: the demo and the test and course
+lectures were measured first. Two of the rules were the engine's already: a slide without a scene
+does no frame work at rest (lysark-design.md §4), and no text is drawn in the 3D scene (§4.2). That
+a scene's own timers, listeners and elements may not stay is a new rule, for a course's scenes.
 
 `THREE` is the engine's own three.js. Code that takes three.js from the API draws with the
 three.js the engine was tested with, and its objects are the ones the engine's renderer knows;
