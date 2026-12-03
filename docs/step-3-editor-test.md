@@ -20,7 +20,8 @@ describes version 2, which extension 0.3.0 still speaks for courses on engine v2
    a search result), and the panel shows that slide.
 4. **The panel updates when you save with Ctrl+S**, or click ▷ again. The whole panel reloads,
    so the camera goes back to the slide's own view. Text with an error leaves the last good version
-   showing, with the error in a red box. Auto-save (on by default in github.dev) doesn't update the
+   showing, with the error in a red box. An error while a slide runs shows in the same box, with
+   the slide's number ([editor-host.md](editor-host.md#the-banner)). Auto-save (on by default in github.dev) doesn't update the
    panel, or it would reload at every pause in your typing.
 5. **Save a camera view:** move the camera with the mouse, then press **V** in the panel (click in
    the 3D view first) or click the camera button in the panel's title bar. The view goes into that

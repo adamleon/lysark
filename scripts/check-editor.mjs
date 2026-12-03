@@ -36,7 +36,9 @@
 // dialog saving the robot's pose into an existing pose and into a new pose in
 // a new scene file, the ring at the arm's tool dragged (the joints follow by
 // inverse kinematics, marked, and P saves them), Space on the panel's × not
-// changing the slide, a new text
+// changing the slide, the error of a slide whose every frame throws said in the
+// banner with the slide's number while the panel shows it (VS Code told once a
+// visit) and said again on coming back to it, a new text
 // accepted and shown after a reload, the scene file's objects moved with M, the
 // models among them standing on their at with M's rings at their middle, those
 // with material: file in their files' own materials, a cut-out one (alpha mode
@@ -70,6 +72,9 @@ import { EDITOR_PROTOCOL, editorAssets, editorProtocol, panelPage } from '../src
 import { box, glb, overLimitStl } from '../src/scene/model-test-files.js'
 
 const ISOLATED = { 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp' }
+
+// what a slide's frames throw in section 2i: the errors expected there, which don't fail the check
+const FRAME_THROWN = 'thrown by the check in every frame of a slide'
 
 // the model files a scene file can name (MODEL_FORMATS in src/compiler/model-types.ts)
 const MODEL_FILE = /\.(stl|glb)$/i
@@ -496,9 +501,12 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
     page.on('console', (msg) => {
       if (msg.type() !== 'error') return
       if (allowCspReports && /Content.Security.Policy|form submission|sandbox/i.test(msg.text())) return
+      if (msg.text().includes(FRAME_THROWN)) return
       errors.push(`console.error: ${msg.text()}`)
     })
-    page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`))
+    page.on('pageerror', (err) => {
+      if (!err.message.includes(FRAME_THROWN)) errors.push(`pageerror: ${err.message}`)
+    })
     page.on('requestfailed', (req) => errors.push(`request failed: ${req.url()} (${req.failure()?.errorText})`))
     page.on('response', (res) => {
       if (res.status() >= 400) errors.push(`HTTP ${res.status()}: ${res.url()}`)
@@ -1474,6 +1482,74 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
         `H hid the slide text and showed it again; C showed a 1600×900 stage at ${scale.toFixed(3)} of its size ` +
           `(${Math.round(classroom.shown[0])}×${Math.round(classroom.shown[1])} px), and C again filled the panel`,
       )
+    }
+
+    // 2i. a slide whose every frame throws (docs/editor-host.md, "The banner"): the banner says the
+    //     error with the slide's number while the panel shows that slide, and VS Code is told once;
+    //     another slide takes it away, and coming back says it again (the frame loop forgets what
+    //     it said as a slide is entered, src/engine/frame-loop.ts)
+    {
+      const withScene = await inPanel((w) => w.__lysark.engine.opts.slides.map((s) => !!s.scene))
+      const throwing = withScene.indexOf(true)
+      const other = throwing === 0 ? 1 : 0
+      if (throwing >= 0 && withScene.length > 1) {
+        const at = (slide) => waitFor(() => inPanel((w, k) => w.__lysark.engine.currentIndex === k && !w.__lysark.engine.entering, slide))
+        /** the banner's text while it shows, '' while it is hidden */
+        const showing = () =>
+          inPanel((w) => {
+            const el = [...w.document.querySelectorAll('div')].find((d) => d.style.position === 'fixed' && d.style.bottom === '12px')
+            return el && el.style.display !== 'none' ? el.textContent : ''
+          })
+        const told = () =>
+          page.evaluate((thrown) => window.__toExtension.filter((m) => m.type === 'lysark:error' && String(m.message).includes(thrown)).length, FRAME_THROWN)
+        const said = `An error on slide ${throwing + 1}:\nError: ${FRAME_THROWN}`
+        await toRuntime({ type: 'lysark:goto', slide: other })
+        if (!(await at(other))) return fail(`the panel never settled on slide ${other + 1}`)
+        // the overlay's tick, the last step of each frame (src/main.ts), throws on that slide once it is entered
+        await inPanel(
+          (w, [k, thrown]) => {
+            const L = w.__lysark
+            const tick = L.overlay.tick
+            L.overlay.tick = function (t) {
+              if (L.engine.currentIndex === k && !L.engine.entering) throw new w.Error(thrown)
+              return tick.call(this, t)
+            }
+          },
+          [throwing, FRAME_THROWN],
+        )
+        await toRuntime({ type: 'lysark:goto', slide: throwing })
+        if (!(await waitFor(async () => (await showing()) === said))) {
+          return fail(`on slide ${throwing + 1}, whose every frame throws, the banner did not say ${JSON.stringify(said)}: ${JSON.stringify(await showing())}`)
+        }
+        await page.waitForTimeout(500) // many frames, each throwing
+        const once = await told()
+        if (once !== 1) return fail(`VS Code was told slide ${throwing + 1}'s error ${once} times while the panel showed it, expected once`)
+        await toRuntime({ type: 'lysark:goto', slide: other })
+        if (!(await at(other))) return fail(`the panel never settled on slide ${other + 1} again`)
+        if (!(await waitFor(async () => !(await showing()).includes(FRAME_THROWN), 20, 250))) {
+          return fail(`on slide ${other + 1} the banner still says slide ${throwing + 1}'s error: ${JSON.stringify(await showing())}`)
+        }
+        await toRuntime({ type: 'lysark:goto', slide: throwing })
+        const again = await waitFor(async () => (await showing()) === said)
+        const twice = await told()
+        await inPanel((w) => {
+          delete w.__lysark.overlay.tick // the Overlay's own again
+        })
+        if (!again || twice !== 2) {
+          return fail(
+            `back on slide ${throwing + 1}, the banner said ${JSON.stringify(await showing())} and VS Code was told ${twice} times in all: ` +
+              'expected the error said again, and told twice',
+          )
+        }
+        await toRuntime({ type: 'lysark:goto', slide: other })
+        if (!(await at(other))) return fail(`the panel never settled on slide ${other + 1} after the error check`)
+        lines.push(
+          `a slide whose every frame throws: the banner said "${said.replace('\n', ' ')}" while the panel showed slide ${throwing + 1}, ` +
+            'VS Code was told once; another slide took it away, and coming back said it again',
+        )
+      } else {
+        lines.push('(the lecture has one slide, or none with a scene, so the banner for an error in every frame was not checked)')
+      }
     }
 
     // 3. other new text is accepted; the extension loads the page afresh and sends it on 'ready'

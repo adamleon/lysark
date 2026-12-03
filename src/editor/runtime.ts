@@ -2,6 +2,7 @@ import { compileLecture } from '../compiler/compile-slides'
 import { lectureObjects, readSceneFiles } from '../compiler/scene-files'
 import { channelNamed } from '../engine/channel-binding'
 import type { Deck } from '../engine/deck'
+import { messageOf } from '../engine/frame-loop'
 import type { SceneObject } from '../engine/object-types'
 import type { CameraTargetSpec } from '../engine/slide-types'
 import { placeNode } from '../scene/objects'
@@ -27,6 +28,7 @@ import { inPlaceDiffers, movesItself, robotShown } from './slide-motion'
 import { toolDragOf, type ToolDrag } from './modules'
 import { EDITOR_PROTOCOL } from './panel-page.js'
 import { panelAids, type AidsState } from './panel-aids'
+import { BannerState, type BannerKind, type BannerSays } from './panel-banner'
 import {
   motionOf,
   namedPoseEdit,
@@ -403,7 +405,7 @@ function goTo(slide: number): void {
 /** the panel page's "Loading…" text, until the deck has started or failed to */
 const clearLoading = () => document.getElementById('lysark-loading')?.remove()
 
-// ---- small status banner (errors, saved views) -----------------------------
+// ---- small status banner (errors, saved views, the slide's error; panel-banner.ts) ----
 
 const banner = document.createElement('div')
 banner.style.cssText =
@@ -492,20 +494,60 @@ function listSlides(indices: number[]): string {
 }
 
 let bannerTimer: number | undefined
-/** the banner says a view was just saved (showSaved) */
+/** the banner's message says a view was just saved (showSaved) */
 let savedShowing = false
-function showBanner(text: string | null, kind: 'error' | 'ok' = 'error'): void {
+/** what the banner says: the panel's last message, or the slide's error (panel-banner.ts) */
+const bannerState = new BannerState()
+/** what the banner shows on screen */
+let drawn: BannerSays | null = null
+
+/**
+ * A message in the banner (null: the message goes, and the slide's error, if
+ * any, shows again). A message that is 'ok' goes by itself after a moment.
+ */
+function showBanner(text: string | null, kind: BannerKind = 'error'): void {
   window.clearTimeout(bannerTimer)
   savedShowing = false
   if (!text) {
+    bannerState.clear()
+    drawBanner()
+    return
+  }
+  bannerState.say(text, kind)
+  drawBanner(true)
+  if (kind === 'ok') bannerTimer = window.setTimeout(() => showBanner(null), 2500)
+}
+
+/**
+ * Put what the banner says on screen, if it changed. A new message is written
+ * afresh (`fresh`) even when it says what the one before said, as two saves in
+ * a row do.
+ */
+function drawBanner(fresh = false): void {
+  const says = bannerState.says
+  if (!fresh && says?.text === drawn?.text && says?.kind === drawn?.kind) return
+  drawn = says
+  if (!says) {
     banner.style.display = 'none'
     return
   }
-  banner.textContent = text
+  banner.textContent = says.text
   banner.style.display = 'block'
-  banner.style.background = kind === 'error' ? 'rgba(var(--accent-rgb), 0.92)' : 'rgba(var(--good-rgb), 0.92)'
-  banner.style.color = kind === 'error' ? 'var(--text)' : 'var(--background)'
-  if (kind === 'ok') bannerTimer = window.setTimeout(() => showBanner(null), 2500)
+  banner.style.background = says.kind === 'error' ? 'rgba(var(--accent-rgb), 0.92)' : 'rgba(var(--good-rgb), 0.92)'
+  banner.style.color = says.kind === 'error' ? 'var(--text)' : 'var(--background)'
+}
+
+/**
+ * An error while the deck runs (a frame that throws, src/engine/frame-loop.ts;
+ * a widget that fails as its slide is entered): the banner says it, with the
+ * slide shown, until the panel shows another slide (docs/editor-host.md, "The
+ * banner"). Before the deck has started there is no slide to name, and VS
+ * Code's status bar is told anyway.
+ */
+function runError(text: string): void {
+  const engine = lysark()?.engine
+  if (!engine || engine.currentIndex < 0) return
+  if (bannerState.slideError(engine.currentIndex, text)) drawBanner()
 }
 
 /** null if the files compile and name only known scenes; otherwise the problem */
@@ -1940,12 +1982,30 @@ window.addEventListener('hashchange', () => {
   // after the deck has moved: its own listener (src/main.ts) runs after this one
   window.setTimeout(() => {
     const engine = lysark()?.engine
-    if (engine) post({ type: 'lysark:slide', index: engine.currentIndex, seq: shownSeq })
+    if (engine) {
+      post({ type: 'lysark:slide', index: engine.currentIndex, seq: shownSeq })
+      // another slide: the banner no longer says the error of the slide before
+      bannerState.slideShown(engine.currentIndex)
+      drawBanner()
+    }
     updateHint()
   }, 0)
 })
 
-window.addEventListener('error', (e) => post({ type: 'lysark:error', message: String(e.message) }))
+// an uncaught error in the panel: VS Code shows it in its status bar for a
+// moment, and the banner says it with the slide it happened on (runError). An
+// error event with nothing thrown (the browser's note that a ResizeObserver
+// loop was cut short) isn't the deck's error: only VS Code hears of it, as before
+window.addEventListener('error', (e) => {
+  post({ type: 'lysark:error', message: String(e.message) })
+  if (e.error !== null && e.error !== undefined) runError(messageOf(e.error))
+})
+// as is a promise no one waited for that failed, such as entering a slide whose feature throws as it starts
+window.addEventListener('unhandledrejection', (e) => {
+  const text = messageOf(e.reason)
+  post({ type: 'lysark:error', message: text })
+  runError(text)
+})
 
 // a link to another slide (`[back to the setup](#3)`): VS Code's panel swallows
 // the click (it looks for an element with that id), so follow it here first

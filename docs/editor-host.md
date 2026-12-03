@@ -174,6 +174,44 @@ Extension 0.4.3 (on the Marketplace 2026-11-29) speaks the same messages. It fix
 the text shown before it, which put the deck a slide off when the first save added or removed a
 slide above (from 0.2.0). Every engine from v2.3.0 works with it.
 
+## The banner
+
+The panel has one message line, the banner at its foot (`src/editor/panel-banner.ts` decides
+what it says, `src/editor/runtime.ts` draws it). It has two things to say:
+
+- **The panel's last message:** what a save did (green, gone after 2.5 s; red when nothing was
+  saved, "The view was not saved: …"), an error in the text just saved ("Not updated, the slides
+  have an error:"), the images or models not shown, or that the preview failed to start. Each
+  message replaces the one before. A red one stays until the next message, or until new text is
+  put into the running deck.
+- **The slide's error:** an error while the slide shown runs, such as a frame that throws (labels
+  or plots stand still then, since the rest of each frame is skipped) or a widget that fails as its
+  slide is entered: `An error on slide 3:` and the error, in red. It is the first error since the
+  panel came to that slide; another one there changes nothing in the banner. The number counts
+  the slides of the text shown, as the panel's other messages do.
+
+The banner shows the newer of the two, and the other again when the newer goes:
+
+- A save's message comes over the slide's error, and when the message goes (the green one after
+  2.5 s), the slide's error shows again. So a slide never runs broken with nothing on screen
+  saying why, and a save still says what it did.
+- A slide's error comes over an older message, which shows again on another slide. That includes
+  "Not updated, …": after a refused save the deck still runs the last good text, and an error in
+  it is news about the slide on screen.
+- Another slide forgets the slide's error. Back on the slide, the banner says it again as soon as
+  it happens again: the deck's frame loop reports an error once per message on each slide
+  (`src/engine/frame-loop.ts`, which forgets what it reported as a slide is entered), so an error
+  thrown on every frame is said once each time the slide is entered, not once a page as before.
+- Text that loads the panel afresh starts with an empty banner.
+
+VS Code hears of every error as before, as a non-fatal `error` message that its status bar shows
+for 8 s. That now includes a promise no one waited for that failed, which reached neither VS Code
+nor the banner before: entering a slide is one, so a feature that throws as its slide starts
+(the camera, labels, idle, a trajectory) left the slide half entered with nothing said in the
+panel. An error event with nothing thrown, such as the browser's note that a ResizeObserver loop
+was cut short, goes to VS Code only. No message changed, so extension 0.4.4 works with it as it
+is, and the extension and the engine can be released in either order.
+
 ## Tested
 
 - **Engine CI**, in Chromium and Firefox: `scripts/check-editor.mjs` plays the extension's side
@@ -183,7 +221,10 @@ slide above (from 0.2.0). Every engine from v2.3.0 works with it.
   one small change inside the first slide's frontmatter; and no file asked for outside the
   lecture folder. From engine v2.14.1 its stand-in host answers two models as over 32 MB, one
   without its size (extension 0.4.0) and one with it (0.4.1), and the banner must give each its
-  words, with and without `limits: off`.
+  words, with and without `limits: off`. Its section 2i makes every frame of a slide with a scene
+  throw, and requires the banner to say `An error on slide N:` and the error while the panel
+  shows it, VS Code told once, the error gone on another slide, and said and told again on coming
+  back.
 - **The real extension in VS Code for the web** (2026-10-19), `node scripts/check-extension.mjs
   <editor dir> …`, with isolation on as in github.dev. With this engine: both images (lecture
   folder and `assets/`), the files sent again on saving a scene file, V and Scene Actions… writing
@@ -199,7 +240,9 @@ slide above (from 0.2.0). Every engine from v2.3.0 works with it.
   after typing kept by Ctrl+S; and a slide typed, then ▷. Not in CI: its first run downloads VS
   Code (about 55 MB), and the workbench's markup changes between VS Code builds. Run it before an
   extension release.
-- Unit tests for the extension's path rules, image paths and loading, and the view change.
+- Unit tests for the extension's path rules, image paths and loading, and the view change; for
+  the banner's rules above (`src/editor/panel-banner.test.ts`), and for the frame loop saying an
+  error again on each slide (`src/engine/frame-loop.test.ts`).
 
 ## Limits
 

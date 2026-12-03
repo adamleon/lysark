@@ -94,7 +94,7 @@ export class FrameLoop {
  * that threw would stop the loop after all: String() throws on a thrown object
  * with no prototype, and so can a thrown object's own toString.
  */
-function messageOf(error: unknown): string {
+export function messageOf(error: unknown): string {
   try {
     return error instanceof Error ? `${error.name}: ${error.message}` : String(error)
   } catch {
