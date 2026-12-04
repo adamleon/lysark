@@ -774,6 +774,10 @@ no lecture's file changes.
   engine v2.25.0 (section 8): `lysark pdf` stops on a widget's error, naming the widget's slide,
   as it stops on a scene's ([course-widgets.md](course-widgets.md), "A widget that fails").
 
+Released as engine v2.26.0 (2026-12-04), with what its two reviews found, on the author's "Tag
+and push as you feel". A minor tag: `lysark/api` doesn't change, and `lysark pdf` stops only on a
+lecture `lysark check` already fails; the extension stays 0.4.4.
+
 ## 7. Postponed
 
 Each item waits until a real lecture needs it. Details are in the archived review notes, except

@@ -848,6 +848,11 @@ widgets are built. Gate, after the reviews' fixes:
 - check-editor (Chromium), check-failed-scene, check-failed-widget, check-left-behind, the
   course type check.
 
+Released as engine v2.26.0 (2026-12-04), on the author's "Tag and push as you feel": a minor tag,
+`lysark/api` unchanged. Every lecture's file changes (the overlay and the slide engine), in
+nothing a lecture without a failing widget shows. The extension stays 0.4.4. AIS2105 has no
+widgets of its own, so moving it changes nothing it shows, and its PDFs are made as before.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
@@ -1858,7 +1863,7 @@ released as engine v2.22.0, which the course pins since 2026-12-04. The author a
 released as engine v2.24.0 (2026-12-04); its second part, `lysark check` saying what a widget
 left behind, as engine v2.25.0 the same day. The author answered the questions course scripts
 waited for, and three smaller proposals, the same day (lysark-v2.md section 8): `lysark pdf`
-stopping on a widget's error is built; next are the 2048-a-side limit read for the
+stopping on a widget's error is built and released as engine v2.26.0; next are the 2048-a-side limit read for the
 images three draws only, the PDF's fixed clock, then course scripts (above, "Answered, to
 build"). A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
