@@ -730,6 +730,18 @@ moved the course from v2.14.1 to v2.22.0 the same afternoon (its Update engine w
 158fa1e); a course that wants its scene code type-checked installs `typescript` and
 `@types/three` at the versions [api.md](api.md) names.
 
+**Engine v2.23.0 (2026-12-04)**, on the author's "Tag and push as you feel": what came of their
+answers to step 17's proposals (lysark-v2.md section 8), in 3dc5a5d and 6b75eee. `npx lysark
+typecheck` checks a course's own code in one step. It holds the course's `typescript` and
+`@types/three` to the versions the engine names and says the line that installs them when they
+differ, and says what `tsc` says ([api.md](api.md), "How course code is type-checked"). Engine
+CI's jobs have time limits. The camera snap the author said yes to didn't make the PDF's pages
+the same, so it isn't in; a fixed clock for the export is proposed below instead. A minor tag
+for the new command; `lysark/api` and every lecture's file are unchanged (nothing in `src/`
+moved), so v2.22.0's gate holds for them, and engine CI passed on 6b75eee. The extension stays
+0.4.4. Moving the course to it brings the command; AIS2105 has no code of its own, so nothing
+else changes for it.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
