@@ -847,7 +847,8 @@ and video and audio are built (section 6).
   Second, a wider net: elements in `<html>` beside the head and the body, listeners on any event
   target (`matchMedia(…)`, `visualViewport`, `document.fonts`), and observers. Waits for a scene
   that leaves one of these, or the author's yes.
-- **Versioning the type check** (step 17, 2026-12-03): how the engine's tags cover what a
+- ~~**Versioning the type check**~~ (step 17, 2026-12-03): the third way, the author's yes
+  (2026-12-04, section 8; [api.md](api.md), "The versioning rule"). How the engine's tags cover what a
   course's type check uses besides `lysark/api`'s declarations: `tsconfig.course.json` and the
   TypeScript and `@types/three` versions the engine names ([api.md](api.md), "How course code is
   type-checked"). `@types/three` is released on its own: 0.185.1 to 0.185.4 came after three.js
@@ -864,8 +865,7 @@ and video and audio are built (section 6).
   nearly every release, so the first makes most TypeScript updates major for something that
   changes no lecture, and a course moves its own TypeScript only when it runs the install line
   again; and the types of what the API hands out then change only in a release that says
-  three.js changed. Until the author decides, the engine keeps `@types/three` at 0.185.0 and
-  release notes name each change.
+  three.js changed.
 
 ## 8. Decisions
 
@@ -1029,6 +1029,30 @@ start step 17"):
 - A camera that follows an anchor a feature keeps moving (idle) comes to rest after 2 s and
   hands the view back ([features.md](features.md)).
 - Step 17, course scenes, starts.
+
+Decided by the author on 2026-12-04, answering step 17's proposals ("yes to 1, 3 and 5. I dont
+quite understand 2, so do what you think is best"), and then "start on 18 when youre ready":
+
+- Versioning the type check: the third way in section 7. The type check is outside the
+  promise, as the build applies none of it, and a release note names each change to
+  `tsconfig.course.json`, the TypeScript version the engine names or `@types/three`;
+  `@types/three` moves only when three.js does, to the newest `@types/three` for that three.js
+  ([api.md](api.md), "The versioning rule").
+- The camera, coming to rest, takes its target exactly, so a PDF page whose camera settled is the
+  same in every export.
+- Engine CI's jobs have a time limit, about three times what each takes (30 minutes for the
+  checks, 10 for the extension), so a check that hangs fails within it, not after GitHub's six
+  hours (`.github/workflows/build.yml`).
+- The tools around the type check were left to me. A `lysark typecheck` command checks a
+  course's code in one step: it compares the course's `typescript` and `@types/three` with the
+  versions the engine names and, when they are missing or differ, prints the install line to
+  run, so the Update engine workflow needn't install them again; and it needs no
+  `tsconfig.json` (with none, it checks `lysark/` with `tsconfig.course.json`'s settings).
+  Engine CI runs it on the test course. A course's CI adds `npx lysark typecheck` as a step once
+  the course has code of its own; AIS2105 has none yet, so its CI stays as it is.
+- Reading the 2048-a-side limit for drawn images only wasn't answered, so it stays a proposal
+  (handover.md).
+- Step 18, a course's widgets, then its scripts, starts once these have landed.
 
 ## 9. Open questions
 

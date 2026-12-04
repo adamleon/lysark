@@ -13,6 +13,11 @@ name: Engine checks
 # files in lysark/ must reach its lecture and its editor runtime
 # (scripts/check-test-course.mjs, docs/course-files.md).
 #
+# Each job has a time limit, about three times what it takes (the checks 8 to
+# 10 minutes, the extension under one), so a check that hangs fails within it
+# instead of running to GitHub's default of six hours (the author's yes,
+# 2026-12-04).
+#
 # The extension job builds the VS Code extension (extension/), which uses
 # engine code, and uploads the .vsix that is published to the Marketplace.
 on:
@@ -27,6 +32,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -154,6 +160,7 @@ jobs:
 
   extension:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 

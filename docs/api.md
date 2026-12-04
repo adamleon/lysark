@@ -174,12 +174,15 @@ have been simpler, but would let a three.js update break a course's code in a mi
 `@types/three`, three.js's types, which a course that type-checks installs at the version the
 engine names ("How course code is type-checked", below), is released on its own: 0.185.1 to
 0.185.4 came after three.js 0.185.1, the engine's, with no three.js release between, so the rule
-above, which reads three.js's migration guide, can't judge it. How it, `tsconfig.course.json`
-(the settings a course's type check extends) and the TypeScript version the engine names are
-versioned is a proposal ([lysark-v2.md](lysark-v2.md), section 7, "Versioning the type check"):
-until the author decides, the engine keeps `@types/three` at 0.185.0 and a release note names
-each change to the three. The build applies none of it, so it never changes what a lecture
-runs.
+above, which reads three.js's migration guide, can't judge it. The type check is outside the
+promise (the author's yes, 2026-12-04): the build applies none of it, so it never changes what a
+lecture runs, and any release may change `tsconfig.course.json` (the settings a course's type
+check extends), the TypeScript version the engine names, or `@types/three`, its release note
+naming each change. `@types/three` moves only when three.js does, to the newest `@types/three`
+for that three.js, so the types of what the API hands out change only in a release that says
+three.js changed, which the rule above judges; until then the engine keeps 0.185.0. Judged by the
+rule above, nearly every TypeScript release would be a major tag, as each lists breaking
+changes, for something that changes no lecture.
 
 ## How course code is type-checked
 

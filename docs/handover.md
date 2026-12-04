@@ -723,10 +723,10 @@ lecture's file by a byte, so those results hold for it. Baneplanlegging (4,303,9
 more) passes `lysark check`, and its PDF is v2.21.0's within 0.02 % on every page. The demo's
 pages 10 and 12 differ between any two exports, as before; its page 5 was 1.5 % off in one export,
 and eight more, four of this and four of v2.21.0, were each within 0.09 %: the camera comes to
-rest a few pixels short of a close-up (a proposal below). The extension stays 0.4.4. Moving the
-course from v2.14.1 now brings these too (the Update engine workflow, with `v2.22.0`); a course
-that wants its scene code type-checked installs `typescript` and `@types/three` at the versions
-[api.md](api.md) names.
+rest a few pixels short of a close-up (a proposal below). The extension stays 0.4.4. The author
+moved the course from v2.14.1 to v2.22.0 the same afternoon (its Update engine workflow, run on
+158fa1e); a course that wants its scene code type-checked installs `typescript` and
+`@types/three` at the versions [api.md](api.md) names.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -1389,10 +1389,9 @@ Proposals (not built):
   solution for both tracks); unreachable today, as agilus-duo has no IK.
 - From step 17: scene hooks, a scene's own code on each frame, through the engine's loop
   (lysark-v2.md section 7, "Scene hooks"), when a lecture needs a scene that moves by itself.
-- From step 17: what `lysark check` can't see a scene leave, and versioning the type check, each
-  in lysark-v2.md section 7 with the way I'd take; a `lysark typecheck` command, a type check in
-  the course's CI, and the Update engine workflow installing `typescript` and `@types/three` again
-  at the new engine's versions when the course has them (part 5, above).
+- From step 17: what `lysark check` can't see a scene leave, in lysark-v2.md section 7 with the
+  way I'd take. (Versioning the type check, and the tools around it, the author answered on
+  2026-12-04: lysark-v2.md section 8.)
 - From step 17: `lysark/api` could hand out what a course now writes itself: the bytes of a file
   brought with `?inline` (each scene decodes the `data:` URL, course-scenes.md, "Other formats"),
   and urdf-loader, which robotics has and a course adds to its own `package.json` to read a URDF.
@@ -1404,11 +1403,6 @@ Proposals (not built):
   so an image that only another scene, or a part three never draws, reads is refused, though
   three never uploads it; the total already counts only what three draws. Reading the side limit
   for those images only changes the rule as the author confirmed it, so it waits for a yes.
-- From the v2.22.0 gate: the camera comes to rest once every channel is within 2e-3 of its target
-  and as slow (`settledNow`, camera-controller.ts), and stays where it is, a few pixels off on a
-  close-up, so a PDF page can differ by about 1.5 % between exports (the demo's page 5, once in
-  nine). Setting the channels to their targets as it settles would make such pages the same each
-  time; it changes the PDFs by those pixels, so it waits for the author's yes.
 
 The **framework** (M1–M7 + theme + Agilus mesh) is complete. On top of it, the
 **first real lecture** — *Baneplanlegging* (trajectory planning, AIS2105, Norwegian)
@@ -1688,8 +1682,9 @@ The author answered step 16's list on 2026-12-03 (above), and engine v2.20.0 has
 the author's answers to the proposals the same late morning are in v2.21.0.
 Step 17, course scenes, is built (2026-12-03 and 2026-12-04), with the declarations for
 type-checking course code ([api.md](api.md)) and the fix for a failed change of scene, and
-released as engine v2.22.0. Next: step 18, a course's widgets, then its scripts, on the author's
-go, and the author's call on step 17's proposals (below). A media limit above 100 MB waits
+released as engine v2.22.0, which the course pins since 2026-12-04. The author answered step
+17's proposals the same day (lysark-v2.md section 8): what came of them lands before step 18, a
+course's widgets, then its scripts, which the author said to start. A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of
