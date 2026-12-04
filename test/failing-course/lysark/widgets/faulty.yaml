@@ -1,0 +1,4 @@
+# faulty.ts beside it (docs/course-widgets.md, "A widget that fails"; scripts/check-failed-widget.mjs).
+# fails: built, frame or away, where it throws.
+params:
+  fails: { type: text, required: true }

@@ -93,6 +93,26 @@ export async function exportPdf(file, outFile, log = () => {}) {
       await page.waitForTimeout(REVEAL_MS)
     }
 
+    /**
+     * Stops on a widget that failed (docs/course-widgets.md, "A widget that fails"): its page
+     * would be made without it, or with it stopped, and one that failed as it was put away may
+     * leave what it didn't stop running on the pages after. Asked after each slide's picture, so
+     * for every slide, the last one too, an error up to its picture is found: the deck keeps the
+     * first one with its widget's slide, which is the slide before when its widget failed as it
+     * was put away. A file built before the engine kept the error has no overlay.failure, and
+     * isn't stopped
+     */
+    const stopOnWidget = async () => {
+      const widget = await page.evaluate(() => {
+        const L = window.__lysark
+        const failure = L.overlay.failure
+        if (!failure) return null
+        const at = L.engine.indexOf(failure.slide)
+        return { at: (at >= 0 ? at : L.engine.currentIndex) + 1, why: failure.message }
+      })
+      if (widget) throw new Error(`slide ${widget.at}: ${widget.why}`)
+    }
+
     for (let i = 0; i < slideCount; i++) {
       // sequential nav so scene boundaries crossfade naturally; showAllFragments
       // gives each slide's complete end state, not its first reveal step
@@ -102,6 +122,7 @@ export async function exportPdf(file, outFile, log = () => {}) {
       }, i)
       await waitSlideReady()
       shots.push(await page.screenshot({ type: 'png' }))
+      await stopOnWidget()
       log(`slide ${i + 1}/${slideCount}`)
     }
   } finally {

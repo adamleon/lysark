@@ -89,6 +89,11 @@ export class SlideEngine {
     return this.opts.slides[this.index]
   }
 
+  /** where a slide is in the deck, from 0, or -1: the PDF export names a widget's slide by it (scripts/export-pdf.mjs) */
+  indexOf(slide: CompiledSlide): number {
+    return this.opts.slides.indexOf(slide)
+  }
+
   /**
    * The slide goTo asked for isn't entered yet: its scene, its joints' targets
    * and its features (the camera's flight) aren't in place, and the motion

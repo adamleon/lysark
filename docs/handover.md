@@ -14,7 +14,7 @@ and no Node), editor item 5 (adding assets in the panel) is parked in section 7,
 others (below); the editor panel aids H and C are its steps 4 and 5. Also open: the
 pendulum's shadow fix (5267707) is on main and not tagged, and goes out with the next engine
 release; and step 1's check of `SETUP.md` on a second computer, when one is available.
-The paragraphs below, up to "Proposals (not built)", are the history up to here.
+The paragraphs below, up to "Answered, to build", are the history up to here.
 
 **Lysark for others (2026-11-30).** The author wants Lysark usable by other lecturers (goal 6 in
 lysark-v2.md section 2): themes, layouts such as two columns, video and audio, their own scenes
@@ -814,6 +814,40 @@ clock lectures' verdicts the scenes' alone. Gate, run before the reviews and aga
 No lecture's file changes; only `lysark check` does. AIS2105 has no widgets of its own, so moving
 it changes nothing it is told.
 
+**`lysark pdf` on a widget's error (2026-12-04)**, the first built of the author's answers given
+after engine v2.25.0 (lysark-v2.md section 8): `lysark pdf` stops on a widget's error, naming
+the slide, as it stops on a scene's ([course-widgets.md](course-widgets.md), "A widget that
+fails"). Before, it made every page and said the PDF was made: a widget that failed as it was
+built, or in a frame, missing or stopped on its page, and what one that failed as it was put
+away didn't stop running on the pages after. The overlay keeps the deck's first widget error, as
+it was built, in a frame or as it was put away (`overlay.failure`, with the widget's slide); the
+export asks for it after each slide's picture, the last one's too, and names the slide by
+`engine.indexOf`: for a widget put away, the slide before the one just pictured. The failing
+test course has `faulty`, which throws where its slide says, and the lectures `failed-widget`
+and `failed-widget-last`; `scripts/check-failed-widget.mjs` (engine CI) requires the deck to go
+on past each, keep the first error, and the export to stop on it, also on the last slide, writing
+no PDF, and the PDF of `left-nothing`, whose widget doesn't fail, to be made.
+The review (three readers, each finding checked by two more) found the API's declarations
+(`types/overlay/overlay.d.ts`) not made again, which fails CI's unit tests; that the export asked
+before the last slide's picture and nothing after it, and no test held the ask after the
+slide's widgets are built (an ask moved before the build still passed, the put-away error being
+kept until the next slide's): the ask is now after each picture, and `failed-widget-last` fails
+an ask before the build; and the stop's reason, which left out a widget put away. In the docs:
+course-widgets.md still said scripts wait for answers, "the first of the author's answers that
+day" (it is the first built of the second set), the order of the work written as the author's
+(it is mine), and three places still pointing at "Proposals (not built)". The second review found
+the code and tests sound, and two sentences of course-widgets.md the new widget and lectures made
+untrue (the failing course's "two widgets", and check-left-behind's "lectures with widgets").
+Seven mutants are caught, each of the three places the error is kept, the first kept and not the
+last, no stop, the current slide named for the widget's, and the ask moved before the slide's
+widgets are built. Gate, after the reviews' fixes:
+- vitest (950, 2 skipped on Windows), the type check, the API's declarations;
+- the demo and Baneplanlegging built, `lysark check`ed and exported to PDF (14 and 15 pages);
+- every test-course lecture built, checked and exported with the engine packed and installed,
+  with check-trajectories, check-looks and check-test-course (its PDF page with the gauge);
+- check-editor (Chromium), check-failed-scene, check-failed-widget, check-left-behind, the
+  course type check.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
@@ -1459,6 +1493,60 @@ shadows and grid included, in 4 runs (the old build is pixel-stable too); a fift
 on the swinging parts, left moving by the script's quick pass through the slides. Not released: no
 course lecture uses the pendulum (the demo does), so it goes out with the next engine release.
 
+Answered, to build (the author, 2026-12-04: "yes to all six, and yes to the pdf stop, lysark pdf
+and 2048 px limit"; lysark-v2.md section 8). The order, mine: the two smaller ones first, each
+landed on its own, then course scripts, whose answer 5 leans on the fixed clock. A fourth answer,
+`lysark pdf` stopping on a widget's error, is built (above).
+- From step 17's last review: the limit of 2048 pixels a side is read for every image in a model,
+  so an image that only another scene, or a part three never draws, reads is refused, though
+  three never uploads it; the total already counts only what three draws. The side limit is to
+  be read for the images three draws only.
+- From step 17's answers (2026-12-04): a fixed clock for the PDF export, so that every export
+  of a deck makes the same pages.
+  - Why: the demo's pages differ between exports. Four exports differed on pages 4 and 5 by 0.07
+    to 0.35 % and on pages 10 and 12 by 1.5 to 4.7 %; Baneplanlegging's differed by at most
+    0.002 %. Snapping the camera to its target as it settles, the fix the author said yes to,
+    didn't change this, as lysark-v2.md section 8 records. The cause is time:
+    - the frame loop steps motion by the wall-clock time between frames;
+    - `scripts/export-pdf.mjs` polls `motion.settled()` every 32 ms, then waits 550 ms;
+    - joints still ring within the settle tolerance (1e-3), and a camera following an anchor
+      moves with them.
+    So the photo catches a different moment each time.
+  - The change: in print mode the deck gives its `FrameLoop` a `requestFrame` and a `now` whose
+    time advances 1/60 s per frame; it already accepts both, for its tests. Once `motion.settled()` holds, motion stops
+    stepping until the slide changes, joints and camera alike. A slide reaches the same state at
+    the same simulated time in every export, and stays in it however long the export waits. The
+    4 s fallback for a slide that never settles counts simulated time too.
+  - What it touches: src/engine/frame-loop.ts's caller in the deck, the motion step, and
+    export-pdf.mjs. The classroom deck is not changed.
+  - Its check: the PDFs made twice, compared page by page, are the same.
+- From step 18: course scripts, step 18's other half, with each question answered as I'd
+  pick it. How I'd build them: a script is `lysark/scripts/<name>.ts`, whose default export is a feature
+  on the hook the camera, the labels, `idle:` and robotics' trajectories use (it starts as its
+  slide is entered, works in each frame, and stops as the slide is left: features.md), with
+  `<name>.yaml` beside it describing its settings as a widget's description does. The questions,
+  each with what I'd pick, which the author took:
+  1. How a slide runs one. I'd pick a slide key, `script: wave` or
+     `script: { name: wave, amplitude: 0.3 }`, its settings checked against the `.yaml` as a
+     widget's are, and one script on a slide. The other way is a script that runs all lecture
+     long, named once for the lecture; nothing asks for it yet.
+  2. Lecture scripts. A lecture's own `scripts/` folder puts code in a lecture folder, which today
+     holds none, and a lecture written in github.dev could then fail to build in a way its author
+     can't check. I'd pick course scripts only, for now: a lecture uses a course's script by
+     name, and lecture scripts wait for a course that wants code tied to one lecture.
+  3. Reveal steps. I'd give a script the slide's reveal step as it changes, so a slide can start
+     a motion on a step, as a trajectory's play could.
+  4. What a script moves, and the panel. A script that sets a joint's setpoint fights the slide's
+     `joints:`, the panel's joint sliders (J) and P, which saves the pose. I'd have the `.yaml`
+     name the joints the script drives: the build refuses a slide that also sets them in
+     `joints:`, the panel's sliders for them are off with a note saying so, and `moving()` says
+     the script moves them, so the camera keeps following an anchor (features.md).
+  5. The PDF. I'd give a script `printing`, as a feature has it, and hold it to one still state
+     there, as the trajectory does; the fixed clock proposed above would make that state the same
+     in every export.
+  6. A script that throws. I'd treat it as a widget now is: the slide is shown, the script stops,
+     and the error names it and its slide (course-widgets.md, "A widget that fails").
+
 Proposals (not built):
 - From step 2: course CI installs Chromium (~27 s) even when no lecture changed. The
   HTML job could skip the install, and the offline check, when `lysark site` has
@@ -1485,59 +1573,6 @@ Proposals (not built):
 - From step 17: GPU instancing in a model a course's scene brings. It is refused as in a scene
   file, though the sweep frees an instanced mesh's buffers now, the first reason; what stays is
   that the outline look leaves it out (looks/outline.ts). Waits for a model that needs it.
-- From step 17's last review: the limit of 2048 pixels a side is read for every image in a model,
-  so an image that only another scene, or a part three never draws, reads is refused, though
-  three never uploads it; the total already counts only what three draws. Reading the side limit
-  for those images only changes the rule as the author confirmed it, so it waits for a yes.
-- From step 17's answers (2026-12-04): a fixed clock for the PDF export, so that every export
-  of a deck makes the same pages.
-  - Why: the demo's pages differ between exports. Four exports differed on pages 4 and 5 by 0.07
-    to 0.35 % and on pages 10 and 12 by 1.5 to 4.7 %; Baneplanlegging's differed by at most
-    0.002 %. Snapping the camera to its target as it settles, the fix the author said yes to,
-    didn't change this, as lysark-v2.md section 8 records. The cause is time:
-    - the frame loop steps motion by the wall-clock time between frames;
-    - `scripts/export-pdf.mjs` polls `motion.settled()` every 32 ms, then waits 550 ms;
-    - joints still ring within the settle tolerance (1e-3), and a camera following an anchor
-      moves with them.
-    So the photo catches a different moment each time.
-  - The change: in print mode the deck gives its `FrameLoop` a `requestFrame` and a `now` whose
-    time advances 1/60 s per frame; it already accepts both, for its tests. Once `motion.settled()` holds, motion stops
-    stepping until the slide changes, joints and camera alike. A slide reaches the same state at
-    the same simulated time in every export, and stays in it however long the export waits. The
-    4 s fallback for a slide that never settles counts simulated time too.
-  - What it touches: src/engine/frame-loop.ts's caller in the deck, the motion step, and
-    export-pdf.mjs. The classroom deck is not changed.
-  - Its check: the PDFs made twice, compared page by page, are the same.
-- From step 18: course and lecture scripts, step 18's other half, wait for answers to these.
-  How I'd build them: a script is `lysark/scripts/<name>.ts`, whose default export is a feature
-  on the hook the camera, the labels, `idle:` and robotics' trajectories use (it starts as its
-  slide is entered, works in each frame, and stops as the slide is left: features.md), with
-  `<name>.yaml` beside it describing its settings as a widget's description does. The questions,
-  each with what I'd pick:
-  1. How a slide runs one. I'd pick a slide key, `script: wave` or
-     `script: { name: wave, amplitude: 0.3 }`, its settings checked against the `.yaml` as a
-     widget's are, and one script on a slide. The other way is a script that runs all lecture
-     long, named once for the lecture; nothing asks for it yet.
-  2. Lecture scripts. A lecture's own `scripts/` folder puts code in a lecture folder, which today
-     holds none, and a lecture written in github.dev could then fail to build in a way its author
-     can't check. I'd pick course scripts only, for now: a lecture uses a course's script by
-     name, and lecture scripts wait for a course that wants code tied to one lecture.
-  3. Reveal steps. I'd give a script the slide's reveal step as it changes, so a slide can start
-     a motion on a step, as a trajectory's play could.
-  4. What a script moves, and the panel. A script that sets a joint's setpoint fights the slide's
-     `joints:`, the panel's joint sliders (J) and P, which saves the pose. I'd have the `.yaml`
-     name the joints the script drives: the build refuses a slide that also sets them in
-     `joints:`, the panel's sliders for them are off with a note saying so, and `moving()` says
-     the script moves them, so the camera keeps following an anchor (features.md).
-  5. The PDF. I'd give a script `printing`, as a feature has it, and hold it to one still state
-     there, as the trajectory does; the fixed clock proposed above would make that state the same
-     in every export.
-  6. A script that throws. I'd treat it as a widget now is: the slide is shown, the script stops,
-     and the error names it and its slide (course-widgets.md, "A widget that fails").
-- From step 18's review: `lysark pdf` makes a page whose widget failed without that widget, and
-  says the PDF is made; `lysark site` runs `lysark check` first, which fails such a lecture, so a
-  published PDF never has one. The export could stop on a widget's error as it stops on a scene's
-  (scripts/export-pdf.mjs, `engine.failure`), naming the slide. Small; waits for a yes.
 
 The **framework** (M1–M7 + theme + Agilus mesh) is complete. On top of it, the
 **first real lecture** — *Baneplanlegging* (trajectory planning, AIS2105, Norwegian)
@@ -1821,8 +1856,11 @@ released as engine v2.22.0, which the course pins since 2026-12-04. The author a
 17's proposals the same day (lysark-v2.md section 8): what came of them is in v2.23.0. Step
 18's first part, a course's widgets ([course-widgets.md](course-widgets.md)), is built and
 released as engine v2.24.0 (2026-12-04); its second part, `lysark check` saying what a widget
-left behind, as engine v2.25.0 the same day. Course and lecture scripts wait for the author's
-answers to the questions under "Proposals (not built)". A media limit above 100 MB waits
+left behind, as engine v2.25.0 the same day. The author answered the questions course scripts
+waited for, and three smaller proposals, the same day (lysark-v2.md section 8): `lysark pdf`
+stopping on a widget's error is built; next are the 2048-a-side limit read for the
+images three draws only, the PDF's fixed clock, then course scripts (above, "Answered, to
+build"). A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of

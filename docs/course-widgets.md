@@ -6,9 +6,9 @@ widget is the course's code, run on the page when its slide is shown, and a desc
 slides may write in it, which the build checks slides against. It follows a course's own scenes
 ([course-scenes.md](course-scenes.md)) in where it is, the rules the build holds it to and the
 files it may bring, and `lysark check` says what a widget leaves behind when its slide goes, as
-it says a scene's (below, "What a widget leaves"; the step's second part). Course and lecture
-scripts, step 18's other half, wait for the author's answers to questions about their format
-([handover.md](handover.md), "Proposals (not built)").
+it says a scene's (below, "What a widget leaves"; the step's second part). Course scripts, step
+18's other half, are answered (lysark-v2.md section 8, 2026-12-04) and come after two smaller
+changes ([handover.md](handover.md), "Answered, to build").
 
 ## Where they are
 
@@ -149,6 +149,16 @@ again. The VS Code panel's banner shows an error on the slide whose widget it is
 away as the next slide comes in is the slide left's, which the banner no longer shows (VS Code's
 status bar still says it). The engine's own widgets are held the same way.
 
+`lysark pdf` stops on the first widget error, as it stops on a scene that fails, naming the
+widget's slide and writing no PDF: "slide 4: the widget 'gauge' failed as it was built: …". A
+widget that fails as it is built or in a frame would be on its page missing, or stopped as it
+was; one that fails as it is put away may leave what it didn't stop running on the pages after.
+The deck keeps that first error, with the widget's slide (the overlay's `failure`,
+src/overlay/overlay.ts), and the export asks for it after each slide's picture, so an error up
+to the picture is found on every slide, the last one too. A widget that fails as it is put away
+is its slide's: the export stops after the next page's picture, naming the slide before. `lysark
+site` runs `lysark check` first, which fails such a lecture already.
+
 A widget whose code throws as it is imported, a statement outside its builder that fails, is
 different, as a scene's is ([course-scenes.md](course-scenes.md), "Writing one"). The VS Code
 panel has every widget of the course, so it stops the panel for every lecture until it is fixed.
@@ -224,9 +234,10 @@ check compares with, and only what keeps running in the second the check watches
 scenes' line. That, and what the check can't see at all, from a scene or a widget (an observer, a
 listener on an element, and the rest), is in course-scenes.md, "What the check can't see".
 
-Engine CI's test course for failures has two widgets. `ticker` leaves intervals, frame loops,
-timeouts that set themselves again, listeners on the window and the document, a handler and
-elements behind, the document's listener from its `onFrame` (the lecture `left-by-widget`).
+Two of the widgets of engine CI's test course for failures are for this. `ticker` leaves
+intervals, frame loops, timeouts that set themselves again, listeners on the window and the
+document, a handler and elements behind, the document's listener from its `onFrame` (the lecture
+`left-by-widget`).
 `clock` puts away what it starts: it is on the slides of `left-nothing`, which the check passes,
 and of `left-on-page`, whose scene leaves what it starts and whose verdict names nothing of the
 clock's, and ends saying a widget may have left it, where `left-running`'s, without a widget,
@@ -292,8 +303,18 @@ type-checked"). The test course's gauge is checked so in engine CI.
   print theme's colour in the PDF's page too, and that the panel's build carries the gauge;
   `lysark check` runs the lecture with it; and `lysark typecheck` checks `gauge.ts`.
   `check-editor` names the widget that throws in every frame of a slide in the panel's banner.
-- `check-left-behind` (engine CI) builds the failing test course's lectures with widgets and
-  requires `lysark check` to say what `ticker` leaves as its, and nothing of `clock`'s, with the
-  rules of whose code runs tried in a page of its own (above, "What a widget leaves"). The
+- `check-failed-widget` (engine CI) builds the failing test course's lecture `failed-widget`,
+  whose widget `faulty` throws as its slide goes, in a frame, or as it is built, as each slide
+  says. It requires each slide shown and the deck going on, each error said once, the deck
+  keeping the first with its widget's slide, and `lysark pdf` stopping on it, naming that slide
+  (the one before for a widget put away) and writing no PDF. Its lecture `failed-widget-last` has
+  a widget that fails in each frame of the last slide, on which the export stops too, asking
+  after that slide's picture; and `lysark pdf` makes the PDF of `left-nothing`, whose widget
+  doesn't fail. The deck keeping the first error, each way, is a unit test too
+  (`src/overlay/overlay.test.ts`).
+- `check-left-behind` (engine CI) builds the failing test course's lectures with `ticker` and
+  `clock` (`left-by-widget`, `left-on-page`, `left-nothing`) and requires `lysark check` to say
+  what `ticker` leaves as its, and nothing of `clock`'s, with the rules of whose code runs tried
+  in a page of its own (above, "What a widget leaves"). The
   failing course's widgets are type-checked against `lysark/api` with its scenes
   (`scripts/api-types.test.mjs`).

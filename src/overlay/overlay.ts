@@ -58,10 +58,27 @@ export class Overlay {
   /** latest requested fragment count — read at swap time, not captured, so
       reveals issued during the fade window aren't lost (rapid keypresses) */
   private desiredChunks = 1
+  private firstFailure: WidgetError | null = null
 
   constructor(host: HTMLElement, media?: SlideMedia) {
     this.host = host
     this.media = media
+  }
+
+  /**
+   * The first widget error the deck has had, as it was built, in a frame or as it was put away, or
+   * null. It doesn't stop the deck (docs/course-widgets.md, "A widget that fails"); the PDF export
+   * stops on it, naming the widget's slide, as its page would be made without the widget, or with
+   * it stopped, and one put away may leave what it didn't stop running (scripts/export-pdf.mjs)
+   */
+  get failure(): WidgetError | null {
+    return this.firstFailure
+  }
+
+  /** a widget failed: the error, kept if it is the deck's first */
+  private noted(error: WidgetError): WidgetError {
+    this.firstFailure ??= error
+    return error
   }
 
   /** full slide swap with a fade; visibleChunks counts fragments shown (≥1) */
@@ -110,7 +127,7 @@ export class Overlay {
       try {
         handle.onFrame?.(t)
       } catch (error) {
-        failed.push(new WidgetError(this.liveSlide!, type, 'in a frame', error))
+        failed.push(this.noted(new WidgetError(this.liveSlide!, type, 'in a frame', error)))
       }
     }
     if (failed.length === 1) throw failed[0]
@@ -136,7 +153,7 @@ export class Overlay {
       try {
         handle.dispose?.()
       } catch (error) {
-        reportUncaught(new WidgetError(this.liveSlide!, type, 'as it was put away', error))
+        reportUncaught(this.noted(new WidgetError(this.liveSlide!, type, 'as it was put away', error)))
       }
     }
     this.live = []
@@ -211,7 +228,7 @@ export class Overlay {
           }
           if (handle) widgetBox.appendChild(handle.el)
         } catch (error) {
-          reportUncaught(new WidgetError(slide, spec.type, 'as it was built', error))
+          reportUncaught(this.noted(new WidgetError(slide, spec.type, 'as it was built', error)))
           continue
         }
         if (!handle) continue

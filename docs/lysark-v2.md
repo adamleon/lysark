@@ -760,7 +760,8 @@ and `Features`' `moving()`, and the package's exports give TypeScript the API's 
   [course-widgets.md](course-widgets.md). Its second part: `lysark check` says what a widget's
   code leaves behind on a line of the widget's, apart from the scenes' (course-widgets.md, "What
   a widget leaves"). Course and lecture scripts wait for the author's answers to the questions in
-  handover.md, "Proposals (not built)".
+  handover.md, "Proposals (not built)" (answered later the same day, section 8: course scripts
+  only).
 
 Released as engine v2.24.0 (2026-12-04), step 18's first part with what its two reviews found, on
 the author's "Tag and push as you feel". A minor tag: `lysark/api` adds `parseBinding` and
@@ -768,6 +769,10 @@ the author's "Tag and push as you feel". A minor tag: `lysark/api` adds `parseBi
 `WidgetBuilders.add` takes `replace`; the extension stays 0.4.4. Its second part, with what its
 two reviews found, is engine v2.25.0 (2026-12-04): a minor tag, as `lysark check` says more and
 no lecture's file changes.
+
+- After step 18's second part (2026-12-04), the first built of the author's answers given after
+  engine v2.25.0 (section 8): `lysark pdf` stops on a widget's error, naming the widget's slide,
+  as it stops on a scene's ([course-widgets.md](course-widgets.md), "A widget that fails").
 
 ## 7. Postponed
 
@@ -1063,7 +1068,8 @@ quite understand 2, so do what you think is best"), and then "start on 18 when y
   photo at a moment set by the wall clock, while joints still ring within the settle tolerance
   and a camera following an anchor still moves with them. The snap also made such a view jump
   at the frame it settled. What does make the pages the same is a fixed clock in the PDF
-  export, a proposal for the author (handover.md, "Proposals (not built)").
+  export, a proposal for the author (handover.md, "Proposals (not built)"; answered later the
+  same day, below).
 - Engine CI's jobs have a time limit, so a check that hangs fails within it, not after GitHub's
   six hours (`.github/workflows/build.yml`): 30 minutes for the checks, about three times their
   8 to 10, and 10 for the extension, which takes under one, so that a slow runner doesn't fail
@@ -1077,8 +1083,32 @@ quite understand 2, so do what you think is best"), and then "start on 18 when y
   Engine CI runs it on the test course. A course's CI adds `npx lysark typecheck` as a step once
   the course has code of its own; AIS2105 has none yet, so its CI stays as it is.
 - Reading the 2048-a-side limit for drawn images only wasn't answered, so it stays a proposal
-  (handover.md).
+  (handover.md; answered later the same day, below).
 - Step 18, a course's widgets, then its scripts, starts once these have landed.
+
+Decided by the author on 2026-12-04, after engine v2.25.0 ("yes to all six, and yes to the pdf
+stop, lysark pdf and 2048 px limit"), answering the six questions course scripts waited for and
+the three smaller proposals put to them with those (handover.md, "Answered, to build"). "The pdf
+stop, lysark pdf" is a yes to both proposals about the PDF, the fixed clock and the stop on a
+widget's error:
+
+- Course scripts, each question as I'd pick it:
+  1. A slide runs one with a slide key, `script: wave` or `script: { name: wave, amplitude: 0.3 }`,
+     its settings checked against the script's `.yaml` as a widget's are; one script on a slide.
+  2. Course scripts only, `lysark/scripts/<name>.ts` with `<name>.yaml` beside it; a lecture's
+     own scripts wait for a course that wants code tied to one lecture.
+  3. A script is given the slide's reveal step as it changes.
+  4. The `.yaml` names the joints a script drives: the build refuses a slide that also sets them
+     in `joints:`, the panel's sliders for them are off with a note saying so, and `moving()`
+     says the script moves them.
+  5. In the PDF, a script has `printing` and holds one still state, as the trajectory does.
+  6. A script that throws is held as a widget is: the slide is shown, the script stops, and the
+     error names it and its slide.
+- `lysark pdf` stops on a widget's error, naming the slide (built the same day).
+- The PDF export gets a fixed clock, so every export of a deck makes the same pages.
+- The limit of 2048 pixels a side is read only for the images three.js draws.
+- The order is mine, not the author's: the three smaller ones first, each landed on its own,
+  then course scripts, whose answer 5 leans on the fixed clock.
 
 ## 9. Open questions
 

@@ -46,7 +46,17 @@ export declare class Overlay {
     /** latest requested fragment count — read at swap time, not captured, so
         reveals issued during the fade window aren't lost (rapid keypresses) */
     private desiredChunks;
+    private firstFailure;
     constructor(host: HTMLElement, media?: SlideMedia);
+    /**
+     * The first widget error the deck has had, as it was built, in a frame or as it was put away, or
+     * null. It doesn't stop the deck (docs/course-widgets.md, "A widget that fails"); the PDF export
+     * stops on it, naming the widget's slide, as its page would be made without the widget, or with
+     * it stopped, and one put away may leave what it didn't stop running (scripts/export-pdf.mjs)
+     */
+    get failure(): WidgetError | null;
+    /** a widget failed: the error, kept if it is the deck's first */
+    private noted;
     /** full slide swap with a fade; visibleChunks counts fragments shown (≥1) */
     show(slide: CompiledSlide, visibleChunks: number, ctx: OverlayContext): void;
     /**

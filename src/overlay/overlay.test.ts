@@ -203,4 +203,59 @@ describe('Overlay', () => {
     expect(putAway.slide).toBe(three)
     expect(host.children.at(-1)!.children[0].innerHTML).toBe('<h1>b</h1>')
   })
+
+  it("keeps the deck's first widget error, each way one fails, for the PDF export (scripts/export-pdf.mjs)", () => {
+    vi.stubGlobal('reportError', () => undefined)
+    const failing = (way: 'built' | 'frame' | 'away') => ({
+      createWidget: () => {
+        if (way === 'built') throw new Error('built')
+        return {
+          el: new FakeElement() as unknown as HTMLElement,
+          onFrame: () => {
+            if (way === 'frame') throw new Error('frame')
+          },
+          dispose: () => {
+            if (way === 'away') throw new Error('away')
+          },
+        }
+      },
+    })
+    const kept = (overlay: Overlay) => overlay.failure && { message: overlay.failure.message, slide: overlay.failure.slide.id }
+    const tick = (overlay: Overlay) => {
+      try {
+        overlay.tick(0)
+      } catch {
+        // the frame loop's to say (above)
+      }
+    }
+
+    // in a frame; then a later one, as it is built, isn't kept
+    const one = new Overlay(new FakeElement() as unknown as HTMLElement)
+    overlay(one, slide('a'), failing('frame'))
+    expect(one.failure).toBeNull()
+    tick(one)
+    tick(one)
+    expect(kept(one)).toEqual({ message: "the widget 'plot' failed in a frame: Error: frame", slide: 'a' })
+    overlay(one, slide('b'), failing('built'))
+    expect(kept(one)).toEqual({ message: "the widget 'plot' failed in a frame: Error: frame", slide: 'a' })
+
+    // as it is built
+    const two = new Overlay(new FakeElement() as unknown as HTMLElement)
+    overlay(two, slide('a'), failing('built'))
+    expect(kept(two)).toEqual({ message: "the widget 'plot' failed as it was built: Error: built", slide: 'a' })
+
+    // as it is put away: the slide left's, as the next is shown
+    const three = new Overlay(new FakeElement() as unknown as HTMLElement)
+    overlay(three, slide('a'), failing('away'))
+    tick(three)
+    expect(three.failure).toBeNull()
+    overlay(three, slide('b'), builds(() => ({})))
+    expect(kept(three)).toEqual({ message: "the widget 'plot' failed as it was put away: Error: away", slide: 'a' })
+  })
 })
+
+/** shows `slide` on the overlay, its fade over */
+function overlay(on: Overlay, shown: CompiledSlide, ctx: Parameters<Overlay['show']>[2]): void {
+  on.show(shown, 1, ctx)
+  fadeOver()
+}
