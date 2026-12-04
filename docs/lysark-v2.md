@@ -1039,15 +1039,23 @@ quite understand 2, so do what you think is best"), and then "start on 18 when y
   `@types/three` moves only when three.js does, to the newest `@types/three` for that three.js
   ([api.md](api.md), "The versioning rule").
 - The camera, coming to rest, takes its target exactly, so a PDF page whose camera settled is the
-  same in every export.
-- Engine CI's jobs have a time limit, about three times what each takes (30 minutes for the
-  checks, 10 for the extension), so a check that hangs fails within it, not after GitHub's six
-  hours (`.github/workflows/build.yml`).
+  same in every export. Built and measured, it didn't make the pages the same, so it was taken
+  out again. The demo's pages still differed between four exports: pages 4 and 5 by 0.07 to
+  0.35 %, pages 10 and 12 by 1.5 to 4.7 %. The camera isn't the cause. The export takes each
+  photo at a moment set by the wall clock, while joints still ring within the settle tolerance
+  and a camera following an anchor still moves with them. The snap also made such a view jump
+  at the frame it settled. What does make the pages the same is a fixed clock in the PDF
+  export, a proposal for the author (handover.md, "Proposals (not built)").
+- Engine CI's jobs have a time limit, so a check that hangs fails within it, not after GitHub's
+  six hours (`.github/workflows/build.yml`): 30 minutes for the checks, about three times their
+  8 to 10, and 10 for the extension, which takes under one, so that a slow runner doesn't fail
+  it.
 - The tools around the type check were left to me. A `lysark typecheck` command checks a
   course's code in one step: it compares the course's `typescript` and `@types/three` with the
   versions the engine names and, when they are missing or differ, prints the install line to
-  run, so the Update engine workflow needn't install them again; and it needs no
-  `tsconfig.json` (with none, it checks `lysark/` with `tsconfig.course.json`'s settings).
+  run, so the Update engine workflow needn't install them again. It needs no `tsconfig.json`:
+  with none, it checks `lysark/` with `tsconfig.course.json`'s settings; with one, it checks
+  what that names, as `tsc` does ([api.md](api.md), "How course code is type-checked").
   Engine CI runs it on the test course. A course's CI adds `npx lysark typecheck` as a step once
   the course has code of its own; AIS2105 has none yet, so its CI stays as it is.
 - Reading the 2048-a-side limit for drawn images only wasn't answered, so it stays a proposal

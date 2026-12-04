@@ -194,30 +194,62 @@ yourself"), and it is built as proposed, with step 17: the engine gives declarat
 API, and a course installs TypeScript only if it wants its code checked. Writing lectures still
 needs nothing installed.
 
-**In a course.** A course that wants its code checked adds `typescript` and `@types/three` as
-its own dev dependencies, at exactly the versions the engine's `package.json` has in its
-`devDependencies` (TypeScript 6.0.3 and `@types/three` 0.185.0 in engine v2.22.0):
+**In a course.** One command checks a course's own code (from engine v2.23.0; the author left
+the tools around the check to me, 2026-12-04):
+
+```sh
+npx lysark typecheck
+```
+
+It finds `typescript` and `@types/three` where Node finds them from the course: in its
+`node_modules`, or a workspace's above it. It holds them to exactly the versions the engine's
+`package.json` has in its `devDependencies` (TypeScript 6.0.3 and `@types/three` 0.185.0 in
+engine v2.22.0). When either is missing or of another version, it checks nothing and says the
+line that installs them as the course's dev dependencies, so the course's CI has them too:
 
 ```sh
 npm install --save-dev --save-exact typescript@6.0.3 @types/three@0.185.0
 ```
 
-and runs the line again, with the new versions, each time it moves to another engine tag: the
-Update engine workflow moves only the engine, and three.js's types must be those of the
-three.js the engine hands out.
+So after the Update engine workflow moves the engine (it moves only the engine), the next
+`lysark typecheck` says when three.js's types must move too: they must be those of the three.js
+the engine hands out. The workflow needn't install them itself.
 
-It names its code in a `tsconfig.json` of its own:
+What it checks depends on whether the course has a `tsconfig.json`:
+
+- With none, it checks the code in `lysark/` with the engine's `tsconfig.course.json`. A course
+  with no `.ts` or `.js` file there passes with nothing installed: none as TypeScript reads the
+  folder, into linked folders, past names starting with `.`, `node_modules` and `.min.js`.
+- With one, it checks what that file names, with its settings, as `npx tsc` would. A mistake in
+  the file is named with its line, and a file that names no code fails (TS18003). This is the
+  file to write, which also lets VS Code show each mistake as the code is written:
 
 ```json
 { "extends": "lysark/tsconfig.course.json", "include": ["lysark"] }
 ```
 
-and runs `npx tsc`, which says nothing when the code is right and names the file, the line and
-the mistake when it isn't: `lysark/scenes/parts.ts(38,46): error TS2554: Expected 1 arguments, but
-got 2.` It takes about 4 s on the test course. The two packages are about 36 MB in `node_modules`
-(`typescript` 24 MB, `@types/three` and what it brings 12 MB, most of it a physics engine's
-WebAssembly). Course CI's `npm ci` installs them too, and a step running `npx tsc` after it checks
-the code on each push; that step is the course's to add.
+It says what `tsc` says, in its order, and fails:
+`lysark/scenes/parts.ts(38,46): error TS2554: Expected 1 arguments, but got 2.` As with `tsc`, a
+syntax mistake holds back the rest until it is fixed, so one typo isn't buried under what follows
+from it. It writes in colour when `tsc` would: in a terminal, with `FORCE_COLOR` and not
+`NO_COLOR`, or as the `tsconfig.json`'s `pretty` says. When the code is right it says
+`no mistakes found in 2 files` (the test course's two).
+
+It runs only in a course's folder, the one with its `package.json` and its `lectures/` or
+`lysark/` (with a `tsconfig.json`, the `package.json` is enough), and anywhere else it fails
+rather than find no code and pass.
+
+It takes about 4 s on the test course. The two packages are about 36 MB in `node_modules`
+(`typescript` 24 MB; `@types/three` and what it brings 12 MB, most of it a physics engine's
+WebAssembly).
+
+A course's CI installs them with its `npm ci`, and a step running `npx lysark typecheck` after
+it checks the code on each push. That step is the course's to add once it has code of its own
+(AIS2105 has none yet).
+
+The command is `scripts/typecheck.mjs`. Its test, `scripts/typecheck.test.mjs`, checks courses
+made for it, with the engine and the two packages linked into their `node_modules`, as npm
+links a local package.
 
 **What the engine gives.**
 
@@ -253,8 +285,8 @@ the code on each push; that step is the course's to add.
   collide in files the course can't change (TS2300, "Duplicate identifier"). `lysark/api` types
   those two already, and the others `vite/client` declares (`?url`, `?worker`, a stylesheet) the
   build refuses.
-- Engine CI type-checks the test course's code this way, with the engine installed from its
-  packed tarball, as a course has it.
+- Engine CI type-checks the test course's code this way, with `lysark typecheck` and the engine
+  installed from its packed tarball, as a course has it.
 
 **The build doesn't apply it.** Vite's esbuild would read the `tsconfig.json` nearest a scene's
 code as it makes it JavaScript, and take from it how class fields are made: with none, a field

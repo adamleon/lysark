@@ -2,7 +2,8 @@
 // The `lysark` command (lysark-v2.md §3). Run it from a course repo, where
 // lectures live in ./lectures/<name>/slides.md, or from the engine repo, whose
 // ./lectures/demo is the engine's test lecture.
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { buildEditor, buildLecture, devServer, lecturesIn, resolveLecture } from '../scripts/lectures.mjs'
 
 const HELP = `Usage: lysark <command>
@@ -17,6 +18,8 @@ const HELP = `Usage: lysark <command>
   editor-build               Build the editor runtime that the VS Code extension
                              shows, with this course's lysark/ files.
                              Option: --out-dir <dir> (default dist/editor)
+  typecheck                  Check the course's own code (lysark/) for mistakes
+                             with TypeScript, which it says how to install.
 
   site --out <dir> [--live <url>]   CI: build changed lectures for GitHub Pages
   site-pdf                           CI: add PDFs for the lectures 'site' rebuilt
@@ -102,6 +105,21 @@ async function main() {
       await buildEditor(outDir, { courseRoot: cwd })
       console.log(`✓ ${join(outDir, 'index.html')}`)
       return true
+    }
+
+    case 'typecheck': {
+      const { typecheck } = await import('../scripts/typecheck.mjs')
+      const { ciError } = await import('../scripts/ci-note.mjs')
+      const engineRoot = join(dirname(fileURLToPath(import.meta.url)), '..')
+      // in colour as tsc's default is (NO_COLOR, FORCE_COLOR, a terminal); the course's
+      // tsconfig.json may say otherwise with pretty
+      const { NO_COLOR, FORCE_COLOR } = process.env
+      const pretty = NO_COLOR ? false : FORCE_COLOR ? true : process.stdout.isTTY === true
+      const report = typecheck({ courseRoot: cwd, engineRoot, pretty })
+      for (const line of report.lines) console.log(line)
+      // the annotation without the colours' escapes, which it can't show
+      if (!report.ok) ciError('lysark typecheck', report.lines.join('\n').replace(/\x1b\[[0-9;]*m/g, ''))
+      return report.ok
     }
 
     case 'site': {

@@ -456,7 +456,7 @@ lecture's scene files nor a scene of the engine's or the course's".
 ## Type-checked, if the course wants
 
 The build only strips a scene's types; it never checks them. A course that wants its scene code
-checked before it runs (a misspelled name, a string where a number belongs) installs TypeScript
-and three.js's types itself, extends the engine's `lysark/tsconfig.course.json`, and runs
-`npx tsc`, which reads `lysark/api`'s declarations from the engine: [api.md](api.md), "How course
+checked before it runs (a misspelled name, a string where a number belongs) runs
+`npx lysark typecheck`, which says the line that installs TypeScript and three.js's types the
+first time, and reads `lysark/api`'s declarations from the engine: [api.md](api.md), "How course
 code is type-checked". Nobody has to; a course without it builds as before.

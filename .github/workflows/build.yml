@@ -13,10 +13,10 @@ name: Engine checks
 # files in lysark/ must reach its lecture and its editor runtime
 # (scripts/check-test-course.mjs, docs/course-files.md).
 #
-# Each job has a time limit, about three times what it takes (the checks 8 to
-# 10 minutes, the extension under one), so a check that hangs fails within it
-# instead of running to GitHub's default of six hours (the author's yes,
-# 2026-12-04).
+# Each job has a time limit, so a check that hangs fails within it instead of
+# running to GitHub's default of six hours (the author's yes, 2026-12-04): 30
+# minutes for the checks, about three times their 8 to 10, and 10 for the
+# extension, which takes under one, so that a slow runner doesn't fail it.
 #
 # The extension job builds the VS Code extension (extension/), which uses
 # engine code, and uploads the .vsix that is published to the Marketplace.
@@ -119,15 +119,18 @@ jobs:
           node "$GITHUB_WORKSPACE/scripts/check-test-course.mjs" dist/course-files.html editor
 
       # the test course's own code type-checked as a course does it (docs/api.md, "How course
-      # code is type-checked"): typescript and @types/three of the engine's versions as its dev
-      # dependencies, its tsconfig.json extending lysark/tsconfig.course.json, and tsc, which
-      # reads lysark/api's declarations (types/) from the engine installed above
+      # code is type-checked"): lysark typecheck, which first asks for typescript and @types/three
+      # of the engine's versions to be installed in the course (it must fail until they are),
+      # then checks with them, the course's tsconfig.json extending lysark/tsconfig.course.json,
+      # and lysark/api's declarations (types/) from the engine installed above
       - name: Type-check the test course's code
         run: |
           cd "$RUNNER_TEMP/test-course"
+          if npx --no lysark typecheck > before.txt; then cat before.txt; echo "passed without TypeScript installed"; exit 1; fi
+          grep -q "npm install --save-dev --save-exact typescript@" before.txt
           version() { node -p "require('$GITHUB_WORKSPACE/package.json').devDependencies['$1']"; }
           npm install --save-dev --save-exact --no-audit --no-fund "typescript@$(version typescript)" "@types/three@$(version @types/three)"
-          npx --no tsc
+          npx --no lysark typecheck
 
       # lysark dev, which no build runs, opened in Chromium: for the demo, whose
       # course has no lysark/ folder, and for the test course, which has every

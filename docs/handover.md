@@ -722,8 +722,10 @@ API's declarations against `src/`, and the PDFs made twice. The last round's fix
 lecture's file by a byte, so those results hold for it. Baneplanlegging (4,303,939 bytes, 5,155
 more) passes `lysark check`, and its PDF is v2.21.0's within 0.02 % on every page. The demo's
 pages 10 and 12 differ between any two exports, as before; its page 5 was 1.5 % off in one export,
-and eight more, four of this and four of v2.21.0, were each within 0.09 %: the camera comes to
-rest a few pixels short of a close-up (a proposal below). The extension stays 0.4.4. The author
+and eight more, four of this and four of v2.21.0, were each within 0.09 %. The export takes each
+photo at a moment the wall clock sets, while joints still ring within the settle tolerance. The
+camera's coming to rest, first thought the cause, isn't (lysark-v2.md section 8, 2026-12-04),
+and a fixed clock for the export is a proposal below. The extension stays 0.4.4. The author
 moved the course from v2.14.1 to v2.22.0 the same afternoon (its Update engine workflow, run on
 158fa1e); a course that wants its scene code type-checked installs `typescript` and
 `@types/three` at the versions [api.md](api.md) names.
@@ -1403,6 +1405,25 @@ Proposals (not built):
   so an image that only another scene, or a part three never draws, reads is refused, though
   three never uploads it; the total already counts only what three draws. Reading the side limit
   for those images only changes the rule as the author confirmed it, so it waits for a yes.
+- From step 17's answers (2026-12-04): a fixed clock for the PDF export, so that every export
+  of a deck makes the same pages.
+  - Why: the demo's pages differ between exports. Four exports differed on pages 4 and 5 by 0.07
+    to 0.35 % and on pages 10 and 12 by 1.5 to 4.7 %; Baneplanlegging's differed by at most
+    0.002 %. Snapping the camera to its target as it settles, the fix the author said yes to,
+    didn't change this, as lysark-v2.md section 8 records. The cause is time:
+    - the frame loop steps motion by the wall-clock time between frames;
+    - `scripts/export-pdf.mjs` polls `motion.settled()` every 32 ms, then waits 550 ms;
+    - joints still ring within the settle tolerance (1e-3), and a camera following an anchor
+      moves with them.
+    So the photo catches a different moment each time.
+  - The change: in print mode the deck gives its `FrameLoop` a `requestFrame` and a `now` whose
+    time advances 1/60 s per frame; it already accepts both, for its tests. Once `motion.settled()` holds, motion stops
+    stepping until the slide changes, joints and camera alike. A slide reaches the same state at
+    the same simulated time in every export, and stays in it however long the export waits. The
+    4 s fallback for a slide that never settles counts simulated time too.
+  - What it touches: src/engine/frame-loop.ts's caller in the deck, the motion step, and
+    export-pdf.mjs. The classroom deck is not changed.
+  - Its check: the PDFs made twice, compared page by page, are the same.
 
 The **framework** (M1–M7 + theme + Agilus mesh) is complete. On top of it, the
 **first real lecture** — *Baneplanlegging* (trajectory planning, AIS2105, Norwegian)

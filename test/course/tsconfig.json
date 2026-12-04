@@ -1,7 +1,7 @@
 {
   // type-checked as a course does it (docs/api.md, "How course code is type-checked"): with
-  // typescript and @types/three installed, npx tsc; engine CI does it on a copy with the engine
-  // installed from its packed tarball
+  // typescript and @types/three installed, lysark typecheck; engine CI does it on a copy with the
+  // engine installed from its packed tarball
   "extends": "lysark/tsconfig.course.json",
   "include": ["lysark"]
 }

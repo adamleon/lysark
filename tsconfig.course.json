@@ -2,7 +2,8 @@
   // The settings a course's own code is type-checked with (docs/api.md, "How course code is
   // type-checked"). A course extends it in a tsconfig.json of its own, which names its code:
   //   { "extends": "lysark/tsconfig.course.json", "include": ["lysark"] }
-  // and runs the TypeScript it installs itself: npx tsc. The rules are the engine's own
+  // and runs lysark typecheck, which checks lysark/ with these settings when the course has no
+  // tsconfig.json, or npx tsc, with the TypeScript it installs itself. The rules are the engine's own
   // (tsconfig.json) but for the two about unused names, which would fail a scene half written,
   // and skipLibCheck: every .d.ts is checked, the course's own and the ones it reads, so one that
   // is wrong, or a package's that is missing, is said rather than taken as any. lysark/api's
