@@ -742,6 +742,41 @@ moved), so v2.22.0's gate holds for them, and engine CI passed on 6b75eee. The e
 0.4.4. Moving the course to it brings the command; AIS2105 has no code of its own, so nothing
 else changes for it.
 
+**Engine v2.24.0 (2026-12-04)**, on the author's "Tag and push as you feel": step 18's first
+part, a course's own widgets ([course-widgets.md](course-widgets.md)). A widget is
+`lysark/widgets/<name>.ts` with `<name>.yaml` beside it, described as plot is. One with the
+type of an engine widget (plot, the slider, robotics' six) takes its place with a build
+warning: the compiler drops the engine's or the module's check for it, the page adds the
+course's builder after the modules with `replace`, and a lecture whose only robotics was that
+type no longer carries robotics' page half. A widget whose builder, `onFrame` or `dispose()`
+throws, or whose builder gives no `{ el }`, doesn't take its slide or the other widgets with it.
+Its error (`WidgetError`, src/overlay/overlay.ts) names its type, when it failed and its slide,
+and each of several widgets failing in one frame is said (`FrameErrors`, src/engine/frame-loop.ts).
+The panel's banner says a widget's error only on the widget's own slide. The course-code checks
+hold a widget's code as a scene's, in its words, and now follow a link from elsewhere in the
+course into `lysark/widgets/` or `lysark/scenes/`; that link was a gap for scenes since step 17.
+A described widget's parameter named as every object's members are (`constructor`) now works,
+and `__proto__` is refused. `lysark/api` adds `parseBinding`, `readField`, `ParsedBinding` and
+`ChannelField`, `WidgetBuilder` takes any spec with a `type`, and `WidgetBuilders.add` takes
+`replace`: a minor tag. The test course has a `gauge`, written against `lysark/api` alone, which
+check-test-course checks on screen and in the print theme. A gauge that reads its colour as its
+module loads fails that check (tried on a copy). Two review rounds found what is fixed above, and
+the gauge slide's first place, which broke the lecture's scene order. They also found
+check-editor's probe of a widget that throws in every frame, which now also throws once as it is
+put away. Gate, run here with the engine packed and installed as a course installs it:
+- vitest (951, 2 of them file-link tests skipped on Windows), tsc, the API's declarations;
+- the demo and Baneplanlegging, built and `lysark check`ed;
+- every test-course lecture built and checked, with check-trajectories, check-looks and
+  check-test-course;
+- check-editor in Chromium and Firefox, check-dev on three lectures, check-failed-scene and
+  check-left-behind;
+- the course type check (3 files).
+
+Every lecture's file changes (the overlay and the frame loop), in nothing a lecture without a
+failing widget shows. The extension stays 0.4.4. AIS2105 has no widgets of its own, so moving
+it changes nothing it shows. Two proposals came of the step: the questions course and lecture
+scripts wait for, and `lysark pdf` on a widget that failed (below).
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
@@ -1436,6 +1471,36 @@ Proposals (not built):
   - What it touches: src/engine/frame-loop.ts's caller in the deck, the motion step, and
     export-pdf.mjs. The classroom deck is not changed.
   - Its check: the PDFs made twice, compared page by page, are the same.
+- From step 18: course and lecture scripts, step 18's other half, wait for answers to these.
+  How I'd build them: a script is `lysark/scripts/<name>.ts`, whose default export is a feature
+  on the hook the camera, the labels, `idle:` and robotics' trajectories use (it starts as its
+  slide is entered, works in each frame, and stops as the slide is left: features.md), with
+  `<name>.yaml` beside it describing its settings as a widget's description does. The questions,
+  each with what I'd pick:
+  1. How a slide runs one. I'd pick a slide key, `script: wave` or
+     `script: { name: wave, amplitude: 0.3 }`, its settings checked against the `.yaml` as a
+     widget's are, and one script on a slide. The other way is a script that runs all lecture
+     long, named once for the lecture; nothing asks for it yet.
+  2. Lecture scripts. A lecture's own `scripts/` folder puts code in a lecture folder, which today
+     holds none, and a lecture written in github.dev could then fail to build in a way its author
+     can't check. I'd pick course scripts only, for now: a lecture uses a course's script by
+     name, and lecture scripts wait for a course that wants code tied to one lecture.
+  3. Reveal steps. I'd give a script the slide's reveal step as it changes, so a slide can start
+     a motion on a step, as a trajectory's play could.
+  4. What a script moves, and the panel. A script that sets a joint's setpoint fights the slide's
+     `joints:`, the panel's joint sliders (J) and P, which saves the pose. I'd have the `.yaml`
+     name the joints the script drives: the build refuses a slide that also sets them in
+     `joints:`, the panel's sliders for them are off with a note saying so, and `moving()` says
+     the script moves them, so the camera keeps following an anchor (features.md).
+  5. The PDF. I'd give a script `printing`, as a feature has it, and hold it to one still state
+     there, as the trajectory does; the fixed clock proposed above would make that state the same
+     in every export.
+  6. A script that throws. I'd treat it as a widget now is: the slide is shown, the script stops,
+     and the error names it and its slide (course-widgets.md, "A widget that fails").
+- From step 18's review: `lysark pdf` makes a page whose widget failed without that widget, and
+  says the PDF is made; `lysark site` runs `lysark check` first, which fails such a lecture, so a
+  published PDF never has one. The export could stop on a widget's error as it stops on a scene's
+  (scripts/export-pdf.mjs, `engine.failure`), naming the slide. Small; waits for a yes.
 
 The **framework** (M1–M7 + theme + Agilus mesh) is complete. On top of it, the
 **first real lecture** — *Baneplanlegging* (trajectory planning, AIS2105, Norwegian)
@@ -1716,8 +1781,11 @@ the author's answers to the proposals the same late morning are in v2.21.0.
 Step 17, course scenes, is built (2026-12-03 and 2026-12-04), with the declarations for
 type-checking course code ([api.md](api.md)) and the fix for a failed change of scene, and
 released as engine v2.22.0, which the course pins since 2026-12-04. The author answered step
-17's proposals the same day (lysark-v2.md section 8): what came of them lands before step 18, a
-course's widgets, then its scripts, which the author said to start. A media limit above 100 MB waits
+17's proposals the same day (lysark-v2.md section 8): what came of them is in v2.23.0. Step
+18's first part, a course's widgets ([course-widgets.md](course-widgets.md)), is built and
+released as engine v2.24.0 (2026-12-04). Its second part, `lysark check` saying when a widget
+left something behind, is next. Course and lecture scripts wait for the author's answers to the
+questions under "Proposals (not built)". A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of

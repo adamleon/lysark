@@ -19,18 +19,22 @@ const VALUES = [
   'disposeSceneGraph',
   'inLanguage',
   'loadModel',
+  'parseBinding',
+  'readField',
   'sceneColor',
   'themeColor',
   'themeFont',
 ]
 
 const TYPES = [
+  'ChannelField',
   'CompiledSlide',
   'EngineHost',
   'EngineModule',
   'Feature',
   'Features',
   'GainDefaults',
+  'ParsedBinding',
   'PidChannelOptions',
   'PidParams',
   'SceneInstance',

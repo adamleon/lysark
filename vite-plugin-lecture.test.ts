@@ -6,6 +6,7 @@ import { deckModuleCode, lectureTitle, listLectures } from './vite-plugin-lectur
 import { lecturesIn } from './scripts/lectures.mjs'
 import { useScenes } from './src/scenes/catalogue'
 import { engineScenes } from './vite-plugin-scenes'
+import { useWidgetDescriptions, widgetDescriptions } from './src/compiler/widget-descriptions'
 
 describe('deckModuleCode', () => {
   let lecture: string
@@ -83,6 +84,21 @@ describe('deckModuleCode', () => {
     for (const without of [deck('arm', '  table:\n    box: [0.4, 0.3, 0.4]\n'), deck(null, '  table:\n    box: [0.4, 0.3, 0.4]\n')]) {
       expect(without).not.toContain('widgets/plot.ts')
       expect(without).not.toContain('widgets: {')
+    }
+  })
+
+  it("imports a course's own widget's builder from the course's folder, in place of the engine's of its type (docs/course-widgets.md)", () => {
+    const before = widgetDescriptions()
+    const plot = before.find((d) => d.type === 'plot')!
+    useWidgetDescriptions([...before.filter((d) => d !== plot), { ...plot, path: 'lysark/widgets/plot.yaml', course: true }])
+    try {
+      writeFileSync(join(lecture, 'slides.md'), '---\nscene: arm\nwidgets:\n  - { type: plot, bind: joint1 }\n---\n# x\n')
+      const code = deckModuleCode(ENGINE, lecture, '/course')
+      expect(code).toContain('import widget0 from "/course/lysark/widgets/plot.ts"')
+      expect(code).not.toContain('/engine/src/overlay/widgets/plot.ts')
+      expect(code).toContain(', widgets: { "plot": widget0 }, modules: [], described: ')
+    } finally {
+      useWidgetDescriptions(before)
     }
   })
 

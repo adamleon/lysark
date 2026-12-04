@@ -4,6 +4,7 @@ import { channelNamed } from '../engine/channel-binding'
 import type { Deck } from '../engine/deck'
 import { messageOf } from '../engine/frame-loop'
 import { SlideSceneError } from '../engine/slide-engine'
+import { WidgetError } from '../overlay/overlay'
 import type { SceneObject } from '../engine/object-types'
 import type { CameraTargetSpec } from '../engine/slide-types'
 import { placeNode } from '../scene/objects'
@@ -1995,7 +1996,12 @@ window.addEventListener('hashchange', () => {
 // loop was cut short) isn't the deck's error: only VS Code hears of it, as before
 window.addEventListener('error', (e) => {
   post({ type: 'lysark:error', message: String(e.message) })
-  if (e.error !== null && e.error !== undefined) runError(messageOf(e.error), 'thrown')
+  if (e.error === null || e.error === undefined) return
+  // a widget's error says whose slide it is (src/overlay/overlay.ts): one put away as the next slide
+  // comes in, or ticked as the deck enters it, is the slide's left, which the banner no longer says
+  const engine = lysark()?.engine
+  const of = e.error instanceof WidgetError && engine ? (e.error.slide === engine.current ? engine.currentIndex : -1) : undefined
+  runError(messageOf(e.error), 'thrown', of)
 })
 // as is a promise no one waited for that failed, such as entering a slide whose feature throws as it starts
 window.addEventListener('unhandledrejection', (e) => {

@@ -39,4 +39,18 @@ describe('widget checkers', () => {
     withModules({ ...gauge, type: 'plot' })
     expect(() => allWidgetCheckers([{ ...gauge, type: 'plot' }])).toThrow("the widget type 'plot' is there twice")
   })
+
+  it("let a course's described widget take the place of the engine's or a module's of its type (docs/course-widgets.md)", () => {
+    const slider: WidgetChecker = { type: 'slider', check: () => ({ type: 'slider' }) as unknown as WidgetSpec }
+    const plot: WidgetChecker = { type: 'plot', check: () => ({ type: 'plot' }) as unknown as WidgetSpec }
+    const mine = (type: string): WidgetChecker => ({ type, check: () => ({ type, mine: true }) as unknown as WidgetSpec })
+    const types = (checkers: WidgetChecker[]) => checkers.map((checker) => checker.type)
+    // the engine's, the course's, then the modules', each type once
+    expect(types(allWidgetCheckers([slider, plot], [mine('gauge')]))).toEqual(['slider', 'plot', 'gauge', 'curve', 'path', 'toggle', 'transport', 'compare', 'jointgraph'])
+    const taken = allWidgetCheckers([slider, plot], [mine('plot'), mine('curve'), mine('slider')])
+    expect(types(taken)).toEqual(['plot', 'curve', 'slider', 'path', 'toggle', 'transport', 'compare', 'jointgraph'])
+    for (const type of ['plot', 'curve', 'slider']) expect(taken.find((checker) => checker.type === type)!.check({}, 1, { channel: () => undefined })).toEqual({ type, mine: true })
+    // two of the course's with one type are still twice
+    expect(() => allWidgetCheckers([slider], [mine('gauge'), mine('gauge')])).toThrow("the widget type 'gauge' is there twice")
+  })
 })

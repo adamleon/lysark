@@ -15,10 +15,12 @@ import type { WidgetChecker } from './widget-checkers'
 export interface WidgetDescription {
   /** the name slides write in `type:`, the file's name without .yaml */
   type: string
-  /** where the description is, from the engine's folder: the builder is beside it, as .ts */
+  /** where the description is, from the engine's folder, or the course's for a course's widget: the builder is beside it, as .ts */
   path: string
   /** the parameters, in the order the compiled widget carries them */
   params: WidgetParam[]
+  /** a course's own widget, in its `lysark/widgets/` (docs/course-widgets.md) */
+  course?: true
 }
 
 /**
@@ -93,6 +95,8 @@ export function readWidgetDescription(path: string, text: string): WidgetDescrip
       const name = isScalar(pair.key) ? pair.key.value : undefined
       if (typeof name !== 'string' || !PART.test(name)) fail(pair.key, `a parameter's name is a word of letters, digits and _ (got '${String(name)}')`)
       if (name === 'type') fail(pair.key, "'type' is the widget's type, which every widget has: a parameter can't be named so")
+      // the one name a widget's spec can't hold as its own: setting it would set the object's prototype
+      if (name === '__proto__') fail(pair.key, "a parameter can't be named '__proto__', a name JavaScript keeps for itself")
       if (params.some((p) => p.name === name)) fail(pair.key, `the parameter '${name as string}' is named twice`)
       params.push(readParam(name as string, pair, fail))
     }
@@ -216,8 +220,10 @@ export function describedChecker(description: WidgetDescription): WidgetChecker 
   return {
     type,
     check(raw, slideNo, { channel }) {
+      // what the slide wrote, never what every object has: a parameter may be named 'constructor'
+      const given = (name: string) => (Object.hasOwn(raw, name) ? raw[name] : undefined)
       for (const param of params) {
-        const value = raw[param.name]
+        const value = given(param.name)
         const missing = param.type === 'channel' || param.type === 'text' ? typeof value !== 'string' || value.length === 0 : value === undefined
         if (param.required && missing) throw new Error(`slides: widget on slide ${slideNo} is missing '${param.name}'`)
       }
@@ -226,7 +232,7 @@ export function describedChecker(description: WidgetDescription): WidgetChecker 
       }
       const spec: Record<string, unknown> = { type }
       for (const param of params) {
-        const value = raw[param.name]
+        const value = given(param.name)
         if (value === undefined) {
           if (param.default !== undefined) spec[param.name] = param.default
           continue

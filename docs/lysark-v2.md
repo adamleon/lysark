@@ -751,6 +751,21 @@ found, on the author's "Tag and push as you feel". A minor tag: `lysark/api` add
 and `Features`' `moving()`, and the package's exports give TypeScript the API's declarations (`types/`) and add
 `tsconfig.course.json`; the extension stays 0.4.4.
 
+- 18, its first part (2026-12-04): a course's own widgets, `lysark/widgets/<name>.ts` with a
+  `.yaml` beside it that describes it as plot's does. One with the type of an engine widget
+  (plot, the slider or one of robotics' six) takes its place, with a warning in the build. A
+  widget whose builder, `onFrame` or `dispose()` throws no longer takes its slide or the other
+  widgets with it, and the error names it; the files its code brings are held to a scene's
+  rules. The test course's `gauge` shows the cart's place, which engine CI checks:
+  [course-widgets.md](course-widgets.md). Its second part, `lysark check` on what a widget
+  leaves, is next; course and lecture scripts wait for the author's answers to the questions in
+  handover.md, "Proposals (not built)".
+
+Released as engine v2.24.0 (2026-12-04), step 18's first part with what its two reviews found, on
+the author's "Tag and push as you feel". A minor tag: `lysark/api` adds `parseBinding` and
+`readField` with their types, `WidgetBuilder` takes any spec with a `type`, and
+`WidgetBuilders.add` takes `replace`; the extension stays 0.4.4.
+
 ## 7. Postponed
 
 Each item waits until a real lecture needs it. Details are in the archived review notes, except

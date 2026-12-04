@@ -34,9 +34,15 @@ export function moduleWidgetCheckers(): WidgetChecker[] {
   return moduleCheckers
 }
 
-/** every checker: the engine's, then the modules'. A type given twice is an error */
-export function allWidgetCheckers(engine: WidgetChecker[]): WidgetChecker[] {
-  const checkers = [...engine, ...moduleCheckers]
+/**
+ * every checker: the engine's, the course's (its described widgets,
+ * docs/course-widgets.md), then the modules'. A course's checker takes the
+ * place of the engine's or a module's of its type, as its widget does
+ * (mergeWidgets, vite-plugin-scenes.ts). A type given twice otherwise is an error
+ */
+export function allWidgetCheckers(engine: WidgetChecker[], course: WidgetChecker[] = []): WidgetChecker[] {
+  const taken = new Set(course.map((checker) => checker.type))
+  const checkers = [...engine.filter((checker) => !taken.has(checker.type)), ...course, ...moduleCheckers.filter((checker) => !taken.has(checker.type))]
   const types: string[] = []
   for (const checker of checkers) {
     if (types.includes(checker.type)) throw new Error(`the widget type '${checker.type}' is there twice`)

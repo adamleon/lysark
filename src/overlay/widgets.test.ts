@@ -30,4 +30,15 @@ describe('WidgetBuilders', () => {
     expect(widgets.build({ type: 'plot', bind: 'x' })).toBeNull()
     expect(error).toHaveBeenCalledWith("widget 'plot': this lecture file has nothing that builds it")
   })
+
+  it("lets a course's widget take the place of the engine's or a module's of its type (docs/course-widgets.md)", () => {
+    const widgets = new WidgetBuilders({ scene: () => null, wake: () => undefined })
+    const el = {} as HTMLElement
+    widgets.add('slider', () => null)
+    widgets.add('curve', () => null)
+    widgets.add('curve', () => ({ el }), true)
+    widgets.add('gauge' as WidgetSpec['type'], () => ({ el }), true)
+    expect(widgets.build({ type: 'curve' } as WidgetSpec)?.el).toBe(el)
+    expect(widgets.types).toEqual(['slider', 'curve', 'gauge'])
+  })
 })

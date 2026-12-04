@@ -6,8 +6,10 @@ import { parseAst } from 'vite'
 import { binaryStl, glb, jpeg, UNIT_CUBE } from './src/scene/model-test-files.js'
 import { compileLecture } from './src/compiler/compile-slides'
 import { sceneDescription, sceneNames, useScenes } from './src/scenes/catalogue'
+import { useWidgetDescriptions } from './src/compiler/widget-descriptions'
 import {
   COURSE_SCENE_FOLDER,
+  COURSE_WIDGET_FOLDER,
   ENGINE_MODULES,
   MODULES_COMPILE,
   MODULES_EDITOR,
@@ -16,12 +18,15 @@ import {
   SCENES_MODULE,
   WIDGETS_MODULE,
   courseScenes,
+  courseWidgets,
+  engineCodeWidgetTypes,
   engineModuleCompiles,
   engineModuleEditors,
   engineModuleRuntimes,
   engineScenes,
   engineWidgets,
   mergeScenes,
+  mergeWidgets,
   modulesUsedBy,
   sceneCodePath,
   sceneCodeProblem,
@@ -684,6 +689,226 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
       useScenes(engineScenes(ENGINE))
     }
   })
+})
+
+describe("a course's own widgets (docs/course-widgets.md)", () => {
+  const temp: string[] = []
+  afterAll(() => temp.forEach((dir) => rmSync(dir, { recursive: true, force: true })))
+  /** a course whose lysark/widgets has these files */
+  const course = (files: Record<string, string>) => {
+    const root = mkdtempSync(join(tmpdir(), 'lysark-course-'))
+    temp.push(root)
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(join(root, COURSE_WIDGET_FOLDER, path, '..'), { recursive: true })
+      writeFileSync(join(root, COURSE_WIDGET_FOLDER, path), text)
+    }
+    return root
+  }
+  const METER = 'params:\n  bind: { type: channel, required: true }\n'
+  /** the build's compiles, the scenes and widgets as before the plugin made in the test */
+  const reset = () => {
+    useScenes(engineScenes(ENGINE))
+    useWidgetDescriptions(engineWidgets(ENGINE))
+  }
+
+  it("are read from the course's lysark/widgets, by path from the course, and marked as the course's", () => {
+    expect(courseWidgets(TEST_COURSE)).toEqual([
+      {
+        type: 'gauge',
+        path: 'lysark/widgets/gauge.yaml',
+        params: [
+          { name: 'bind', type: 'channel', fields: ['measured', 'setpoint', 'error'], required: true },
+          { name: 'range', type: 'range', required: true },
+          { name: 'label', type: 'text' },
+        ],
+        course: true,
+      },
+    ])
+    expect(courseWidgets(join(TEST_COURSE, 'lectures'))).toEqual([])
+    expect(courseWidgets(ENGINE)).toEqual([])
+  })
+
+  it("hold to the rules of the course's scenes: each .ts a widget, its description beside it", () => {
+    expect(() => courseWidgets(course({ 'meter.ts': '' }))).toThrow(
+      'lysark/widgets/meter.ts has no meter.yaml beside it: each .ts in lysark/widgets is a widget, and its description says what slides ' +
+        'may write in it (docs/course-widgets.md). Code the widgets share goes in a folder inside lysark/widgets.',
+    )
+    expect(() => courseWidgets(course({ 'meter.yaml': METER }))).toThrow(
+      "lysark/widgets/meter.yaml has no meter.ts beside it: a widget's code is beside its description (docs/course-widgets.md)",
+    )
+    expect(() => courseWidgets(course({ 'meter.TS': '', 'meter.yaml': METER }))).toThrow(
+      "lysark/widgets/meter.TS: a widget's code ends in .ts, in lower case (docs/course-widgets.md)",
+    )
+    // code they share in a folder, and a .d.ts, aren't widgets
+    expect(courseWidgets(course({ 'meter.ts': '', 'meter.yaml': METER, 'shared/draw.ts': '', 'files.d.ts': '' })).map((d) => d.type)).toEqual(['meter'])
+    // a description's own mistake, with its line, by its path from the course
+    expect(() => courseWidgets(course({ 'meter.ts': '', 'meter.yaml': 'params:\n  bind: { type: chanel }\n' }))).toThrow(
+      /^lysark\/widgets\/meter\.yaml, line 2: /,
+    )
+  })
+
+  it('take the place of an engine widget of their type, described or checked by code, which the build warns about', () => {
+    const mine = (type: string) => ({ type, path: `lysark/widgets/${type}.yaml`, params: [], course: true as const })
+    expect(engineCodeWidgetTypes()).toEqual(['slider', 'curve', 'path', 'toggle', 'transport', 'compare', 'jointgraph'])
+    const { widgets, replaced } = mergeWidgets(engineWidgets(ENGINE), [mine('curve'), mine('gauge'), mine('plot'), mine('slider')])
+    expect(widgets.map((d) => d.path)).toEqual(['lysark/widgets/curve.yaml', 'lysark/widgets/gauge.yaml', 'lysark/widgets/plot.yaml', 'lysark/widgets/slider.yaml'])
+    expect(replaced).toEqual(['plot', 'slider', 'curve'])
+
+    const root = course({ 'curve.ts': '', 'curve.yaml': METER, 'plot.ts': '', 'plot.yml': METER })
+    const plugin = scenesPlugin({ engineRoot: ENGINE, courseRoot: root })
+    try {
+      const warn = vi.fn()
+      ;(plugin.configResolved as (config: unknown) => void)({ logger: { warn } })
+      expect(warn.mock.calls).toEqual([
+        ["lysark/widgets/plot.yml takes the place of the engine's widget 'plot': slides with a 'plot' widget get the course's (docs/course-widgets.md)"],
+        ["lysark/widgets/curve.yaml takes the place of the engine's widget 'curve': slides with a 'curve' widget get the course's (docs/course-widgets.md)"],
+      ])
+      // the editor runtime gets the course's builders, from its folder
+      const load = plugin.load as (id: string) => string
+      const at = (name: string) => JSON.stringify(slash(join(root, 'lysark', 'widgets', name)))
+      expect(load(`\0${WIDGETS_MODULE}`)).toBe(`import widget0 from ${at('curve.ts')}\nimport widget1 from ${at('plot.ts')}\nexport const widgets = { "curve": widget0, "plot": widget1 }`)
+      // the build's compiles check a curve by the course's description, not robotics', and a lecture with one carries no robotics
+      const { slides } = compileLecture('---\nscene: arm\nwidgets:\n  - type: curve\n    bind: joint1\n---\n')
+      expect(slides[0].widgets).toEqual([{ type: 'curve', bind: 'joint1' }])
+      expect(modulesUsedBy(slides)).toEqual([])
+      expect(() => compileLecture('---\nscene: arm\nwidgets:\n  - type: curve\n    bind: joint1\n    profile: cubic\n---\n')).toThrow(
+        "slides: slide 1 curve widget has unknown key 'profile'",
+      )
+      // robotics' other widgets are its own still
+      expect(modulesUsedBy(compileLecture('---\nscene: arm\nwidgets:\n  - type: jointgraph\n---\n').slides)).toEqual([ENGINE_MODULES[0]])
+    } finally {
+      reset()
+    }
+    // the slider's check is code, and a course's slider is checked by its description instead
+    const slider = scenesPlugin({ engineRoot: ENGINE, courseRoot: course({ 'slider.ts': '', 'slider.yaml': 'params:\n  bind: { type: channel, required: true }\n  step: { type: number }\n' }) })
+    try {
+      expect(slider.name).toBe('lysark-scenes')
+      const { slides } = compileLecture('---\nscene: arm\nwidgets:\n  - type: slider\n    bind: joint1\n    step: 0.1\n---\n')
+      expect(slides[0].widgets).toEqual([{ type: 'slider', bind: 'joint1', step: 0.1 }])
+      expect(() => compileLecture('---\nscene: arm\nwidgets:\n  - type: slider\n    bind: joint1\n    pid: { kp: 1 }\n---\n')).toThrow(
+        "slides: slide 1 slider widget has unknown key 'pid'",
+      )
+    } finally {
+      reset()
+    }
+  })
+
+  it("bring files, and are refused what a scene is, said of a widget", async () => {
+    const root = course({ 'meter.yaml': METER, 'meter.ts': "import worker from './count.ts?worker'\nexport default worker\n", 'count.ts': '' })
+    const widgets = join(root, COURSE_WIDGET_FOLDER)
+    const shown = (file: string) => slash(relative(root, file))
+    expect(sceneImportProblem(`${slash(join(widgets, 'count.ts'))}?url`, join(widgets, 'meter.ts'), shown, 'widget')).toBe(
+      "lysark/widgets/meter.ts imports lysark/widgets/count.ts as an address (?url), which is the dev server's in lysark dev and a data: URL in " +
+        'the lecture file, so the widget would run one way in dev and another in the lecture file (loadModel reads only a data: URL): ' +
+        'import it with ?inline (its bytes, as a data: URL, for a model or an image) or ?raw (its text) (docs/course-widgets.md, "Files a widget brings")',
+    )
+    expect(sceneCodeProblem(parseAst('new Worker("x.js")') as never, 'widget')).toBe(
+      "starts a worker (new Worker), which loads its code from a file of its own, and a lecture file opened from disk can't start one: a widget's code runs in the page",
+    )
+    // and in a build, the widget's file as the lecture imports it
+    const { build } = await import('vite')
+    const out = await build({
+      configFile: false,
+      root,
+      cacheDir: join(root, '.vite'),
+      logLevel: 'silent',
+      plugins: [sceneFilesPlugin({ courseRoot: root })],
+      build: { write: false, minify: false, lib: { entry: join(widgets, 'meter.ts'), formats: ['es'], fileName: 'out' } },
+    }).then(
+      () => null,
+      (thrown: Error) => thrown.message,
+    )
+    expect(out).toContain(
+      "lysark/widgets/meter.ts imports lysark/widgets/count.ts as a worker, which a lecture file opened from disk can't start: a widget's code runs in the page (docs/course-widgets.md, \"Files a widget brings\")",
+    )
+  })
+
+  /** the error a build of `entry` in the course gives, or null */
+  const buildError = async (root: string, entry: string) => {
+    const { build } = await import('vite')
+    return build({
+      configFile: false,
+      root,
+      cacheDir: join(root, '.vite'),
+      logLevel: 'silent',
+      plugins: [sceneFilesPlugin({ courseRoot: root })],
+      build: { write: false, minify: false, lib: { entry, formats: ['es'], fileName: 'out' } },
+    }).then(
+      () => null,
+      (thrown: Error) => thrown.message,
+    )
+  }
+
+  it('are checked though a link from elsewhere in the course leads into their folder (a junction on Windows)', async () => {
+    const root = course({ 'meter.yaml': METER, 'meter.ts': 'export default () => null\n', 'shared/count.ts': "export const start = () => new Worker('x.js')\n" })
+    const widgets = join(root, COURSE_WIDGET_FOLDER)
+    mkdirSync(join(root, 'lectures'))
+    // the link's place, longer than lysark/widgets', is a widget's as what it leads to is
+    symlinkSync(join(widgets, 'shared'), join(root, 'lectures', 'shared'), 'junction')
+    expect(await buildError(root, join(widgets, 'shared', 'count.ts'))).toMatch(
+      /shared\/count\.ts starts a worker \(new Worker\), which loads its code from a file of its own, and a lecture file opened from disk can't start one: a widget's code runs in the page/,
+    )
+    // a link inside lysark/scenes that leads into lysark/widgets (in a course of its own, as the link
+    // above would name the folder first): the code there is a widget's still, as the widget's own
+    // builder imports it
+    const other = course({
+      'meter.yaml': METER,
+      'meter.ts': "import { start } from './shared/count.ts'\nexport default start\n",
+      'shared/count.ts': "export const start = () => new Worker('x.js')\n",
+    })
+    mkdirSync(join(other, COURSE_SCENE_FOLDER))
+    symlinkSync(join(other, COURSE_WIDGET_FOLDER, 'shared'), join(other, COURSE_SCENE_FOLDER, 'wshared'), 'junction')
+    expect(await buildError(other, join(other, COURSE_WIDGET_FOLDER, 'meter.ts'))).toMatch(
+      /count\.ts starts a worker \(new Worker\).*: a widget's code runs in the page/,
+    )
+  }, 30_000)
+
+  it('are checked through such a link when the course itself is reached through one (a junction on Windows)', async () => {
+    const base = mkdtempSync(join(tmpdir(), 'lysark-jcourse-'))
+    temp.push(base)
+    const real = join(base, 'real-course')
+    const widgets = join(real, COURSE_WIDGET_FOLDER)
+    mkdirSync(join(widgets, 'shared'), { recursive: true })
+    writeFileSync(join(widgets, 'meter.yaml'), METER)
+    writeFileSync(join(widgets, 'meter.ts'), 'export default () => null\n')
+    writeFileSync(join(widgets, 'shared', 'count.ts'), "export const start = () => new Worker('x.js')\n")
+    const linked = join(base, 'jcourse')
+    symlinkSync(real, linked, 'junction')
+    // the link names the folder through the course's link; what it leads to is the real folder,
+    // which the course's lysark/widgets, as given, isn't
+    mkdirSync(join(real, 'lectures'))
+    symlinkSync(join(linked, COURSE_WIDGET_FOLDER, 'shared'), join(real, 'lectures', 'shared'), 'junction')
+    expect(await buildError(linked, join(linked, COURSE_WIDGET_FOLDER, 'shared', 'count.ts'))).toMatch(
+      /count\.ts starts a worker \(new Worker\).*: a widget's code runs in the page/,
+    )
+  }, 30_000)
+
+  // a link to a widget's or a scene's own file, elsewhere in the course: Windows only lets an
+  // administrator, or developer mode, make a link to a file, so there the test says so and stops
+  const fileLinks = (() => {
+    const dir = mkdtempSync(join(tmpdir(), 'lysark-filelink-'))
+    temp.push(dir)
+    writeFileSync(join(dir, 'a.ts'), '')
+    try {
+      symlinkSync(join(dir, 'a.ts'), join(dir, 'b.ts'), 'file')
+      return true
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EPERM') throw error
+      return false
+    }
+  })()
+  it.runIf(fileLinks)("are checked though a link to their file is elsewhere in the course, as a scene's are", async () => {
+    const worker = "export default () => new Worker('x.js')\n"
+    const root = course({ 'meter.yaml': METER, 'meter.ts': worker })
+    mkdirSync(join(root, COURSE_SCENE_FOLDER))
+    writeFileSync(join(root, COURSE_SCENE_FOLDER, 'cart.ts'), worker)
+    writeFileSync(join(root, COURSE_SCENE_FOLDER, 'cart.yaml'), 'anchors: [cart]\n')
+    mkdirSync(join(root, 'lectures'))
+    symlinkSync(join(root, COURSE_WIDGET_FOLDER, 'meter.ts'), join(root, 'lectures', 'meter.ts'), 'file')
+    symlinkSync(join(root, COURSE_SCENE_FOLDER, 'cart.ts'), join(root, 'lectures', 'cart.ts'), 'file')
+    expect(await buildError(root, join(root, COURSE_WIDGET_FOLDER, 'meter.ts'))).toMatch(/meter\.ts starts a worker \(new Worker\).*: a widget's code runs in the page/)
+    expect(await buildError(root, join(root, COURSE_SCENE_FOLDER, 'cart.ts'))).toMatch(/cart\.ts starts a worker \(new Worker\).*: a scene's code runs in the page/)
+  }, 30_000)
 })
 
 describe("the engine's described widgets", () => {

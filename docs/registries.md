@@ -51,8 +51,11 @@ the name of a field the compiler writes itself (`title`, `columns`, `effective`,
 
 A widget type has a check, which the compiler runs, and a builder, which the page runs
 ([widgets.md](widgets.md)). The checks are entries too (`src/compiler/widget-checkers.ts`):
-the slider's, then the engine's described widgets' (plot, made from `plot.yaml`), then the
-modules' (robotics' six). The builders are added in the same order (`src/overlay/widgets.ts`).
+the slider's, then the engine's described widgets' (plot, made from `plot.yaml`), then a
+course's own ([course-widgets.md](course-widgets.md)), then the modules' (robotics' six). The
+page adds the builders the slider's first, then the modules', then the deck's, plot's and the
+course's, each of the course's in the place of the one before it of its type
+(`src/overlay/widgets.ts`, `src/main.ts`).
 
 ## Modules
 
@@ -112,8 +115,9 @@ the file.
 
 ## Not now
 
-- Course layouts, course widgets and course modules: steps 17 and 18 give a course's
-  `lysark/` folder the same paths (a widget's `.yaml` beside its `.ts`).
+- Course layouts and course modules. Step 17 gave a course its scenes, and step 18 its widgets
+  ([course-widgets.md](course-widgets.md)), a widget's `.yaml` beside its `.ts` in
+  `lysark/widgets/`.
 
 ## Checks
 

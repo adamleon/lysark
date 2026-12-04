@@ -8,7 +8,8 @@ import { comparable } from './vite-plugin-course'
 import { ciWarning } from './scripts/ci-note.mjs'
 import { useScenes } from './src/scenes/catalogue'
 import { useModules, type CompileModule } from './src/compiler/modules'
-import { readWidgetDescriptions, useWidgetDescriptions, type WidgetDescription } from './src/compiler/widget-descriptions'
+import { readWidgetDescriptions, useWidgetDescriptions, widgetDescriptions, type WidgetDescription } from './src/compiler/widget-descriptions'
+import { ENGINE_CODE_WIDGET_TYPES } from './src/compiler/compile-slides'
 import type { CompiledSlide } from './src/engine/slide-types'
 import robotics from './src/robotics/compile'
 
@@ -41,9 +42,11 @@ import robotics from './src/robotics/compile'
  * runtime. A lecture's own file imports the page halves itself
  * (vite-plugin-lecture.ts).
  *
- * And the engine's described widgets (docs/widgets.md): each has its
- * description beside its builder (`src/overlay/widgets/plot.yaml` beside
- * `plot.ts`). This reads them, tells the build's compiler how to check them,
+ * And the described widgets (docs/widgets.md): each has its description
+ * beside its builder (`src/overlay/widgets/plot.yaml` beside `plot.ts`). This
+ * reads the engine's and the course's own, `lysark/widgets/`
+ * (docs/course-widgets.md), a course's in the place of the engine's of its
+ * type, tells the build's compiler how to check them,
  * and gives `virtual:lysark-widget-descriptions`, the descriptions, for the
  * editor runtime and the tests, and `virtual:lysark-widgets`, every builder by
  * type, for the editor runtime. A lecture's own file imports only the builders
@@ -98,15 +101,17 @@ function importsOf(engineRoot: string, paths: string[]): { imports: string[]; na
 /**
  * the engine modules these slides use: a slide uses a module when it has one
  * of the module's slide keys or a widget of one of its types (robotics: a
- * `trajectory:`, or a curve, a path, …). A lecture's file carries only these
- * (vite-plugin-lecture.ts)
+ * `trajectory:`, or a curve, a path, …), but for a type a course's widget took
+ * (docs/course-widgets.md), which is the course's. A lecture's file carries
+ * only these (vite-plugin-lecture.ts)
  */
 export function modulesUsedBy(slides: readonly CompiledSlide[]): (typeof ENGINE_MODULES)[number][] {
+  const taken = new Set(widgetDescriptions().flatMap((description) => (description.course ? [description.type] : [])))
   return ENGINE_MODULES.filter(({ compile }) =>
     slides.some(
       (slide) =>
         (compile.slideKeys ?? []).some((key) => (slide as unknown as Record<string, unknown>)[key.name] !== undefined) ||
-        slide.widgets.some((widget) => (compile.widgets ?? []).some((checker) => checker.type === widget.type)),
+        slide.widgets.some((widget) => !taken.has(widget.type) && (compile.widgets ?? []).some((checker) => checker.type === widget.type)),
     ),
   )
 }
@@ -142,18 +147,29 @@ export function engineScenes(engineRoot: string): SceneDescription[] {
   return readSceneDescriptions(engineSceneFiles(engineRoot))
 }
 
+/** a course's own widgets, from its folder: each `<name>.ts` there with its `<name>.yaml` (docs/course-widgets.md) */
+export const COURSE_WIDGET_FOLDER = 'lysark/widgets'
+
+/** a folder of a course's code: what each `.ts` directly in it is, and what its description says */
+const COURSE_FOLDERS = {
+  [COURSE_SCENE_FOLDER]: { what: 'scene', says: 'what slides can name in it', doc: 'docs/course-scenes.md' },
+  [COURSE_WIDGET_FOLDER]: { what: 'widget', says: 'what slides may write in it', doc: 'docs/course-widgets.md' },
+} as const
+
 /**
- * a course's own scenes, from their descriptions in `lysark/scenes/`, checked;
- * none without the folder. Every `.ts` directly in it is a scene, and has its
- * description beside it, as each description has its code: code the scenes
- * share goes in a folder of its own inside it
+ * the descriptions' text in one of a course's code folders (lysark/scenes,
+ * lysark/widgets), by path from the course's folder; none without the folder.
+ * Every `.ts` directly in it is one (a scene, a widget), and has its
+ * description beside it, as each description has its code: code they share
+ * goes in a folder of its own inside it
  */
-export function courseScenes(courseRoot: string): SceneDescription[] {
-  const dir = join(courseRoot, COURSE_SCENE_FOLDER)
-  if (!existsSync(dir)) return []
+function courseFolderDescriptions(courseRoot: string, folder: keyof typeof COURSE_FOLDERS): Record<string, string> {
+  const { what, says, doc } = COURSE_FOLDERS[folder]
+  const dir = join(courseRoot, folder)
+  if (!existsSync(dir)) return {}
   // the files directly in it, a link counting as what it links to, as reading it and Vite's import
   // do (one that links to nothing, or one of a loop of links, ELOOP, is missing). A folder is never
-  // a scene, whatever its name: it has code the scenes share
+  // one, whatever its name: it has code they share
   const isFile = (path: string) => {
     try {
       return statSync(path).isFile()
@@ -166,29 +182,47 @@ export function courseScenes(courseRoot: string): SceneDescription[] {
     .sort()
   const stem = (name: string) => name.replace(/\.(ya?ml|ts)$/i, '')
   const yaml = files.filter((name) => /\.ya?ml$/i.test(name))
-  // a scene's code is imported as `<name>.ts` (sceneCodePath), which on Linux isn't cart.TS
+  // its code is imported as `<name>.ts` (sceneCodePath, widgetCodePath), which on Linux isn't cart.TS
   const upper = files.find((name) => /\.ts$/i.test(name) && !/\.ts$/.test(name))
   if (upper) {
-    throw new Error(`${COURSE_SCENE_FOLDER}/${upper}: a scene's code ends in .ts, in lower case (docs/course-scenes.md)`)
+    throw new Error(`${folder}/${upper}: a ${what}'s code ends in .ts, in lower case (${doc})`)
   }
-  // a .d.ts says what a module is (a `?raw` import's, say), and isn't a scene
+  // a .d.ts says what a module is (a `?raw` import's, say), and isn't one
   const code = files.filter((name) => /\.ts$/.test(name) && !/\.d\.ts$/.test(name))
   for (const name of code) {
     if (!yaml.some((other) => stem(other) === stem(name))) {
       throw new Error(
-        `${COURSE_SCENE_FOLDER}/${name} has no ${stem(name)}.yaml beside it: each .ts in ${COURSE_SCENE_FOLDER} is a scene, and its ` +
-          `description says what slides can name in it (docs/course-scenes.md). Code the scenes share goes in a folder inside ${COURSE_SCENE_FOLDER}.`,
+        `${folder}/${name} has no ${stem(name)}.yaml beside it: each .ts in ${folder} is a ${what}, and its ` +
+          `description says ${says} (${doc}). Code the ${what}s share goes in a folder inside ${folder}.`,
       )
     }
   }
   for (const name of yaml) {
     if (!code.some((other) => stem(other) === stem(name))) {
-      throw new Error(`${COURSE_SCENE_FOLDER}/${name} has no ${stem(name)}.ts beside it: a scene's code is beside its description (docs/course-scenes.md)`)
+      throw new Error(`${folder}/${name} has no ${stem(name)}.ts beside it: a ${what}'s code is beside its description (${doc})`)
     }
   }
   // the descriptions just checked, and no others
-  const texts = Object.fromEntries(yaml.map((name) => [`${COURSE_SCENE_FOLDER}/${name}`, readFileSync(join(dir, name), 'utf8')]))
-  return readSceneDescriptions(texts).map((description) => ({ ...description, course: true }))
+  return Object.fromEntries(yaml.map((name) => [`${folder}/${name}`, readFileSync(join(dir, name), 'utf8')]))
+}
+
+/**
+ * a course's own scenes, from their descriptions in `lysark/scenes/`, checked;
+ * none without the folder. Every `.ts` directly in it is a scene, and has its
+ * description beside it, as each description has its code: code the scenes
+ * share goes in a folder of its own inside it
+ */
+export function courseScenes(courseRoot: string): SceneDescription[] {
+  return readSceneDescriptions(courseFolderDescriptions(courseRoot, COURSE_SCENE_FOLDER)).map((description) => ({ ...description, course: true }))
+}
+
+/**
+ * a course's own widgets, from their descriptions in `lysark/widgets/`,
+ * checked; none without the folder. As a course's scenes: every `.ts` directly
+ * in it is a widget's builder, with its description beside it
+ */
+export function courseWidgets(courseRoot: string): WidgetDescription[] {
+  return readWidgetDescriptions(courseFolderDescriptions(courseRoot, COURSE_WIDGET_FOLDER)).map((description) => ({ ...description, course: true }))
 }
 
 /**
@@ -214,9 +248,40 @@ export function engineWidgets(engineRoot: string): WidgetDescription[] {
   return readWidgetDescriptions(yamlFiles(engineRoot, ENGINE_WIDGET_FOLDERS))
 }
 
-/** a described widget's builder, beside its description, by path from the engine's folder */
-export function widgetBuilderPath(description: WidgetDescription): string {
-  return description.path.replace(/\.ya?ml$/i, '.ts')
+/**
+ * the widget types whose check is code: the engine's slider, and each engine
+ * module's (robotics' six). A course's widget of one of these types takes its
+ * place too (mergeWidgets)
+ */
+export function engineCodeWidgetTypes(): string[] {
+  return [...ENGINE_CODE_WIDGET_TYPES, ...ENGINE_MODULES.flatMap(({ compile }) => (compile.widgets ?? []).map((checker) => checker.type))]
+}
+
+/**
+ * the engine's described widgets and the course's: a course's widget with the
+ * type of one of the engine's takes its place, as a course's scene does
+ * (mergeScenes), so an engine update that adds a widget type never changes a
+ * course's lectures. That holds for a type whose check is code (`codeTypes`,
+ * engineCodeWidgetTypes) too: the compiler and the page drop the engine's
+ * check and builder for it (compile-slides.ts, main.ts). `replaced` are those
+ * types, which the build warns about
+ */
+export function mergeWidgets(
+  engine: WidgetDescription[],
+  course: WidgetDescription[],
+  codeTypes: readonly string[] = engineCodeWidgetTypes(),
+): { widgets: WidgetDescription[]; replaced: string[] } {
+  const types = new Set(course.map((description) => description.type))
+  const engineTypes = [...engine.map((description) => description.type), ...codeTypes]
+  return {
+    widgets: [...engine.filter((description) => !types.has(description.type)), ...course],
+    replaced: engineTypes.filter((type) => types.has(type)),
+  }
+}
+
+/** where a described widget's builder is, a path from the disk's root, for an import: beside its description, in the engine's folder or the course's */
+export function widgetCodePath(description: WidgetDescription, { engineRoot, courseRoot }: { engineRoot: string; courseRoot: string }): string {
+  return normalizePath(join(description.course ? courseRoot : engineRoot, description.path.replace(/\.ya?ml$/i, '.ts')))
 }
 
 /** code a scene imports as code, with no checks: its own modules, the API, three.js's addons */
@@ -226,6 +291,12 @@ const CODE = /\.[mc]?[jt]sx?$/i
 const NETWORK = /^([a-z][a-z\d+.-]*:)?\/\//i
 
 const SEE = '(docs/course-scenes.md, "Files a scene brings")'
+
+/** whose code a course's file is: a scene's (lysark/scenes) or a widget's (lysark/widgets), and the code either imports */
+export type CodeKind = 'scene' | 'widget'
+
+/** where a message about a file a course's code brings points */
+const see = (kind: CodeKind) => (kind === 'widget' ? '(docs/course-widgets.md, "Files a widget brings")' : SEE)
 
 /**
  * What is wrong with a file a course's scene imports, or null
@@ -240,9 +311,10 @@ const SEE = '(docs/course-scenes.md, "Files a scene brings")'
  * not as a worker, which a lecture file opened from disk can't start; and not
  * as a stylesheet, whose rules would hold on every slide. `resolved` is the import as Vite resolved it, a path with its
  * query; `importer` the scene's file that imports it, both absolute; `shown`
- * names a file as the course has it, from its folder.
+ * names a file as the course has it, from its folder. A widget's code brings
+ * files the same way (`kind`, docs/course-widgets.md).
  */
-export function sceneImportProblem(resolved: string, importer: string, shown: (file: string) => string): string | null {
+export function sceneImportProblem(resolved: string, importer: string, shown: (file: string) => string, kind: CodeKind = 'scene'): string | null {
   // a module of Vite's own, or of a plugin's
   if (resolved.startsWith('\0')) return null
   const [path, query = ''] = resolved.split('?')
@@ -250,34 +322,34 @@ export function sceneImportProblem(resolved: string, importer: string, shown: (f
   const imports = `${shown(importer)} imports ${shown(path)}`
   const how = 'import it with ?inline (its bytes, as a data: URL, for a model or an image) or ?raw (its text)'
   if (asked.has('worker') || asked.has('sharedworker')) {
-    return `${imports} as a worker, which a lecture file opened from disk can't start: a scene's code runs in the page ${SEE}`
+    return `${imports} as a worker, which a lecture file opened from disk can't start: a ${kind}'s code runs in the page ${see(kind)}`
   }
   if (asked.has('url')) {
     return (
       `${imports} as an address (?url), which is the dev server's in lysark dev and a data: URL in the lecture file, so the ` +
-      `scene would run one way in dev and another in the lecture file (loadModel reads only a data: URL): ${how} ${SEE}`
+      `${kind} would run one way in dev and another in the lecture file (loadModel reads only a data: URL): ${how} ${see(kind)}`
     )
   }
   const brought = asked.has('raw') || asked.has('inline')
   if (asked.has('raw') && modelFormat(path)) {
-    return `${imports} as text (?raw): a model is brought as its bytes, with ?inline, and read with loadModel ${SEE}`
+    return `${imports} as text (?raw): a model is brought as its bytes, with ?inline, and read with loadModel ${see(kind)}`
   }
   if (!brought && CODE.test(path)) return null
   if (!brought && /\.css$/i.test(path)) {
     return (
-      `${imports}, a stylesheet, whose rules would hold on every slide of the lecture, not only the scene's, and whose files ` +
-      `no check sees: a course's own styles go in lysark/custom.css (docs/course-files.md), or a scene sets its elements' style itself`
+      `${imports}, a stylesheet, whose rules would hold on every slide of the lecture, not only the ${kind}'s, and whose files ` +
+      `no check sees: a course's own styles go in lysark/custom.css (docs/course-files.md), or a ${kind} sets its elements' style itself`
     )
   }
   if (!brought && !/\.json$/i.test(path)) {
     return (
       `${imports}, which isn't code, without ?inline or ?raw: Vite makes such a file the dev server's address in lysark dev ` +
-      `and a data: URL in the lecture file, or doesn't read it at all: ${how} ${SEE}`
+      `and a data: URL in the lecture file, or doesn't read it at all: ${how} ${see(kind)}`
     )
   }
   const bytes = statSync(path).size
   if (bytes > MODEL_MAX_BYTES) {
-    return `${imports}, which is ${megabytes(bytes)} MB: a file a scene brings may be at most ${MODEL_MAX_BYTES / 1e6} MB, as a scene file's model ${SEE}`
+    return `${imports}, which is ${megabytes(bytes)} MB: a file a ${kind} brings may be at most ${MODEL_MAX_BYTES / 1e6} MB, as a scene file's model ${see(kind)}`
   }
   // Vite reads it as UTF-8, which would break a binary file's bytes, and text in another
   // encoding: UTF-16, as Windows PowerShell 5.1's > and Out-File write, or Windows-1252
@@ -290,7 +362,7 @@ export function sceneImportProblem(resolved: string, importer: string, shown: (f
       return (
         `${imports} as text (?raw), but it ${utf16 ? 'is UTF-16 text (as Windows PowerShell writes it)' : "isn't UTF-8"}, ` +
         `and Vite reads ?raw as UTF-8: save a text file (a URDF, an OBJ, an SVG) as UTF-8, or bring a binary file with ?inline ` +
-        `and take its bytes from the data: URL ${SEE}`
+        `and take its bytes from the data: URL ${see(kind)}`
       )
     }
   }
@@ -354,7 +426,7 @@ function memberName(node: Node): string | undefined {
  * network, which lysark dev loads, needs the network. Each is said as what
  * follows the file's name.
  */
-export function sceneCodeProblem(program: Node): string | null {
+export function sceneCodeProblem(program: Node, kind: CodeKind = 'scene'): string | null {
   const how = 'import the file with ?inline (its bytes, as a data: URL) or ?raw (its text)'
   const bound = boundNames(program)
   // the page's own: a Worker the file names itself (a class, an import) is its own, and so is a self it declares
@@ -374,7 +446,7 @@ export function sceneCodeProblem(program: Node): string | null {
             ? memberName(callee)
             : undefined
       if (name === 'Worker' || name === 'SharedWorker') {
-        return `starts a worker (new ${name}), which loads its code from a file of its own, and a lecture file opened from disk can't start one: a scene's code runs in the page`
+        return `starts a worker (new ${name}), which loads its code from a file of its own, and a lecture file opened from disk can't start one: a ${kind}'s code runs in the page`
       }
     }
     if (node.type === 'ImportExpression') {
@@ -418,7 +490,8 @@ export function sceneCodeProblem(program: Node): string | null {
 export function scenesPlugin({ engineRoot, courseRoot = engineRoot }: { engineRoot: string; courseRoot?: string }): Plugin {
   const { scenes: descriptions, replaced } = mergeScenes(engineScenes(engineRoot), courseScenes(courseRoot))
   const roots = { engineRoot, courseRoot }
-  const widgets = engineWidgets(engineRoot)
+  // the engine's described widgets and the course's own (docs/course-widgets.md)
+  const { widgets, replaced: replacedWidgets } = mergeWidgets(engineWidgets(engineRoot), courseWidgets(courseRoot))
   // the build's own compiles ask the catalogue from now on (vite-plugin-slides.ts, vite-plugin-lecture.ts),
   // and know the described widgets and the modules' slide keys and widgets
   useScenes(descriptions)
@@ -438,6 +511,13 @@ export function scenesPlugin({ engineRoot, courseRoot = engineRoot }: { engineRo
         config.logger.warn(text)
         ciWarning(`the course's scene '${name}'`, text)
       }
+      // and a course's widget in the place of an engine widget type, described (plot) or checked by code (slider, robotics' six)
+      for (const type of replacedWidgets) {
+        const path = widgets.find((description) => description.type === type)!.path
+        const text = `${path} takes the place of the engine's widget '${type}': slides with a '${type}' widget get the course's (docs/course-widgets.md)`
+        config.logger.warn(text)
+        ciWarning(`the course's widget '${type}'`, text)
+      }
     },
 
     resolveId(id) {
@@ -449,7 +529,7 @@ export function scenesPlugin({ engineRoot, courseRoot = engineRoot }: { engineRo
       if (id === resolved(DESCRIPTIONS_MODULE)) return `export const descriptions = ${JSON.stringify(descriptions)}`
       if (id === resolved(WIDGET_DESCRIPTIONS_MODULE)) return `export const descriptions = ${JSON.stringify(widgets)}`
       if (id === resolved(WIDGETS_MODULE)) {
-        const builder = (d: WidgetDescription) => JSON.stringify(normalizePath(join(engineRoot, widgetBuilderPath(d))))
+        const builder = (d: WidgetDescription) => JSON.stringify(widgetCodePath(d, roots))
         return [
           ...widgets.map((d, i) => `import widget${i} from ${builder(d)}`),
           `export const widgets = { ${widgets.map((d, i) => `${JSON.stringify(d.type)}: widget${i}`).join(', ')} }`,
@@ -478,8 +558,8 @@ export function scenesPlugin({ engineRoot, courseRoot = engineRoot }: { engineRo
       // once, so start the dev server afresh. A change in a scene's code is Vite's
       // own: the page loads again
       const folders = [...ENGINE_SCENE_FOLDERS, ...ENGINE_WIDGET_FOLDERS].map((folder) => join(engineRoot, folder))
-      const course = join(courseRoot, COURSE_SCENE_FOLDER)
-      for (const folder of [...folders, course]) server.watcher.add(normalizePath(folder))
+      const courseFolders = [COURSE_SCENE_FOLDER, COURSE_WIDGET_FOLDER].map((folder) => join(courseRoot, folder))
+      for (const folder of [...folders, ...courseFolders]) server.watcher.add(normalizePath(folder))
       const inside = (path: string, folder: string) => path.startsWith(`${comparable(folder)}/`)
       const changed = (event: string, file: string) => {
         // a file, not a folder (addDir, unlinkDir), even one named like a description
@@ -487,9 +567,9 @@ export function scenesPlugin({ engineRoot, courseRoot = engineRoot }: { engineRo
         const path = comparable(file)
         const yaml = /\.ya?ml$/i.test(path)
         const engine = yaml && folders.some((folder) => inside(path, folder))
-        // directly in lysark/scenes: a description, or a scene's code coming or going (a cart.TS
-        // too, which courseScenes then says must be cart.ts)
-        const own = inside(path, course) && !path.slice(comparable(course).length + 1).includes('/')
+        // directly in lysark/scenes or lysark/widgets: a description, or a scene's or widget's code
+        // coming or going (a cart.TS too, which courseScenes then says must be cart.ts)
+        const own = courseFolders.some((course) => inside(path, course) && !path.slice(comparable(course).length + 1).includes('/'))
         const code = /\.ts$/i.test(path) && !/\.d\.ts$/i.test(path)
         const ours = own && (yaml || (event !== 'change' && code))
         if (engine || ours) void server.restart()
@@ -503,23 +583,26 @@ export function scenesPlugin({ engineRoot, courseRoot = engineRoot }: { engineRo
 interface Place {
   id: string
   path: string
-  /** in lysark/scenes, whose code is a scene's */
-  scenes: boolean
+  /** in lysark/scenes, whose code is a scene's, or lysark/widgets, a widget's */
+  kind?: CodeKind
   /** a file, not a folder */
   file: boolean
 }
 
 /**
- * Where a course's code is: its folder, `lysark/scenes/`, and each link in
- * the course at any depth (but in node_modules or a folder whose name starts
- * with a dot), each as given and as it really is. Vite's ids are real paths,
- * so a course reached through a link (a Windows junction, a short 8.3 name)
- * or a link in it, which counts as what it links to (courseScenes), would
- * otherwise match nothing. The longest first, so a file is in the place
- * nearest it.
+ * Where a course's code is: its folder, `lysark/scenes/` and
+ * `lysark/widgets/`, and each link in the course at any depth (but in
+ * node_modules or a folder whose name starts with a dot), each as given and
+ * as it really is. Vite's ids are real paths, so a course reached through a
+ * link (a Windows junction, a short 8.3 name) or a link in it, which counts as
+ * what it links to (courseScenes), would otherwise match nothing. The longest
+ * first, so a file is in the place nearest it.
  */
 function coursePlaces(courseRoot: string): Place[] {
-  const folder = comparable(join(courseRoot, COURSE_SCENE_FOLDER))
+  const folders: [string, CodeKind][] = [
+    [comparable(join(courseRoot, COURSE_SCENE_FOLDER)), 'scene'],
+    [comparable(join(courseRoot, COURSE_WIDGET_FOLDER)), 'widget'],
+  ]
   const places: Place[] = []
   const real = (path: string) => {
     try {
@@ -529,12 +612,22 @@ function coursePlaces(courseRoot: string): Place[] {
       return path
     }
   }
-  const inScenes = (path: string) => comparable(path) === folder || comparable(path).startsWith(`${folder}/`)
+  // the folders as given and as they really are, for a link's target is a real path
+  for (const [folder, kind] of [...folders]) {
+    const really = comparable(real(folder))
+    if (really !== folder) folders.push([really, kind])
+  }
+  const kindAt = (path: string) => folders.find(([folder]) => comparable(path) === folder || comparable(path).startsWith(`${folder}/`))?.[1]
+  // a link's place is whose code it is where it leads, or else where it is: a link elsewhere in the
+  // course to a widget's file, or to a folder in lysark/widgets, is a widget's, as the file is,
+  // also from inside lysark/scenes; one in lysark/widgets that leads out of both is a widget's
   const add = (path: string, file: boolean) => {
-    for (const id of new Set([comparable(path), comparable(real(path))])) places.push({ id, path: normalizePath(path), scenes: inScenes(path), file })
+    const kind = kindAt(real(path)) ?? kindAt(path)
+    for (const id of new Set([comparable(path), comparable(real(path))])) places.push({ id, path: normalizePath(path), kind, file })
   }
   add(courseRoot, false)
   add(join(courseRoot, COURSE_SCENE_FOLDER), false)
+  add(join(courseRoot, COURSE_WIDGET_FOLDER), false)
   // each folder once, by what it really is: a link back into the course, or a loop, ends
   const seen = new Set<string>()
   const walk = (dir: string) => {
@@ -586,11 +679,15 @@ const INLINE_TYPES: Record<string, string> = {
 }
 
 /**
- * The files a course's scene brings, and what its code asks for as it runs
- * (docs/course-scenes.md, "Files a scene brings"). Scene code is the code in
- * the course's `lysark/scenes/`, and the course's own code it imports,
- * wherever it is in the course (not a package, not the engine), as Vite
- * resolves a module before it resolves that module's imports.
+ * The files a course's scene or widget brings, and what its code asks for as
+ * it runs (docs/course-scenes.md, "Files a scene brings";
+ * docs/course-widgets.md, "Files a widget brings"). Scene code is the code in
+ * the course's `lysark/scenes/`, widget code that in `lysark/widgets/`, and
+ * either is the course's own code it imports too, wherever it is in the course
+ * (not a package, not the engine), as Vite resolves a module before it
+ * resolves that module's imports. Code in lysark/scenes or lysark/widgets is
+ * its folder's, whoever imports it, and the course's other code the first's
+ * to import it.
  *
  * The first plugin, before Vite's own resolver (enforce: 'pre'), which would
  * otherwise answer a relative import first: each import of scene code is
@@ -614,11 +711,12 @@ export function sceneFilesPlugin({ courseRoot }: { courseRoot: string }): Plugin
     const path = place ? place.path + (normal.length === id.length ? normal : id).slice(place.id.length) : normal
     return normalizePath(relative(courseRoot, path))
   }
-  /** the course's own code that scene code imports, by id */
-  const reached = new Set<string>()
-  const sceneCode = (file: string) => {
+  /** the course's own code outside lysark/scenes and lysark/widgets that scene or widget code imports, by id, with whose it counts as: the first to import it */
+  const reached = new Map<string, CodeKind>()
+  /** whose code a file is, a scene's or a widget's (in their folders, or imported by their code), or undefined: none of the course's checks */
+  const codeKind = (file: string): CodeKind | undefined => {
     const id = comparable(file)
-    return at(id)?.scenes === true || reached.has(id)
+    return at(id)?.kind ?? reached.get(id)
   }
   const ownCode = (file: string) => {
     const id = comparable(file)
@@ -648,15 +746,16 @@ export function sceneFilesPlugin({ courseRoot }: { courseRoot: string }): Plugin
    * again either (configureServer, below)
    */
   const tried = new Set<string>()
-  /** what is wrong with a file scene code brings with ?inline, as it is now: sceneImportProblem's, and a model's as a scene file's */
+  /** what is wrong with a file scene or widget code brings with ?inline, as it is now: sceneImportProblem's, and a model's as a scene file's */
   const inlineProblem = async (path: string, from: string) => {
-    const problem = sceneImportProblem(`${path}?inline`, from, shown)
+    const kind = codeKind(from) ?? 'scene'
+    const problem = sceneImportProblem(`${path}?inline`, from, shown, kind)
     if (problem) return problem
     const format = modelFormat(path)
     if (!format) return null
     const bytes = readFileSync(path)
     const model = await checkModel(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), format, [], 'brought')
-    return model ? `${shown(from)} imports ${shown(path)}: ${model} ${SEE}` : null
+    return model ? `${shown(from)} imports ${shown(path)}: ${model} ${see(kind)}` : null
   }
 
   return [
@@ -671,20 +770,21 @@ export function sceneFilesPlugin({ courseRoot }: { courseRoot: string }): Plugin
         // dev, its ?raw module asks for the file it watches, which isn't an import of the scene's)
         const made = new URLSearchParams(query)
         if (!CODE.test(from) || made.has('raw') || made.has('inline') || made.has('url')) return null
-        if (!sceneCode(from)) return null
+        const kind = codeKind(from)
+        if (!kind) return null
         const target = await this.resolve(id, importer, { skipSelf: true })
         if (!target) return target
         if (target.external || NETWORK.test(id)) {
           return this.error(
             `${shown(from)} imports ${id}, which isn't in the lecture file (an address on the network, say), and a lecture file opened ` +
               `without a network can't load it: install the package in the course and import it by name, or bring a file with ?inline ` +
-              `or ?raw ${SEE}`,
+              `or ?raw ${see(kind)}`,
           )
         }
         // a model brought with ?inline is checked as load serves it, below
         const [path, asks = ''] = target.id.split('?')
         const asked = new URLSearchParams(asks)
-        const problem = sceneImportProblem(target.id, from, shown)
+        const problem = sceneImportProblem(target.id, from, shown, kind)
         if (problem) {
           if (asked.has('raw') || asked.has('inline')) {
             refused.add(comparable(path))
@@ -694,7 +794,7 @@ export function sceneFilesPlugin({ courseRoot }: { courseRoot: string }): Plugin
         }
         if (asked.has('raw')) raw.set(path, from)
         if (!asked.has('inline')) {
-          // the course's own code, whose imports are a scene's too, and which counts as a file it brings
+          // the course's own code, whose imports are a scene's (or a widget's) too, and which counts as a file it brings
           if (CODE.test(path) && !asked.has('raw') && ownCode(path)) {
             const bytes = statSync(path, { throwIfNoEntry: false })?.size ?? 0
             if (bytes > MODEL_MAX_BYTES) {
@@ -702,11 +802,11 @@ export function sceneFilesPlugin({ courseRoot }: { courseRoot: string }): Plugin
               refused.add(comparable(path))
               this.addWatchFile(path)
               return this.error(
-                `${shown(from)} imports ${shown(path)}, which is ${megabytes(bytes)} MB: a file of the course's a scene imports, ` +
-                  `its code too, may be at most ${MODEL_MAX_BYTES / 1e6} MB, as a scene file's model ${SEE}`,
+                `${shown(from)} imports ${shown(path)}, which is ${megabytes(bytes)} MB: a file of the course's a ${kind} imports, ` +
+                  `its code too, may be at most ${MODEL_MAX_BYTES / 1e6} MB, as a scene file's model ${see(kind)}`,
               )
             }
-            reached.add(comparable(path))
+            if (!reached.has(comparable(path))) reached.set(comparable(path), kind)
           }
           return target
         }
@@ -718,7 +818,7 @@ export function sceneFilesPlugin({ courseRoot }: { courseRoot: string }): Plugin
       async load(id) {
         if (!id.startsWith(INLINE) || !id.endsWith(INLINE_END)) return null
         const path = id.slice(INLINE.length, -INLINE_END.length)
-        // only what an import of scene code asked for: not a file anyone names in an address to lysark dev
+        // only what an import of scene or widget code asked for: not a file anyone names in an address to lysark dev
         const from = inlined.get(path)
         if (from === undefined) return null
         this.addWatchFile(path)
@@ -736,7 +836,7 @@ export function sceneFilesPlugin({ courseRoot }: { courseRoot: string }): Plugin
         const [path, query = ''] = id.split('?')
         const asked = new URLSearchParams(query)
         if (id.startsWith('\0') || !CODE.test(path) || asked.has('raw') || asked.has('inline') || asked.has('url')) return null
-        if (sceneCode(path)) tried.add(comparable(path))
+        if (codeKind(path)) tried.add(comparable(path))
         return null
       },
 
@@ -764,22 +864,23 @@ export function sceneFilesPlugin({ courseRoot }: { courseRoot: string }): Plugin
         // a file brought as text, checked again as Vite loads it again (lysark dev, after a change)
         const from = asked.has('raw') ? raw.get(path) : undefined
         if (from !== undefined) {
-          const problem = sceneImportProblem(`${path}?raw`, from, shown)
+          const problem = sceneImportProblem(`${path}?raw`, from, shown, codeKind(from) ?? 'scene')
           if (problem) this.error(problem)
           return null
         }
         if (id.startsWith('\0') || !CODE.test(path) || asked.has('raw') || asked.has('inline') || asked.has('url')) return null
-        if (!sceneCode(path)) return null
-        // the scene's own file, which the lecture imports, not scene code, and code that grew in lysark dev
+        const kind = codeKind(path)
+        if (!kind) return null
+        // the scene's (or widget's) own file, which the lecture imports, not scene code, and code that grew in lysark dev
         const bytes = statSync(path, { throwIfNoEntry: false })?.size ?? 0
         if (bytes > MODEL_MAX_BYTES) {
           this.error(
-            `${shown(path)} is ${megabytes(bytes)} MB: the course's code a scene runs, the scene's own file too, may be at most ` +
-              `${MODEL_MAX_BYTES / 1e6} MB, as a scene file's model ${SEE}`,
+            `${shown(path)} is ${megabytes(bytes)} MB: the course's code a ${kind} runs, the ${kind}'s own file too, may be at most ` +
+              `${MODEL_MAX_BYTES / 1e6} MB, as a scene file's model ${see(kind)}`,
           )
         }
-        const problem = sceneCodeProblem(this.parse(code) as unknown as Node)
-        if (problem) this.error(`${shown(path)} ${problem} ${SEE}`)
+        const problem = sceneCodeProblem(this.parse(code) as unknown as Node, kind)
+        if (problem) this.error(`${shown(path)} ${problem} ${see(kind)}`)
         return null
       },
     },

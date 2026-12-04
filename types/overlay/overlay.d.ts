@@ -14,6 +14,16 @@ export interface OverlayContext {
     createWidget(spec: WidgetSpec): WidgetHandle | null;
 }
 /**
+ * a widget's error, named by its type and when it came, the error itself its
+ * cause, with the slide the widget is on: the editor panel's banner says it
+ * only while that slide is shown, so a widget put away as the next slide comes
+ * in isn't said under the next one's number (src/editor/runtime.ts)
+ */
+export declare class WidgetError extends Error {
+    readonly slide: CompiledSlide;
+    constructor(slide: CompiledSlide, type: string, when: string, cause: unknown);
+}
+/**
  * Screen-mode overlay renderer (spec §4.2): swaps slide content with fades,
  * reveals fragments in place, and drives live widgets (plots) per frame.
  * Anchored-mode elements live in a separate AnchorLayer (projected per frame).
@@ -30,6 +40,8 @@ export declare class Overlay {
     private readonly media;
     private content;
     private live;
+    /** the slide the live widgets are on */
+    private liveSlide;
     private pendingSwap;
     /** latest requested fragment count — read at swap time, not captured, so
         reveals issued during the fade window aren't lost (rapid keypresses) */

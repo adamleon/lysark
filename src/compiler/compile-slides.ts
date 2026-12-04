@@ -12,7 +12,7 @@ import { anchorProblem, checkViewAnchors, lectureObjects, readSceneFiles, sceneA
 import { slideRanges, splitLines } from './slide-ranges'
 import { allSlideKeys, BUILT_IN_KEYS, SCENE_ONLY_BUILT_INS, type SlideKey, type SlideKeyContext } from './slide-keys'
 import { allWidgetCheckers, type WidgetChecker } from './widget-checkers'
-import { describedWidgetCheckers } from './widget-descriptions'
+import { describedWidgetCheckers, widgetDescriptions } from './widget-descriptions'
 import { isFiniteNumber, isMapping, isVec2, isVec3 } from './checks'
 import type {
   AnchoredSpec,
@@ -377,6 +377,9 @@ const ENGINE_WIDGETS: WidgetChecker[] = [
     },
   },
 ]
+
+/** the engine's widget types whose check is code (the slider's), which a course's widget can take the place of too */
+export const ENGINE_CODE_WIDGET_TYPES: readonly string[] = ENGINE_WIDGETS.map((checker) => checker.type)
 
 function validateSlider(w: Record<string, unknown>, slideNo: number): WidgetSpec {
   for (const key of Object.keys(w)) {
@@ -766,7 +769,14 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
   checkViewAnchors(scenes)
   // the keys after the built-in ones, and every key a slide may have; any other is a typo the build reports (decision 8)
   const keys = slideKeys()
-  const widgetCheckers = allWidgetCheckers([...ENGINE_WIDGETS, ...describedWidgetCheckers()])
+  // the described widgets, the engine's and the course's (docs/course-widgets.md): a course's takes the
+  // place of the engine's slider or a module's widget of its type
+  const described = describedWidgetCheckers()
+  const fromCourse = new Set(widgetDescriptions().flatMap((description) => (description.course ? [description.type] : [])))
+  const widgetCheckers = allWidgetCheckers(
+    [...ENGINE_WIDGETS, ...described.filter((checker) => !fromCourse.has(checker.type))],
+    described.filter((checker) => fromCourse.has(checker.type)),
+  )
   const keyNames = [...BUILT_IN_KEYS, ...keys.map((key) => key.name)]
   const sceneOnly = [...SCENE_ONLY_BUILT_INS, ...keys.filter((key) => key.sceneOnly).map((key) => key.name)]
   const raw = splitSlides(source, [

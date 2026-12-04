@@ -41,6 +41,7 @@ describe("a widget's description", () => {
       "src/overlay/widgets/plot.yaml, line 6: the parameter 'window' has no type 'numbr'. Did you mean 'number'?",
     )
     expect(() => read('params:\n  type: { type: text }\n')).toThrow("line 2: 'type' is the widget's type")
+    expect(() => read('params:\n  __proto__: { type: text }\n')).toThrow("line 2: a parameter can't be named '__proto__'")
     expect(() => read('params:\n  a: { type: text, unit: m }\n')).toThrow("line 2: a text parameter says type, required, default (got 'unit' on 'a')")
     expect(() => read('params:\n  a: { type: number, above: 0, atLeast: 1 }\n')).toThrow("line 2: the parameter 'a' has 'above' or 'atLeast', not both")
     expect(() => read('params:\n  a: { type: number, above: 0, default: 0 }\n')).toThrow("line 2: the default of 'a' must be a positive number")
@@ -96,5 +97,19 @@ describe("a described widget's checker", () => {
     expect(() => gauge.check({ type: 'gauge', source: 'j1', scale: [0] }, 3, none)).toThrow('slides: slide 3 gauge scale must be [min, max]')
     expect(() => gauge.check({ type: 'gauge', source: 'j1', speed: 0.5 }, 3, none)).toThrow('slides: slide 3 gauge speed must be a number of m/s, at least 1')
     expect(() => gauge.check({ type: 'gauge', source: 'j1', step: 'x' }, 3, none)).toThrow('slides: slide 3 gauge step must be a number')
+  })
+
+  it("reads what the slide wrote, never what every object has: a course's parameter may be named 'constructor' (docs/course-widgets.md)", () => {
+    const meter = describedChecker(readWidgetDescription('lysark/widgets/meter.yaml', 'params:\n  constructor: { type: text, default: hi }\n  valueOf: { type: number, required: true }\n  toString: { type: text }\n'))
+    const spec = meter.check({ type: 'meter', valueOf: 2 }, 1, none)
+    expect(spec).toEqual({ type: 'meter', constructor: 'hi', valueOf: 2 })
+    expect(Object.keys(spec)).toEqual(['type', 'constructor', 'valueOf'])
+    expect(meter.check({ type: 'meter', valueOf: 2, constructor: 'there', toString: 'x' }, 1, none)).toEqual({
+      type: 'meter',
+      constructor: 'there',
+      valueOf: 2,
+      toString: 'x',
+    })
+    expect(() => meter.check({ type: 'meter' }, 4, none)).toThrow("slides: widget on slide 4 is missing 'valueOf'")
   })
 })

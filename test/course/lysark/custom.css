@@ -25,3 +25,28 @@
   height: 8px;
   background-image: url('../assets/stripe.svg');
 }
+
+/* the course's own widget, lysark/widgets/gauge.ts (docs/course-widgets.md): a widget's look is
+   the course's CSS, as a scene's code can't bring a stylesheet */
+.gauge {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 320px;
+}
+
+.gauge-track {
+  height: 10px;
+  border-radius: 5px;
+  background: rgba(var(--accent-rgb), 0.15);
+  overflow: hidden;
+}
+
+.gauge-bar {
+  height: 100%;
+}
+
+.gauge-value {
+  font-variant-numeric: tabular-nums;
+}

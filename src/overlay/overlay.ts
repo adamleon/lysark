@@ -1,3 +1,4 @@
+import { FrameErrors, messageOf, reportUncaught } from '../engine/frame-loop'
 import type { CompiledSlide, WidgetSpec } from '../engine/slide-types'
 
 /** a live overlay widget: its DOM element plus optional per-frame + teardown */
@@ -17,6 +18,23 @@ export interface OverlayContext {
 const FADE_MS = 160
 
 /**
+ * a widget's error, named by its type and when it came, the error itself its
+ * cause, with the slide the widget is on: the editor panel's banner says it
+ * only while that slide is shown, so a widget put away as the next slide comes
+ * in isn't said under the next one's number (src/editor/runtime.ts)
+ */
+export class WidgetError extends Error {
+  constructor(
+    readonly slide: CompiledSlide,
+    type: string,
+    when: string,
+    cause: unknown,
+  ) {
+    super(`the widget '${type}' failed ${when}: ${messageOf(cause)}`, { cause })
+  }
+}
+
+/**
  * Screen-mode overlay renderer (spec §4.2): swaps slide content with fades,
  * reveals fragments in place, and drives live widgets (plots) per frame.
  * Anchored-mode elements live in a separate AnchorLayer (projected per frame).
@@ -33,7 +51,9 @@ export class Overlay {
   private readonly host: HTMLElement
   private readonly media: SlideMedia | undefined
   private content: HTMLElement | null = null
-  private live: WidgetHandle[] = []
+  private live: { type: string; handle: WidgetHandle }[] = []
+  /** the slide the live widgets are on */
+  private liveSlide: CompiledSlide | null = null
   private pendingSwap: number | null = null
   /** latest requested fragment count — read at swap time, not captured, so
       reveals issued during the fade window aren't lost (rapid keypresses) */
@@ -56,6 +76,7 @@ export class Overlay {
       const built = this.build(slide, this.desiredChunks, ctx)
       this.content = built.el
       this.live = built.live
+      this.liveSlide = slide
       this.host.appendChild(this.content)
       // double rAF so the fade-in transition actually runs after insert
       requestAnimationFrame(() =>
@@ -82,7 +103,18 @@ export class Overlay {
    */
   tick(t: number): void {
     if (this.pendingSwap !== null) return
-    for (const w of this.live) w.onFrame?.(t)
+    // each widget ticks though one before it threw (a course's own, docs/course-widgets.md); their
+    // errors then go on to the frame loop, which says each once on the slide
+    const failed: WidgetError[] = []
+    for (const { type, handle } of this.live) {
+      try {
+        handle.onFrame?.(t)
+      } catch (error) {
+        failed.push(new WidgetError(this.liveSlide!, type, 'in a frame', error))
+      }
+    }
+    if (failed.length === 1) throw failed[0]
+    if (failed.length > 1) throw new FrameErrors(failed)
   }
 
   /** fragment step within the current slide — no swap, just reveal/hide */
@@ -98,15 +130,24 @@ export class Overlay {
   }
 
   private disposeLive(): void {
-    for (const w of this.live) w.dispose?.()
+    // each widget is put away though one before it threw, and the next slide is shown: the error
+    // is said as an uncaught one is (in the console, to the editor panel, and lysark check fails on it)
+    for (const { type, handle } of this.live) {
+      try {
+        handle.dispose?.()
+      } catch (error) {
+        reportUncaught(new WidgetError(this.liveSlide!, type, 'as it was put away', error))
+      }
+    }
     this.live = []
+    this.liveSlide = null
   }
 
   private build(
     slide: CompiledSlide,
     visibleChunks: number,
     ctx: OverlayContext,
-  ): { el: HTMLElement; live: WidgetHandle[] } {
+  ): { el: HTMLElement; live: { type: string; handle: WidgetHandle }[] } {
     const content = document.createElement('div')
     content.className = `slide-content layout-${slide.layout}`
 
@@ -154,15 +195,27 @@ export class Overlay {
       a.rel = 'noopener'
     }
 
-    const live: WidgetHandle[] = []
+    const live: { type: string; handle: WidgetHandle }[] = []
     if (slide.widgets.length > 0) {
       const widgetBox = document.createElement('div')
       widgetBox.className = 'slide-widgets'
       for (const spec of slide.widgets) {
-        const handle = ctx.createWidget(spec)
+        // a widget whose builder throws, or gives what isn't a widget, is left out, and the slide and
+        // its other widgets are shown; the error is said as an uncaught one is (a course's own
+        // widget, docs/course-widgets.md, whose builder no type check may have looked at)
+        let handle: WidgetHandle | null
+        try {
+          handle = ctx.createWidget(spec)
+          if (handle !== null && (typeof handle !== 'object' || typeof handle.el !== 'object' || handle.el === null)) {
+            throw new TypeError(`its builder gave ${handle === undefined ? 'nothing' : 'no element'}: a builder gives { el }, or null`)
+          }
+          if (handle) widgetBox.appendChild(handle.el)
+        } catch (error) {
+          reportUncaught(new WidgetError(slide, spec.type, 'as it was built', error))
+          continue
+        }
         if (!handle) continue
-        widgetBox.appendChild(handle.el)
-        if (handle.onFrame || handle.dispose) live.push(handle)
+        if (handle.onFrame || handle.dispose) live.push({ type: spec.type, handle })
       }
       content.appendChild(widgetBox)
     }

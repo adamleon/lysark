@@ -4,7 +4,7 @@ import { basename, join } from 'node:path'
 import { compileLecture } from './src/compiler/compile-slides'
 import { sceneDescription, sceneNames } from './src/scenes/catalogue'
 import { lectureSceneFiles } from './vite-plugin-slides'
-import { moduleImports, modulesUsedBy, sceneCodePath, widgetBuilderPath } from './vite-plugin-scenes'
+import { moduleImports, modulesUsedBy, sceneCodePath, widgetCodePath } from './vite-plugin-scenes'
 import { widgetDescriptions } from './src/compiler/widget-descriptions'
 
 /**
@@ -126,11 +126,12 @@ export function deckModuleCode(engineRoot: string, lectureDir: string, courseRoo
   // the video and audio list too, only for a lecture with some (docs/media.md)
   const hasMedia = media.length > 0
   const named = [...(loader ? ['models'] : []), ...(hasMedia ? ['media'] : [])]
-  // the builders of the engine's described widgets the slides have (docs/widgets.md): plot's
-  // only in a lecture with a plot, so a lecture without carries no plotting code of its own
+  // the builders of the described widgets the slides have (docs/widgets.md), the engine's and the
+  // course's own (docs/course-widgets.md), each from its own folder: plot's only in a lecture with
+  // a plot, so a lecture without carries no plotting code of its own
   const types = new Set<string>(slides.flatMap((slide) => slide.widgets.map((widget) => widget.type)))
   const builders = widgetDescriptions().filter((d) => types.has(d.type))
-  const widgetImports = builders.map((d, i) => `import widget${i} from ${engine(widgetBuilderPath(d))}`)
+  const widgetImports = builders.map((d, i) => `import widget${i} from ${JSON.stringify(widgetCodePath(d, { engineRoot, courseRoot }))}`)
   const widgetEntries = builders.map((d, i) => `${JSON.stringify(d.type)}: widget${i}`)
   // the engine's modules the slides use (docs/features.md): robotics' only in a lecture with a
   // trajectory or one of its widgets, so another carries none of its code

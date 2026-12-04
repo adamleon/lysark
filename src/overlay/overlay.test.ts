@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FrameLoop } from '../engine/frame-loop'
 import type { CompiledSlide, WidgetSpec } from '../engine/slide-types'
-import { Overlay, type WidgetHandle } from './overlay'
+import { Overlay, WidgetError, type WidgetHandle } from './overlay'
 
 // The tests run without a DOM; the overlay only needs these few parts of an element.
 class FakeElement {
@@ -127,5 +127,80 @@ describe('Overlay', () => {
     fadeOver()
     frames(5)
     expect(reported).toHaveLength(1) // slide 3's error isn't said again, under slide 4's number
+  })
+
+  it("shows a slide whose widget fails, without it, and the others ticked and put away, naming the widget and its slide (a course's own)", () => {
+    const said: unknown[] = []
+    vi.stubGlobal('reportError', (error: unknown) => void said.push(error))
+    const ticked: string[] = []
+    const disposed: string[] = []
+    const types = ['gauge', 'bare', 'none', 'meter', 'plot', 'ring', 'dial']
+    const three = { ...slide('a'), widgets: types.map((type) => ({ type }) as unknown as WidgetSpec) }
+    const host = new FakeElement()
+    const overlay = new Overlay(host as unknown as HTMLElement)
+    const throwing = (message: string) => () => {
+      throw new RangeError(message)
+    }
+    overlay.show(three, 1, {
+      createWidget: (spec) => {
+        const el = new FakeElement() as unknown as HTMLElement
+        // a course's types, which the engine's WidgetSpec doesn't list
+        const type: string = spec.type
+        if (type === 'gauge') throw new TypeError(TOFIXED)
+        // a builder no type check looked at: its element itself, or nothing
+        if (type === 'bare') return el as unknown as WidgetHandle
+        if (type === 'none') return undefined as unknown as WidgetHandle
+        if (type === 'meter') return { el, onFrame: throwing('meter: no such channel'), dispose: throwing('meter: gone already') }
+        if (type === 'ring') return { el, onFrame: throwing('ring: no such channel') }
+        return { el, onFrame: () => void ticked.push(spec.type), dispose: () => void disposed.push(spec.type) }
+      },
+    })
+    // the slide is shown, with every widget but those whose builder threw or gave no widget
+    const box = host.children[0].children.at(-1)!
+    expect(box.className).toBe('slide-widgets')
+    expect(box.children).toHaveLength(4)
+    expect(said.map((error) => (error as Error).message)).toEqual([
+      `the widget 'gauge' failed as it was built: TypeError: ${TOFIXED}`,
+      "the widget 'bare' failed as it was built: TypeError: its builder gave no element: a builder gives { el }, or null",
+      "the widget 'none' failed as it was built: TypeError: its builder gave nothing: a builder gives { el }, or null",
+    ])
+    expect((said[0] as Error).cause).toBeInstanceOf(TypeError)
+    // each error says the slide its widget is on, for the editor panel's banner
+    expect(said.every((error) => error instanceof WidgetError && error.slide === three)).toBe(true)
+
+    // a frame ticks every widget, and the frame loop says each one's error once on the slide
+    const reported: unknown[] = []
+    let asked: ((now: number) => void) | null = null
+    let clock = 1000
+    const loop = new FrameLoop({
+      frame: (now) => overlay.tick(now / 1000),
+      more: () => true,
+      requestFrame: (callback) => {
+        asked = callback
+      },
+      now: () => clock,
+      report: (error) => reported.push(error),
+    })
+    loop.start()
+    for (let k = 0; k < 5; k++) {
+      clock += 16
+      asked!(clock)
+    }
+    expect(reported.map((error) => (error as Error).message)).toEqual([
+      "the widget 'meter' failed in a frame: RangeError: meter: no such channel",
+      "the widget 'ring' failed in a frame: RangeError: ring: no such channel",
+    ])
+    expect(reported.every((error) => error instanceof WidgetError && error.slide === three)).toBe(true)
+    expect(ticked).toEqual(Array.from({ length: 5 }, () => ['plot', 'dial']).flat())
+
+    // the next slide: each is put away, and the next is shown; the error is the slide left's
+    const next = slide('b')
+    overlay.show(next, 1, builds(() => ({})))
+    fadeOver()
+    expect(disposed).toEqual(['plot', 'dial'])
+    const putAway = said.at(-1) as WidgetError
+    expect(putAway.message).toBe("the widget 'meter' failed as it was put away: RangeError: meter: gone already")
+    expect(putAway.slide).toBe(three)
+    expect(host.children.at(-1)!.children[0].innerHTML).toBe('<h1>b</h1>')
   })
 })

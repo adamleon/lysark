@@ -104,13 +104,14 @@ const overlay = new Overlay(overlayHost, media)
 // disturbs the screen-mode slide content (§4.2), a feature (src/features/anchored.ts)
 const { feature: anchoredFeature, layer: anchorLayer } = createAnchoredLabels(overlayHost, sceneLayer)
 
-// the widgets, built by type (src/overlay/widgets.ts): the engine's slider; the builders of
-// the engine's described widgets the slides use (plot), which come with the deck
-// (vite-plugin-lecture.ts); robotics adds its six (src/robotics/runtime.ts), as a module the
-// deck brings
+// the widgets, built by type (src/overlay/widgets.ts): the engine's slider; robotics adds its
+// six (src/robotics/runtime.ts), as a module the deck brings, below; then the builders of the
+// described widgets the slides use, which come with the deck (vite-plugin-lecture.ts): the
+// engine's (plot) and the course's own, which take the place of the engine's or a module's of
+// their type, as the build said (docs/course-widgets.md). The build refuses a module's widget of
+// an engine type (src/compiler/widget-checkers.ts), so only a course's replaces one here
 const widgets = new WidgetBuilders({ scene: () => sceneManager.active, wake: () => ensureTicking() })
 widgets.add('slider', buildSlider)
-for (const [type, build] of Object.entries(deck.widgets ?? {})) widgets.add(type as WidgetSpec['type'], build)
 
 // what a slide does in the 3D view beyond its joints (src/engine/features.ts,
 // docs/features.md), in the order they start and work in each frame
@@ -119,6 +120,7 @@ for (const feature of [cameraFeature, anchoredFeature, createIdle({ printing })]
 // then the modules' that come with the deck, after the engine's own: robotics' trajectories
 // and their widgets (docs/features.md)
 for (const module of deck.modules ?? []) module.install({ features, widgets, world: sceneLayer.scene, wake: () => ensureTicking(), printing })
+for (const [type, build] of Object.entries(deck.widgets ?? {})) widgets.add(type as WidgetSpec['type'], build, true)
 
 const engine = new SlideEngine({
   slides: deck.slides,

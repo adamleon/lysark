@@ -1,0 +1,6 @@
+# The test course's own widget, a bar that shows a channel's value within a range (gauge.ts beside
+# it, docs/course-widgets.md): what slides may write in it, as the engine's plot.yaml says for a plot.
+params:
+  bind: { type: channel, fields: [measured, setpoint, error], required: true }
+  range: { type: range, required: true }
+  label: { type: text }

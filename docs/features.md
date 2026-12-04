@@ -107,15 +107,19 @@ wake. Robotics is the first module (`src/robotics/runtime.ts`). It adds the traj
 `transport`, `compare` and `jointgraph`.
 
 A lecture's file carries its modules: its deck has `modules`, and `main.ts` installs each one
-after the engine's own features and widgets, before the first slide. The places that make a
+after the engine's own features and its slider, before the first slide. The builders of the
+described widgets the deck brings, the engine's plot and a course's own, are added after the
+modules, so a course's takes the place of a module's of its type
+([course-widgets.md](course-widgets.md)); the build refuses an engine type a module has too. The places that make a
 deck give it the modules in two ways:
 
 - a lecture's build (`lysark build`, `lysark dev`): the deck generator
   (`vite-plugin-lecture.ts`) imports the `runtime.ts` of each engine module the slides use. A
   slide uses a module when it has one of the module's slide keys or widget types
   (`modulesUsedBy`, `vite-plugin-scenes.ts`): robotics comes with a lecture that has a
-  `trajectory:` or a curve, path, toggle, transport, compare or joints graph, and a lecture
-  without carries none of its page half (the trajectory and its six widgets). A robot scene
+  `trajectory:` or a curve, path, toggle, transport, compare or joints graph (not one of a type
+  a course's own widget took, [course-widgets.md](course-widgets.md)), and a lecture without
+  carries none of its page half (the trajectory and its six widgets). A robot scene
   still comes by its name, as any scene does (the demo's arm);
 - the editor runtime (the VS Code panel), which can show any lecture: it gets every engine
   module from `virtual:lysark-modules/runtime` (`vite-plugin-scenes.ts`).

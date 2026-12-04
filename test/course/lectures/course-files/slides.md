@@ -71,3 +71,18 @@ scene: arm
 ## And with them again
 
 The arm by its own name has the course's settings, shadows on.
+
+---
+id: gauge
+scene: cart
+joints:
+  x: 0.3
+widgets:
+  - type: gauge
+    bind: x
+    range: [-0.6, 0.6]
+    label: The cart
+---
+## The course's own widget
+
+A gauge, `lysark/widgets/gauge.ts`, shows where the cart is on its rail (docs/course-widgets.md).

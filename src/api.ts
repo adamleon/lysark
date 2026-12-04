@@ -2,10 +2,11 @@
  * `lysark/api`, the engine's public door (step 16 of lysark-for-others-proposal.md,
  * docs/api.md): what code outside the engine core may use of it. Robotics
  * (src/robotics/) imports the engine through this file and api-internal.ts only,
- * and course code (steps 17 and 18) will import this file alone.
+ * and course code (steps 17 and 18) imports this file alone.
  *
- * It holds what robotics needed when it moved, and the types of what those take
- * and give, so code can name them; nothing designed ahead of a user. The
+ * It holds what robotics needed when it moved, what the test course's own
+ * scene and widget needed since (steps 17 and 18), and the types of what those
+ * take and give, so code can name them; nothing designed ahead of a user. The
  * engine's tags version it (docs/api.md): removing or renaming an export, or
  * changing what one takes or gives in a way that can break code using it, is a
  * major tag; adding one is a minor tag. The names are pinned by
@@ -24,6 +25,9 @@ export { PidChannel } from './engine/motion-system'
 export type { PidChannelOptions } from './engine/motion-system'
 export { buildStage, disposeSceneGraph } from './scenes/stage'
 export { channelNamed } from './engine/channel-binding'
+// a channel a widget shows, as a slide names it (`joint2.error`, docs/course-widgets.md)
+export { parseBinding, readField } from './engine/channel-binding'
+export type { ChannelField, ParsedBinding } from './engine/channel-binding'
 // a model the scene brings, imported with ?inline (docs/course-scenes.md)
 export { loadModel } from './scene/models'
 

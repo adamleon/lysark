@@ -82,10 +82,27 @@ export class FrameLoop {
   }
 
   private reportOnce(error: unknown): void {
+    // several parts of the frame failed (the slide's widgets): each is said as its own
+    if (error instanceof FrameErrors) {
+      for (const one of error.errors) this.reportOnce(one)
+      return
+    }
     const key = messageOf(error)
     if (this.reported.has(key) || this.reported.size >= MAX_REPORTED) return
     this.reported.add(key)
     this.report(error)
+  }
+}
+
+/**
+ * Several errors one frame threw, each of which the loop says as it says any
+ * error, once on a slide: the overlay's widgets each tick though one before
+ * threw (src/overlay/overlay.ts), and a second widget failing in every frame
+ * is said as the first is
+ */
+export class FrameErrors extends Error {
+  constructor(readonly errors: readonly unknown[]) {
+    super(`${errors.length} errors in one frame`)
   }
 }
 
@@ -107,7 +124,7 @@ export function messageOf(error: unknown): string {
  * page's error listeners (the editor panel passes it on to VS Code, and
  * `lysark check` fails on it).
  */
-function reportUncaught(error: unknown): void {
+export function reportUncaught(error: unknown): void {
   if (typeof reportError === 'function') reportError(error)
   else console.error(error)
 }

@@ -2,7 +2,9 @@
 
 A slide's widgets are the controls and plots under the text, listed under `widgets:` in the
 slide's front matter. Each has a `type`. The engine has `slider` and `plot`. Robotics adds
-`curve`, `path`, `toggle`, `transport`, `compare` and `jointgraph` (docs/robotics.md).
+`curve`, `path`, `toggle`, `transport`, `compare` and `jointgraph` (docs/robotics.md). A course
+adds its own in `lysark/widgets/`, described as plot is, and one with the type of the engine's
+takes its place ([course-widgets.md](course-widgets.md)).
 
 A widget type has two halves:
 
@@ -78,8 +80,9 @@ quoted (`label: "2024"`). Until engine v2.22.0 the six took whatever was written
 a mapping showed "[object Object]" on the slide with nothing to say why (the author's yes,
 2026-12-03). No lecture had such a label.
 
-The compiler takes the checks in this order: the slider's, then the described widgets', then
-the modules'. An unknown type's error lists them in that order: "unknown widget type 'gauge'
+The compiler takes the checks in this order: the slider's, then the engine's described
+widgets', then the course's ([course-widgets.md](course-widgets.md)), then the modules'; a type
+the course has is dropped from the engine's and the modules'. An unknown type's error lists them in that order: "unknown widget type 'gauge'
 on slide 1 (supports: slider, plot, curve, path, toggle, transport, compare, jointgraph)". A
 type there twice is an error.
 
@@ -87,8 +90,10 @@ type there twice is an error.
 
 The compiler never reads files, so it is given the descriptions:
 
-- in the build, `vite-plugin-scenes.ts` reads every `.yaml` in `src/overlay/widgets/` and gives
-  them to the compiler, as it does for the scenes' descriptions;
+- in the build, `vite-plugin-scenes.ts` reads every `.yaml` in `src/overlay/widgets/`, and in
+  the course's `lysark/widgets/` (a course's in the place of the engine's of its type,
+  [course-widgets.md](course-widgets.md)), and gives them to the compiler, as it does for the
+  scenes' descriptions;
 - the editor runtime and the tests compile in the browser. They get the descriptions from
   `virtual:lysark-widget-descriptions` (`src/editor/runtime.ts`, `src/test-setup.ts`).
 
@@ -96,8 +101,9 @@ The compiler never reads files, so it is given the descriptions:
 
 A lecture's file carries the builder of a described widget only if one of its slides has that
 widget. The deck generator (`vite-plugin-lecture.ts`) imports `plot.ts` for a lecture with a
-plot and gives it to the deck as `widgets: { plot }`. `src/main.ts` adds the deck's builders
-after the slider's, before the modules'. The editor runtime can show any lecture, so it gets
+plot and gives it to the deck as `widgets: { plot }`, and a course's widget's builder from the
+course's folder. `src/main.ts` adds the deck's builders after the slider's and the modules', so
+a course's takes the place of the one before it of its type. The editor runtime can show any lecture, so it gets
 every builder from `virtual:lysark-widgets`.
 
 If a slide has a type that nothing builds, the console says "this lecture file has nothing that

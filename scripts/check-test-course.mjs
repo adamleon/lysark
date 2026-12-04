@@ -225,6 +225,31 @@ try {
     await page.waitForFunction((id) => window.__lysark.engine.current.id === id && !window.__lysark.sceneManager.busy, id, { timeout: 30_000 })
     await page.waitForTimeout(300)
   }
+  // the course's own widget (lysark/widgets/gauge.ts, docs/course-widgets.md): built from the course's
+  // code, its look from custom.css, showing where the cart came to rest, x = 0.3 of -0.6 to 0.6
+  await goToScene('gauge')
+  await page.waitForFunction(() => window.__lysark.motion.settled() && document.querySelector('.slide-content.shown .gauge'), null, { timeout: 30_000 })
+  const gauge = await page.evaluate(() => {
+    const el = document.querySelector('.slide-content.shown .gauge')
+    const track = el?.querySelector('.gauge-track')
+    const bar = el?.querySelector('.gauge-bar')
+    return {
+      label: el?.querySelector('.gauge-label')?.textContent,
+      value: el?.querySelector('.gauge-value')?.textContent,
+      share: track && bar ? bar.getBoundingClientRect().width / track.getBoundingClientRect().width : null,
+      colour: bar ? getComputedStyle(bar).backgroundColor : null,
+      grid: el ? getComputedStyle(el).display : null,
+    }
+  })
+  expect(
+    gauge.label === 'The cart' && gauge.value === '0.30' && Math.abs((gauge.share ?? 0) - 0.75) < 0.01,
+    `the course's own widget shows where the cart is: its label, 0.30, three quarters of the bar (${JSON.stringify(gauge)})`,
+  )
+  expect(
+    gauge.colour === 'rgb(11, 107, 203)' && gauge.grid === 'grid',
+    `the course's widget draws in the theme's accent, and custom.css gives its look (${JSON.stringify(gauge)})`,
+  )
+
   await goToScene('bright')
   const bright = await renderer()
   await goToScene('dim')
@@ -320,6 +345,22 @@ try {
     paper.controls === false && paper.frame >= 2 && paper.paused === true && !paper.audioShown,
     `the PDF shows the video's frame without controls, not playing, and no audio player (${JSON.stringify(paper)})`,
   )
+  // and the course's own widget in the print theme's accent: it reads the token as it draws, not as
+  // its module loads, before the page has set the print theme (docs/course-widgets.md)
+  await print.evaluate(() => {
+    const L = window.__lysark
+    L.engine.goTo(L.engine.opts.slides.findIndex((s) => s.id === 'gauge'), 'forward')
+  })
+  await print.waitForFunction(
+    () => window.__lysark.engine.current.id === 'gauge' && window.__lysark.motion.settled() && document.querySelector('.slide-content.shown .gauge-bar'),
+    null,
+    { timeout: 30_000 },
+  )
+  const printedGauge = await print.evaluate(() => getComputedStyle(document.querySelector('.slide-content.shown .gauge-bar')).backgroundColor)
+  expect(
+    printedGauge === 'rgb(10, 79, 150)',
+    `in the PDF the course's widget draws in the theme's print accent, #0a4f96 (got ${printedGauge})`,
+  )
 } finally {
   await browser.close()
 }
@@ -336,6 +377,9 @@ expect(
 // is named scene:cart, and its description, by its path from the course
 const code = scripts.map((f) => readFileSync(join(editorDir, 'assets', f), 'utf8')).join('\n')
 expect(code.includes('scene:cart') && code.includes('lysark/scenes/cart.yaml'), "the editor runtime has the course's own scene, cart, and its description")
+// and its own widget (lysark/widgets/gauge.ts, docs/course-widgets.md): its builder, which names
+// its elements gauge-…, and its description, by its path from the course
+expect(code.includes('gauge-track') && code.includes('lysark/widgets/gauge.yaml'), "the editor runtime has the course's own widget, gauge, and its description")
 const styles = readdirSync(join(editorDir, 'assets'))
   .filter((f) => f.endsWith('.css'))
   .map((f) => readFileSync(join(editorDir, 'assets', f), 'utf8'))

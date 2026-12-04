@@ -208,7 +208,9 @@ The banner shows the newer of the two, and the other again when the newer goes:
   thrown on every frame is said once each time the slide is entered, not once a page as before.
   The slide left isn't heard again under the next one's number: its widgets stop as its text
   starts to fade out, so from the moment the next slide is entered nothing of it runs
-  ([features.md](features.md)).
+  ([features.md](features.md)). A widget's error says the slide it is on, so one whose
+  `dispose()` throws as the next slide's text comes in isn't shown under that slide's number
+  either ([course-widgets.md](course-widgets.md), "A widget that fails").
 - Text that loads the panel afresh starts with an empty banner.
 
 VS Code hears of every error as before, as a non-fatal `error` message that its status bar shows

@@ -14,14 +14,20 @@ export interface WidgetContext {
   wake(): void
 }
 
-/** builds a widget from its spec, or gives null (and says why in the console) when it can't */
-export type WidgetBuilder<S extends WidgetSpec = WidgetSpec> = (spec: S, ctx: WidgetContext) => WidgetHandle | null
+/**
+ * builds a widget from its spec, or gives null (and says why in the console)
+ * when it can't. A course's widget names its own spec (docs/course-widgets.md):
+ * any with a `type`, which needn't be among WidgetSpecs
+ */
+export type WidgetBuilder<S extends { type: string } = WidgetSpec> = (spec: S, ctx: WidgetContext) => WidgetHandle | null
 
 /**
  * The widget builders by type (step 13 of lysark-for-others-proposal.md,
  * docs/features.md): each widget type a slide can have is built by the builder
  * added for it, the engine's own (slider, plot) and those a module brings
- * (robotics' six). The compiler has already checked each spec.
+ * (robotics' six), and the course's own (docs/course-widgets.md), which take
+ * the place of the others of their type. The compiler has already checked
+ * each spec.
  */
 export class WidgetBuilders {
   private readonly builders = new Map<string, WidgetBuilder>()
@@ -33,8 +39,13 @@ export class WidgetBuilders {
     return [...this.builders.keys()]
   }
 
-  add<T extends WidgetSpec['type']>(type: T, build: WidgetBuilder<Extract<WidgetSpec, { type: T }>>): void {
-    if (this.builders.has(type)) throw new Error(`the widget type '${type}' has a builder already`)
+  /**
+   * the builder of `type`. One there already is an error, unless `replace`,
+   * which a course's widget is added with: it takes the place of the engine's
+   * or a module's of its type, as the build said (vite-plugin-scenes.ts, mergeWidgets)
+   */
+  add<T extends WidgetSpec['type']>(type: T, build: WidgetBuilder<Extract<WidgetSpec, { type: T }>>, replace = false): void {
+    if (this.builders.has(type) && !replace) throw new Error(`the widget type '${type}' has a builder already`)
     this.builders.set(type, build as WidgetBuilder)
   }
 

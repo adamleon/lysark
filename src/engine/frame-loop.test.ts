@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FrameLoop, MAX_REPORTED, type FrameLoopOptions } from './frame-loop'
+import { FrameErrors, FrameLoop, MAX_REPORTED, type FrameLoopOptions } from './frame-loop'
 
 /**
  * A loop on a fake clock: frames run only when the test calls `frame()`,
@@ -66,6 +66,21 @@ describe('FrameLoop', () => {
     expect(n).toBe(10) // every frame ran: the loop never froze
     expect(reported.map((e) => (e as Error).message)).toEqual(["Cannot read properties of undefined (reading 'toFixed')", 'another'])
     expect(loop.running).toBe(false)
+  })
+
+  it("says each of several errors one frame threw (FrameErrors: the slide's widgets) as its own, once", () => {
+    let n = 0
+    const { loop, frame, reported } = setup({
+      frame: () => {
+        n++
+        // two widgets fail in every frame, and a third from the third frame on
+        throw new FrameErrors([new RangeError('meter'), new RangeError('ring'), ...(n >= 3 ? [new RangeError('dial')] : [])])
+      },
+      more: () => n < 6,
+    })
+    loop.start()
+    while (frame());
+    expect(reported.map((e) => (e as Error).message)).toEqual(['meter', 'ring', 'dial'])
   })
 
   it('stops on a settled slide even when its frames throw, and starts again', () => {

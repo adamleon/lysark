@@ -5,9 +5,10 @@ import type { WidgetBuilders } from '../overlay/widgets'
 /**
  * What an engine module is given when it is installed (docs/features.md): it
  * adds its features (src/engine/features.ts) and its widgets' builders
- * (src/overlay/widgets.ts) after the engine's own, before the first slide.
- * Robotics is one (src/robotics/runtime.ts); course code will be later
- * (steps 17 and 18 of lysark-for-others-proposal.md).
+ * (src/overlay/widgets.ts) after the engine's own features and slider, before
+ * the first slide and before the described widgets the deck brings (plot, and
+ * a course's own, which take the place of a module's of their type: src/main.ts,
+ * docs/course-widgets.md). Robotics is one (src/robotics/runtime.ts).
  */
 export interface EngineHost {
   features: Features

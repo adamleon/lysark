@@ -23,16 +23,19 @@ Collada loader and geometry utilities, urdf-loader, uPlot) it imports as before.
 
 ## What is in it
 
-What robotics needed when it moved, and nothing designed ahead of a user, as the proposal says.
-Robotics uses each value; ten of the types it doesn't name itself (`PidParams`,
-`PidChannelOptions`, `EngineHost`, `Features`, `WidgetBuilder`, `WidgetContext`, `WidgetHandle`,
-`Slider`, `SliderOptions`, `SlideTargets`), but each is what one of the values takes or gives, so
-its shape is promised with that value anyway, and naming it lets code write it down:
+What robotics needed when it moved, and what the test course's own scene and widget needed since
+(`loadModel` in step 17; `parseBinding` and `readField`, with their types, in step 18), and
+nothing designed ahead of a user, as the proposal says. Robotics uses every other value; ten of
+the types it doesn't name itself (`PidParams`, `PidChannelOptions`, `EngineHost`, `Features`,
+`WidgetBuilder`, `WidgetContext`, `WidgetHandle`, `Slider`, `SliderOptions`, `SlideTargets`), but
+each is what one of the values takes or gives, so its shape is promised with that value anyway,
+and naming it lets code write it down:
 
 | Group | Values | Types |
 | --- | --- | --- |
 | three.js | `THREE` | |
 | a scene | `PID`, `PidChannel`, `buildStage`, `disposeSceneGraph`, `channelNamed`, `loadModel` | `SceneModule`, `SceneInstance`, `GainDefaults`, `PidParams`, `PidChannelOptions` |
+| a course's widget | `parseBinding`, `readField` | `ParsedBinding`, `ChannelField` |
 | colours and words | `themeColor`, `themeFont`, `sceneColor`, `inLanguage` | |
 | a module's page half | `createSlider` | `EngineModule`, `EngineHost`, `Feature`, `Features`, `SlideEntry`, `WidgetBuilder`, `WidgetBuilders`, `WidgetContext`, `WidgetHandle`, `Slider`, `SliderOptions` |
 | a compiled slide | | `CompiledSlide`, `SlideTargets`, `WidgetSpec`, `WidgetSpecs` |
@@ -99,15 +102,28 @@ lectures were measured first. Two of the rules were the engine's already: a slid
 does no frame work at rest (lysark-design.md §4), and no text is drawn in the 3D scene (§4.2). That
 a scene's own timers, listeners and elements may not stay is a new rule, for a course's scenes.
 
+From engine v2.24.0 a course has widgets of its own ([course-widgets.md](course-widgets.md)).
+For them `parseBinding` and `readField` read a channel as a slide names it (`joint2.error`), as
+the engine's plot does; `WidgetBuilder` takes any spec with a `type`, where it took only the
+engine's `WidgetSpec`s; and `WidgetBuilders.add` takes `replace`, which a course's widget is
+added with, in the place of the engine's or a module's of its type. A widget whose builder,
+`onFrame` or `dispose()` throws no longer takes its slide or the other widgets with it: one whose
+builder fails is left out of its slide, one whose `onFrame` or `dispose()` fails stays while the
+others run on, and the error names it. A minor tag: names added, a type and a method grown so
+that every use before still holds, and a widget that worked works as it did.
+
 `THREE` is the engine's own three.js. Code that takes three.js from the API draws with the
 three.js the engine was tested with, and its objects are the ones the engine's renderer knows;
 a course doesn't install three.js itself. Robotics takes it from the API too.
 
 A module adds to the compiled slide's types by declaration merging, through the door: robotics'
 `src/robotics/types.ts` has `declare module '../api'` and adds its widgets to `WidgetSpecs` and
-its `trajectory` to `CompiledSlide`. A course's widgets will do the same with
-`declare module 'lysark/api'`. (Checked: the merge goes through the re-export; through a module
-that doesn't re-export the types it fails.)
+its `trajectory` to `CompiledSlide`. (Checked: the merge goes through the re-export; through a
+module that doesn't re-export the types it fails.) A course's widgets don't: each names its own
+spec, `WidgetBuilder<GaugeSpec>`, which `WidgetBuilder` takes since step 18
+([course-widgets.md](course-widgets.md), "Writing one"). A course that took the engine's `plot`
+with a spec of its own would otherwise declare `plot` twice with two types, which TypeScript
+refuses (TS2717).
 
 ## Where `lysark/api` comes from
 
@@ -233,7 +249,7 @@ It says what `tsc` says, in its order, and fails:
 syntax mistake holds back the rest until it is fixed, so one typo isn't buried under what follows
 from it. It writes in colour when `tsc` would: in a terminal, with `FORCE_COLOR` and not
 `NO_COLOR`, or as the `tsconfig.json`'s `pretty` says. When the code is right it says
-`no mistakes found in 2 files` (the test course's two).
+`no mistakes found in 3 files` (the test course's three: its two scenes and its widget).
 
 It runs only in a course's folder, the one with its `package.json` and its `lectures/` or
 `lysark/` (with a `tsconfig.json`, the `package.json` is enough), and anywhere else it fails
@@ -255,7 +271,7 @@ links a local package.
 
 - `types/`: the declarations of `lysark/api`, made by `scripts/api-types.mjs` from `src/api.ts`
   and the files it takes types from (TypeScript's own declarations, with the engine's
-  settings), 23 files that refer to no package but `three`, and to each other by their file's
+  settings), 24 files that refer to no package but `three`, and to each other by their file's
   name with `.js`, so a course whose `tsconfig.json` resolves modules as Node does (`module`
   `nodenext`) reads them as well as one with the engine's `bundler`. Keep `bundler`, which
   tsconfig.course.json gives, all the same: it is how Vite reads a scene's imports, and not every
@@ -263,7 +279,7 @@ links a local package.
   declarations without `.js`, so tsc stops in `node_modules/urdf-loader` (TS2835), which the
   course can't change, and with `skipLibCheck` on its robot would be `any` instead. One more,
   `types/imports.d.ts`, says what a scene brings: a `?inline` import is a string (its `data:` URL),
-  a `?raw` one a string (its text). The 24 are 58 KB, committed, and a test
+  a `?raw` one a string (its text). The 25 are 63 KB, committed, and a test
   (`scripts/api-types.test.mjs`) fails when they aren't what `src/` makes now: after changing what
   the API hands out, run `node scripts/api-types.mjs`. The same test type-checks the test courses'
   scene code against them, and requires the mistakes in a file of its own to be found, under
@@ -311,8 +327,10 @@ course can't do yet; `src/robotics/boundary.test.ts` holds the list, so it only 
 
 - `src/robotics/compile.ts`, the compile half: the `trajectory:` slide key, checked at build
   time, and the six robotics widgets' checks, with `isFiniteNumber` and `isMapping`. A course's
-  widgets get their checks from the `.yaml` beside them, as `plot` does (step 18); robotics'
-  six can move onto that form then. A slide key of a course's own has no plan yet: step 18's
+  widgets get their checks from the `.yaml` beside them, as `plot` does (step 18,
+  [course-widgets.md](course-widgets.md)); robotics' six could move onto that form once a
+  description has a parameter that is one of a few words and one that is a list
+  ([course-widgets.md](course-widgets.md), "Not yet"). A slide key of a course's own has no plan yet: step 18's
   course scripts, with their settings described in `.yaml`, are the likely way, and how a
   trajectory would look as one is for step 18 to show.
 - `src/robotics/editor.ts`, the editor half: the drag of the robot's tool in the panel, by IK.
