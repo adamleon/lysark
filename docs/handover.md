@@ -777,6 +777,43 @@ failing widget shows. The extension stays 0.4.4. AIS2105 has no widgets of its o
 it changes nothing it shows. Two proposals came of the step: the questions course and lecture
 scripts wait for, and `lysark pdf` on a widget that failed (below).
 
+**Engine v2.25.0 (2026-12-04)**, on the author's "Tag and push as you feel": step 18's second
+part, `lysark check` on what a widget leaves behind ([course-widgets.md](course-widgets.md),
+"What a widget leaves"). The check's page script (`watchPage`, scripts/check-offline.mjs) now
+knows whose code runs. While a widget's builder, `onFrame` or `dispose()` runs, it is the
+widget's; so are the timers and frame callbacks those set, and what those set in turn. The hook
+is the overlay's `show`: its `createWidget` and the handle it gives are wrapped, the handle read
+live, as the overlay reads it. What starts then (a timer, a frame callback, a window or document
+listener) is the widget's, and so is what is first put on the page then (an element, a handler
+set as a property, an object in the 3D world). On the last slide without a scene, a widget's
+leftovers are said on a line of its own, "Left behind by the widget 'ticker': …", which fails
+the lecture; the rest stays on the scenes' lines. In a lecture with a widget, those lines end
+saying a widget may have left it, from code the check can't follow (a listener's, a promise's).
+The engine's frame loop, when a widget's `wake()` starts it, counts as the widget's in its first
+frame but runs as no one's, so the scene's code in its frames isn't blamed on the widget. Intervals
+are now compared with the first slide's by id, not by count, a little stricter. The failing test
+course has `ticker`, which leaves each kind behind (lecture `left-by-widget`), and `clock`, which
+puts away what it starts (on `left-nothing`, which passes, and on `left-on-page`, whose verdict
+stays the scenes' line). check-left-behind also tests the rules in a page of its own with a
+stand-in for the deck, and the lines' wording (`whatWasLeft`) in each case; any one of twelve
+rules left out fails it.
+The first review found that the handle was read only once, at build, and that a scene's handler
+a widget's `dispose()` put back was blamed on the widget. It also found tests that didn't cover
+`onFrame`, the 3D world or the second line's ending, a wrong sentence about a widget file's top
+level, and this file and the CI step's name not yet updated. Its verification refuted one claim, a
+widget on the measured slide: the compiler refuses one on a slide without a scene. The second review found the test of a
+lecture without a widget empty (each lecture failing on a scenes' line had the clock), so
+`left-running` lost its clock and the wording got its own test; and wording that called the
+clock lectures' verdicts the scenes' alone. Gate, run before the reviews and again after their fixes:
+- vitest (951, 2 of them file-link tests skipped on Windows), tsc, the API's declarations;
+- the demo (its check 19 s, as before) and Baneplanlegging, built and `lysark check`ed;
+- every test-course lecture built and checked with the engine packed and installed, with
+  check-trajectories and check-looks; no widget line on any of them;
+- check-failed-scene, check-left-behind, the course type check.
+
+No lecture's file changes; only `lysark check` does. AIS2105 has no widgets of its own, so moving
+it changes nothing it is told.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
@@ -1783,9 +1820,9 @@ type-checking course code ([api.md](api.md)) and the fix for a failed change of 
 released as engine v2.22.0, which the course pins since 2026-12-04. The author answered step
 17's proposals the same day (lysark-v2.md section 8): what came of them is in v2.23.0. Step
 18's first part, a course's widgets ([course-widgets.md](course-widgets.md)), is built and
-released as engine v2.24.0 (2026-12-04). Its second part, `lysark check` saying when a widget
-left something behind, is next. Course and lecture scripts wait for the author's answers to the
-questions under "Proposals (not built)". A media limit above 100 MB waits
+released as engine v2.24.0 (2026-12-04); its second part, `lysark check` saying what a widget
+left behind, as engine v2.25.0 the same day. Course and lecture scripts wait for the author's
+answers to the questions under "Proposals (not built)". A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of

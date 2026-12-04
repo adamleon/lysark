@@ -149,10 +149,12 @@ jobs:
         run: node scripts/check-failed-scene.mjs
 
       # course scenes that keep running, leave things on the page, or draw text into a
-      # texture: lysark check fails each on that alone, naming what; and one that stops
-      # and starts what it runs itself, which it passes (scripts/check-left-behind.mjs,
-      # docs/course-scenes.md, "What else a scene leaves")
-      - name: Check what a scene leaves behind
+      # texture, and a course widget that leaves things behind: lysark check fails each on
+      # that alone, naming what, as the scenes' or the widget's; and a scene and a widget
+      # that stop what they start, which it passes; first, the rules of whose code runs, in
+      # a page of its own (scripts/check-left-behind.mjs; docs/course-scenes.md, "What else
+      # a scene leaves"; docs/course-widgets.md, "What a widget leaves")
+      - name: Check what a scene or a widget leaves behind
         run: node scripts/check-left-behind.mjs
 
       - uses: actions/upload-artifact@v4

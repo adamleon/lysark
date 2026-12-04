@@ -75,6 +75,90 @@ function glObjects(counts) {
   return said.length > 0 ? said.join(', ') : 'none'
 }
 
+/** a count as said: "1 interval", "2 intervals" */
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+
+/**
+ * What was left on the lecture's last slide without a scene (`slide`, from 0), as lysark check
+ * says it: the scenes' two lines, then a line for each widget whose code was seen to leave
+ * something (docs/course-widgets.md, "What a widget leaves"). `now` is what checkOffline reads of
+ * the page (watchPage), each thing with the widget whose it is, or null; `before` is the page a
+ * second earlier, for what ran in that second. Exported for scripts/check-left-behind.mjs, which
+ * tests the lines' wording in cases its lectures don't have.
+ */
+export function whatWasLeft(slide, before, now) {
+  const left = { lines: [], problems: [] }
+  // what ran in the second of each widget's, and of no widget's: the scenes'
+  const ranIn = (type, what) => (now.ranBy[type]?.[what] ?? 0) - (before.ranBy[type]?.[what] ?? 0)
+  const ranOfWidgets = (what) => Object.keys(now.ranBy).reduce((n, type) => n + ranIn(type, what), 0)
+  /** what the code of the widget of `type` left, or no widget's (null) */
+  const of = (type) => {
+    const said = (list) => list.filter((x) => x.by === type).map((x) => x.said)
+    return {
+      intervals: now.intervals.filter((by) => by === type).length,
+      waiting: now.waiting.filter((by) => by === type).length,
+      frames: type === null ? now.frames - before.frames - ranOfWidgets('frames') : ranIn(type, 'frames'),
+      timers: type === null ? now.timers - before.timers - ranOfWidgets('timers') : ranIn(type, 'timers'),
+      listeners: said(now.listeners),
+      elements: said(now.elements),
+      world: said(now.world),
+    }
+  }
+  const runningOf = (left, frames) => [
+    ...(left.intervals > 0 ? [`${plural(left.intervals, 'interval')} (setInterval)`] : []),
+    ...(left.waiting > 0 ? [`${plural(left.waiting, 'timeout')} waiting to run (setTimeout)`] : []),
+    ...(left.frames > 0 ? [`${plural(left.frames, 'frame callback')} in 1 s${frames}`] : []),
+    ...(left.timers > 0 ? [`${plural(left.timers, 'timer callback')} in 1 s`] : []),
+  ]
+  const onPageOf = (left) => [
+    ...(left.listeners.length > 0 ? [`${plural(left.listeners.length, 'listener')}: ${left.listeners.join(', ')}`] : []),
+    ...(left.elements.length > 0 ? [`${plural(left.elements.length, 'element')}: ${left.elements.join(', ')}`] : []),
+    ...(left.world.length > 0 ? [`${plural(left.world.length, 'object')} in the 3D world outside every scene: ${left.world.join(', ')}`] : []),
+  ]
+  const scenes = of(null)
+  const running = runningOf(
+    scenes,
+    now.ticking ? " (the engine's frame loop hasn't stopped)" : " (a frame loop of a scene's own: the engine's has stopped)",
+  )
+  const leftOn = onPageOf(scenes)
+  // what no widget's code was seen to start or add, a widget's may have all the same, where the
+  // check doesn't follow it (docs/course-widgets.md, "What a widget leaves")
+  const orWidget =
+    now.built.length > 0 ? `; if no scene did, a widget did, from code the check couldn't tie to it (docs/course-widgets.md, "What a widget leaves")` : ''
+  const stillRunning =
+    `Still running on slide ${slide + 1} (no scene), after every scene: ${running.join(', ') || 'nothing'}` +
+    (running.length > 0
+      ? ` — something keeps running after its scene is put away: a scene starts what its own code runs in build(), not as its file loads, stops it in serialize(), which the engine calls as the deck leaves it, and starts it again in restore() (docs/course-scenes.md, "What else a scene leaves")${orWidget}`
+      : '')
+  const leftOnPage = now.recorded
+    ? `Left on the page by the scenes: ${leftOn.join('; ') || 'nothing'}` +
+      (leftOn.length > 0
+        ? ` — a scene is put away by taking its root out of the 3D world and freeing what it holds; what its own code puts anywhere else, it takes away in serialize() and puts back in restore() (docs/course-scenes.md, "What else a scene leaves")${orWidget}`
+        : '')
+    : "Left on the page by the scenes: not checked, as the page as the first slide started wasn't recorded"
+  left.lines.push(stillRunning, leftOnPage)
+  if (running.length > 0) left.problems.push(stillRunning)
+  if (!now.recorded || leftOn.length > 0) left.problems.push(leftOnPage)
+  // and a line for each widget whose code was seen to leave something, after the scenes'
+  const widgets = new Set([
+    ...now.intervals,
+    ...now.waiting,
+    ...Object.keys(now.ranBy).filter((type) => ranIn(type, 'frames') + ranIn(type, 'timers') > 0),
+    ...[...now.listeners, ...now.elements, ...now.world].map((x) => x.by),
+  ])
+  widgets.delete(null)
+  for (const type of [...widgets].sort()) {
+    const widget = of(type)
+    const said = [runningOf(widget, '').join(', '), ...onPageOf(widget)].filter((s) => s.length > 0).join('; ')
+    const line =
+      `Left behind by the widget '${type}': ${said} — a widget stops what it starts, and takes away what it puts outside its ` +
+      `element, in its dispose(), which the engine calls each time its slide goes (docs/course-widgets.md, "What a widget leaves")`
+    left.lines.push(line)
+    left.problems.push(line)
+  }
+  return left
+}
+
 /**
  * Runs in the page before its own scripts: watches what a scene's code can
  * start or add that the engine doesn't put away with the scene, which keeps
@@ -86,25 +170,84 @@ function glObjects(counts) {
  * rule that text is never drawn in the 3D scene (lysark-design.md §4.2).
  * window.__lysarkPage() says where they stand, with the page's elements and
  * the 3D world's objects; recordGpuAtStart notes it as the first slide starts.
+ * And whose they are: what a widget's own code started or added, a course's
+ * widget's as much as the engine's (docs/course-widgets.md, "What a widget
+ * leaves"), is said as that widget's (`by`, below). Exported, with
+ * recordGpuAtStart, for scripts/check-left-behind.mjs, which tests whose code
+ * runs in a page of its own.
  */
-function watchPage() {
+export function watchPage() {
   const ran = { frames: 0, timers: 0 }
-  const intervals = new Set()
-  // the timeouts waiting to run, by id, each with its number in the order they were set
+  /** the frame and timer callbacks of each widget's that ran, by its type */
+  const ranBy = new Map()
+  const count = (type, what) => {
+    if (!ranBy.has(type)) ranBy.set(type, { frames: 0, timers: 0 })
+    ranBy.get(type)[what]++
+  }
+  /** the intervals alive, by id, each with the widget whose code set it, or null */
+  const intervals = new Map()
+  // the timeouts waiting to run, by id, each with its number in the order they were set, and its widget
   const timeouts = new Map()
   let set = 0
-  /** @type {{ target: string, type: string, listener: unknown, capture: boolean }[]} */
+  /** @type {{ target: string, type: string, listener: unknown, capture: boolean, by: string | null }[]} */
   const listeners = []
   const withText = new WeakSet()
   const uploaded = new WeakSet()
   const textures = []
+  /** the types of the widgets built */
+  const built = new Set()
+
+  // Whose code runs: a widget's, while its builder, onFrame or dispose() runs (__lysarkWatchWidgets,
+  // below), and while what that code set to run later runs, a timer's or a frame callback's, and
+  // what those set in turn; no one's otherwise, which is said as the scenes' code. What starts then,
+  // a timer, a frame callback, a listener on the window or the document, is that widget's, and so is
+  // what is put on the page then, the first time it is there: an element in the head, the body or
+  // the stage, a handler set as a property, an object in the 3D world. What a widget's code only puts
+  // back, a scene's handler it had set its own in place of, stays whose it was. `ticking` is whether
+  // the engine's frame loop ran as the code started (requestAnimationFrame, below). Code of a
+  // widget's run from anywhere else isn't followed: its listener when its event comes, an
+  // observer's or a promise's callback (docs/course-widgets.md, "What a widget leaves")
+  /** @type {{ type: string, ticking: boolean } | null} */
+  let by = null
+  /** the widget each element, handler and object in the world was put there by */
+  const putBy = new WeakMap()
+  /** each element, handler and object in the world on the page as a widget's code started or ended */
+  const seen = new WeakSet()
+  const placed = () => new Set([...elementsNow().map((e) => e.el), ...handlers().map((h) => h.fn), ...worldNow().map((w) => w.o)])
+  const as = (type, run) => {
+    const outer = by
+    for (const x of placed()) seen.add(x)
+    by = { type, ticking: window.__lysark?.isTicking?.() ?? true }
+    try {
+      return run()
+    } finally {
+      by = outer
+      for (const x of placed()) {
+        if (seen.has(x)) continue
+        seen.add(x)
+        putBy.set(x, type)
+      }
+    }
+  }
 
   const frame = window.requestAnimationFrame
   window.requestAnimationFrame = function (callback) {
     if (typeof callback !== 'function') return frame.call(window, callback)
+    const type = by?.type ?? null
+    // the engine's frame loop, started by a widget's code (its wake()): the first frame asked for
+    // once the loop runs, when it didn't as the code started (FrameLoop.start asks for it as it
+    // starts). It counts as the widget's, but runs as no one's, and so do the frames the loop asks
+    // for after it, so what the scenes' code does in them isn't said as the widget's
+    let engine = false
+    if (by && !by.ticking && window.__lysark?.isTicking?.()) {
+      by.ticking = true
+      engine = true
+    }
     return frame.call(window, (time) => {
       ran.frames++
-      return callback(time)
+      if (type === null) return callback(time)
+      count(type, 'frames')
+      return engine ? callback(time) : as(type, () => callback(time))
     })
   }
   // a timer's run counts if it is an interval's, whenever it was set, or a timeout's set
@@ -124,19 +267,23 @@ function watchPage() {
     function (handler, ...rest) {
       const n = ++set
       const code = typeof handler !== 'function'
+      const type = by?.type ?? null
       const id = start.call(
         window,
         code
           ? handler
           : function (...args) {
               if (!repeats) timeouts.delete(id)
-              if (repeats || n > (window.__lysarkPageAtStart?.set ?? 0)) ran.timers++
-              return handler.apply(this, args)
+              if (repeats || n > (window.__lysarkPageAtStart?.set ?? 0)) {
+                ran.timers++
+                if (type !== null) count(type, 'timers')
+              }
+              return type === null ? handler.apply(this, args) : as(type, () => handler.apply(this, args))
             },
         ...rest,
       )
-      if (repeats) intervals.add(id)
-      else if (!code) timeouts.set(id, n)
+      if (repeats) intervals.set(id, type)
+      else if (!code) timeouts.set(id, { n, by: type })
       return id
     }
   window.setTimeout = timer(window.setTimeout, false)
@@ -164,7 +311,7 @@ function watchPage() {
     const { once, signal } = typeof options === 'object' && options !== null ? options : {}
     // a listener that removes itself (once) is left out; one its signal removes, until it does
     if (target && listener && !once && !signal?.aborted && at(target, type, listener, options) < 0 && own()) {
-      const entry = { target, type, listener, capture: capture(options) }
+      const entry = { target, type, listener, capture: capture(options), by: by?.type ?? null }
       listeners.push(entry)
       signal?.addEventListener('abort', () => {
         const i = listeners.indexOf(entry)
@@ -232,21 +379,61 @@ function watchPage() {
       for (const key in target) if (key.startsWith('on') && typeof target[key] === 'function') found.push({ said: `${name} ${key}`, fn: target[key] })
       return found
     })
+  // but for the slide shown, and the one before it as it fades out: the overlay's (src/overlay/overlay.ts)
+  const elementsNow = () =>
+    parents().flatMap((parent) =>
+      [...parent.children].filter((el) => !el.matches('.slide-content')).map((el) => ({ el, said: `${said(el)} in ${said(parent)}` })),
+    )
+  const worldNow = () =>
+    [...(window.__lysark?.sceneLayer?.scene?.children ?? [])].map((o) => ({ o, said: `${o.type}${o.name ? ` '${o.name}'` : ''}` }))
   window.__lysarkPage = () => ({
     frames: ran.frames,
     timers: ran.timers,
-    intervals: intervals.size,
+    ranBy: Object.fromEntries([...ranBy].map(([type, n]) => [type, { ...n }])),
+    intervals: [...intervals].map(([id, type]) => ({ id, by: type })),
     set,
     timeouts: [...timeouts.values()],
-    listeners: listeners.map((l) => `${l.target} ${l.type}`),
-    handlers: handlers(),
+    listeners: listeners.map((l) => ({ said: `${l.target} ${l.type}`, by: l.by })),
+    handlers: handlers().map((h) => ({ ...h, by: putBy.get(h.fn) ?? null })),
     textures: [...textures],
-    // but for the slide shown, and the one before it as it fades out: the overlay's (src/overlay/overlay.ts)
-    elements: parents().flatMap((parent) =>
-      [...parent.children].filter((el) => !el.matches('.slide-content')).map((el) => ({ el, said: `${said(el)} in ${said(parent)}` })),
-    ),
-    world: [...(window.__lysark?.sceneLayer?.scene?.children ?? [])].map((o) => ({ o, said: `${o.type}${o.name ? ` '${o.name}'` : ''}` })),
+    elements: elementsNow().map((e) => ({ ...e, by: putBy.get(e.el) ?? null })),
+    world: worldNow().map((w) => ({ ...w, by: putBy.get(w.o) ?? null })),
+    built: [...built],
   })
+
+  // The widgets' code, run as theirs: recordGpuAtStart hands this the deck's handle as the deck sets
+  // it, before the first slide is shown. The overlay builds a slide's widgets through the context the
+  // slide engine gives each time it shows one (src/overlay/overlay.ts, src/engine/slide-engine.ts):
+  // each builder runs as its widget's, and the onFrame and dispose() it gives too, read from its own
+  // handle each time the overlay reads them, as the overlay reads them: a widget may give its
+  // dispose() or take its onFrame away after it is built. What isn't a widget goes back to the
+  // overlay as it came, which says it as it would
+  window.__lysarkWatchWidgets = (lysark) => {
+    const overlay = lysark?.overlay
+    if (!overlay || typeof overlay.show !== 'function') return
+    const show = overlay.show
+    const widget = (ctx, spec) => {
+      const type = String(spec?.type)
+      built.add(type)
+      const handle = as(type, () => ctx.createWidget(spec))
+      if (handle === null || typeof handle !== 'object' || typeof handle.el !== 'object' || handle.el === null) return handle
+      const watched = { el: handle.el }
+      for (const name of ['onFrame', 'dispose']) {
+        Object.defineProperty(watched, name, {
+          enumerable: true,
+          get: () => {
+            const run = handle[name]
+            return typeof run === 'function' ? (...args) => as(type, () => run.apply(handle, args)) : run
+          },
+        })
+      }
+      return watched
+    }
+    overlay.show = function (slide, chunks, ctx, ...rest) {
+      const watched = typeof ctx?.createWidget === 'function' ? { ...ctx, createWidget: (spec) => widget(ctx, spec) } : ctx
+      return show.call(this, slide, chunks, watched, ...rest)
+    }
+  }
 }
 
 /**
@@ -256,13 +443,14 @@ function watchPage() {
  * programs by their material's type, so the check can compare them with a
  * slide without a scene once every scene has been shown.
  */
-function recordGpuAtStart() {
+export function recordGpuAtStart() {
   let value
   Object.defineProperty(window, '__lysark', {
     configurable: true,
     get: () => value,
     set: (next) => {
       value = next
+      window.__lysarkWatchWidgets?.(next)
       const info = next?.sceneLayer?.renderer?.info
       if (info?.memory && !window.__lysarkGpuAtStart) {
         const programs = (info.programs ?? []).map((program) => program.type)
@@ -557,9 +745,9 @@ export async function checkOffline(file) {
     // same slide, once the engine's frame loop has stopped there (lysark-design.md §4), nothing
     // may run for a second, and the page may have no more intervals alive or timeouts waiting,
     // window or document listeners, elements in its head, body or the stage, or objects in the
-    // 3D world than as the first slide started (watchPage). And no canvas with text in it may
-    // have become a texture, anywhere
-    const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+    // 3D world than as the first slide started (watchPage). What a widget's code was seen to
+    // start or add is said on a line of the widget's, the rest as the scenes' (docs/course-widgets.md,
+    // "What a widget leaves"). And no canvas with text in it may have become a texture, anywhere
     const textures = await page.evaluate(() => window.__lysarkPage?.().textures ?? [])
     const left = { lines: [], problems: [] }
     if (sceneless.length > 0) {
@@ -580,64 +768,38 @@ export async function checkOffline(file) {
         const start = window.__lysarkPageAtStart
         // those here now that weren't as the first slide started, one by one
         const more = (now, then) => {
-          const rest = [...then]
+          const rest = then.map((x) => x.said)
           return now.filter((x) => {
-            const at = rest.indexOf(x)
+            const at = rest.indexOf(x.said)
             if (at >= 0) rest.splice(at, 1)
             return at < 0
           })
         }
+        const alive = new Set((start?.intervals ?? []).map((i) => i.id))
+        const whose = ({ said, by }) => ({ said, by })
+        // each with the type of the widget whose code started or added it, or null (watchPage)
         return {
           recorded: start !== undefined,
           frames: page.frames,
           timers: page.timers,
+          ranBy: page.ranBy,
+          built: page.built,
           ticking: window.__lysark.isTicking(),
-          intervals: Math.max(0, page.intervals - (start?.intervals ?? 0)),
+          intervals: page.intervals.filter((i) => !alive.has(i.id)).map((i) => i.by),
           // set once the deck had started, and still to run
-          waiting: start ? page.timeouts.filter((n) => n > start.set).length : 0,
+          waiting: start ? page.timeouts.filter((t) => t.n > start.set).map((t) => t.by) : [],
           listeners: [
             ...more(page.listeners, start?.listeners ?? []),
             // set as a property since, or set to another function
-            ...page.handlers.filter((h) => start?.handlers.get(h.said) !== h.fn).map((h) => h.said),
-          ],
-          elements: page.elements.filter((e) => !start?.elements.has(e.el)).map((e) => e.said),
-          world: page.world.filter((w) => !start?.world.has(w.o)).map((w) => w.said),
+            ...page.handlers.filter((h) => start?.handlers.get(h.said) !== h.fn),
+          ].map(whose),
+          elements: page.elements.filter((e) => !start?.elements.has(e.el)).map(whose),
+          world: page.world.filter((w) => !start?.world.has(w.o)).map(whose),
         }
       })
-      const frames = now.frames - before.frames
-      const timers = now.timers - before.timers
-      const running = [
-        ...(now.intervals > 0 ? [`${plural(now.intervals, 'interval')} (setInterval)`] : []),
-        ...(now.waiting > 0 ? [`${plural(now.waiting, 'timeout')} waiting to run (setTimeout)`] : []),
-        ...(frames > 0
-          ? [
-              `${plural(frames, 'frame callback')} in 1 s` +
-                (now.ticking ? " (the engine's frame loop hasn't stopped)" : " (a frame loop of a scene's own: the engine's has stopped)"),
-            ]
-          : []),
-        ...(timers > 0 ? [`${plural(timers, 'timer callback')} in 1 s`] : []),
-      ]
-      const leftOn = [
-        ...(now.listeners.length > 0 ? [`${plural(now.listeners.length, 'listener')}: ${now.listeners.join(', ')}`] : []),
-        ...(now.elements.length > 0 ? [`${plural(now.elements.length, 'element')}: ${now.elements.join(', ')}`] : []),
-        ...(now.world.length > 0
-          ? [`${plural(now.world.length, 'object')} in the 3D world outside every scene: ${now.world.join(', ')}`]
-          : []),
-      ]
-      const stillRunning =
-        `Still running on slide ${slide + 1} (no scene), after every scene: ${running.join(', ') || 'nothing'}` +
-        (running.length > 0
-          ? ' — something keeps running after its scene is put away: a scene starts what its own code runs in build(), not as its file loads, stops it in serialize(), which the engine calls as the deck leaves it, and starts it again in restore() (docs/course-scenes.md, "What else a scene leaves")'
-          : '')
-      const leftOnPage = now.recorded
-        ? `Left on the page by the scenes: ${leftOn.join('; ') || 'nothing'}` +
-          (leftOn.length > 0
-            ? ' — a scene is put away by taking its root out of the 3D world and freeing what it holds; what its own code puts anywhere else, it takes away in serialize() and puts back in restore() (docs/course-scenes.md, "What else a scene leaves")'
-            : '')
-        : "Left on the page by the scenes: not checked, as the page as the first slide started wasn't recorded"
-      left.lines.push(stillRunning, leftOnPage)
-      if (running.length > 0) left.problems.push(stillRunning)
-      if (!now.recorded || leftOn.length > 0) left.problems.push(leftOnPage)
+      const said = whatWasLeft(slide, before, now)
+      left.lines.push(...said.lines)
+      left.problems.push(...said.problems)
     } else {
       // as the GPU's: a lecture whose every slide has a scene is fine, but not checked for this
       left.lines.push('Still running, and left on the page by the scenes: not checked (no slide without a scene)')

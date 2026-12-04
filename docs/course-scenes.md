@@ -320,6 +320,11 @@ as the first slide started:
   its body or the stage's layers, and no object in the 3D world. The check says "Left on the page
   by the scenes: 1 listener: window keydown — …".
 
+What a slide's widget's code was seen to start or put there is said on a line of the widget's
+instead ([course-widgets.md](course-widgets.md), "What a widget leaves"); the rest is said as the
+scenes', and, in a lecture with a widget, as maybe a widget's, from code the check couldn't tie
+to it.
+
 And on any slide, no canvas with text drawn in it (`fillText`, `strokeText`) may become a WebGL
 texture: text is never drawn in the 3D scene (lysark-design.md §4.2); it goes on the slide, or in
 a label anchored to the scene.
@@ -421,10 +426,13 @@ Engine CI's test course for failures has a lecture for each of the three, each w
 that fails only that: `spinner` keeps a frame loop, an interval and a timeout that sets itself
 again every 5 s running (`left-running`); `litter` leaves a window listener, a document
 `onvisibilitychange`, an element in the body, a style in the head and an object in the 3D world
-(`left-on-page`); `signboard` draws text into a texture (`left-text`). And a fourth, `fan`
-(`left-nothing`), which the check passes. `scripts/check-left-behind.mjs` builds each and requires
-the check to fail the first three on their own line alone, naming each thing, to pass the fan,
-and every other line of each to pass. That line is then the one problem the check gives, which
+(`left-on-page`, whose scene's slide also has a widget that puts away what it starts: the check
+gives the widget no line, and the verdict ends saying a widget may have left it); `signboard`
+draws text into a texture (`left-text`). And a fourth, `fan` (`left-nothing`), which the check
+passes, with a widget that puts away what it starts; and a widget's (`left-by-widget`,
+course-widgets.md). `scripts/check-left-behind.mjs` builds each and requires the check to fail
+the first three on their own line alone, naming each thing, to pass the fan, and every other line
+of each to pass. That line is then the one problem the check gives, which
 `lysark site` leads its failure with, so the course's run names what the scene left rather than
 the check's first line. Tried: with any one of the three left out of the check's verdict, the
 script fails.

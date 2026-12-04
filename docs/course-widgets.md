@@ -1,13 +1,13 @@
 # A course's own widgets
 
-Step 18 of [lysark-v2.md](lysark-v2.md), its first part, built 2026-12-04: a course can have
-widgets of its own, beside the engine's, and its slides list them under `widgets:` as they list
-a plot. A widget is the course's code, run on the page when its slide is shown, and a
-description of what slides may write in it, which the build checks slides against. It follows a
-course's own scenes ([course-scenes.md](course-scenes.md)) in where it is, the rules the build
-holds it to and the files it may bring. Its second part, planned next: `lysark check` on what a
-widget leaves behind when its slide goes (below, "Not yet"). Course and lecture scripts, step
-18's other half, wait for the author's answers to questions about their format
+Step 18 of [lysark-v2.md](lysark-v2.md), built 2026-12-04: a course can have widgets of its
+own, beside the engine's, and its slides list them under `widgets:` as they list a plot. A
+widget is the course's code, run on the page when its slide is shown, and a description of what
+slides may write in it, which the build checks slides against. It follows a course's own scenes
+([course-scenes.md](course-scenes.md)) in where it is, the rules the build holds it to and the
+files it may bring, and `lysark check` says what a widget leaves behind when its slide goes, as
+it says a scene's (below, "What a widget leaves"; the step's second part). Course and lecture
+scripts, step 18's other half, wait for the author's answers to questions about their format
 ([handover.md](handover.md), "Proposals (not built)").
 
 ## Where they are
@@ -155,6 +155,89 @@ panel has every widget of the course, so it stops the panel for every lecture un
 In the lecture files it stops only those of lectures with that widget, which `lysark check`
 fails.
 
+## What a widget leaves
+
+The engine puts a widget away by calling its `dispose()` and taking its slide's text off the page,
+its element with it; what the widget's own code started, or put anywhere else, stays. And a
+widget is built again each time its slide is shown, where a scene is built once and put away and
+back ([course-scenes.md](course-scenes.md), "What else a scene leaves"): an interval its
+`dispose()` doesn't stop is one more each time. So a widget stops what it starts, and takes away
+what it puts outside its element, in its `dispose()`. A clock that counts in an interval, turns
+its hand in a frame loop of its own, listens for keys on the window and puts a tip in the page's
+body (test/failing-course/lysark/widgets/clock.ts has the whole of it):
+
+```ts
+const counting = setInterval(count, 1000)
+let frame = requestAnimationFrame(turn)          // turn() asks for the next frame itself
+window.addEventListener('keydown', hold)
+window.addEventListener('keyup', hold)
+const tip = document.body.appendChild(document.createElement('div'))
+return {
+  el,
+  dispose() {
+    clearInterval(counting)
+    cancelAnimationFrame(frame)
+    window.removeEventListener('keydown', hold)
+    window.removeEventListener('keyup', hold)
+    tip.remove()
+  },
+}
+```
+
+Motion a widget draws in its `onFrame` needs none of that: the engine stops calling it as the
+slide goes.
+
+`lysark check` looks for what a widget leaves where it looks for a scene's, on the lecture's last
+slide without a scene, once every slide has been shown, forward and back, and put away. What a
+widget's code was seen to start or put there is said on a line of the widget's own, after the
+scenes' lines, which fails the lecture:
+
+```
+Left behind by the widget 'ticker': 2 intervals (setInterval), 2 timeouts waiting to run
+(setTimeout), 140 frame callbacks in 1 s, 56 timer callbacks in 1 s; 5 listeners: window keydown,
+document visibilitychange, window keydown, document visibilitychange, window onresize; 2 elements:
+div.ticker-tip in body, div.ticker-tip in body — a widget stops what it starts, and takes away
+what it puts outside its element, in its dispose(), …
+```
+
+Two of each, as the ticker's slide was shown twice; the handler set as the window's property is
+one, the second build's in the first's place. A widget's code is its builder, its `onFrame` and
+its `dispose()` as they run, and the timers and frame callbacks they set, and what those set in
+turn. What starts then is the widget's, a timer, a frame callback, a listener on the window or the
+document, and so is what is put on the page then, the first time it is there: an element in the
+head, the body or the stage, a handler set as a property, an object in the 3D world. What a
+widget's code only puts back, a scene's handler it had set its own in place of, stays whose it
+was. The check reads a widget's `onFrame` and `dispose()` from what its builder gave each time,
+as the engine does, so one it gives or takes away after it is built counts as the engine sees it.
+The engine's frame loop, when a widget's `wake()` starts it, counts as the widget's in its first
+frame, so a widget left behind that wakes the engine shows it; what runs in the engine's frames,
+the scene's code too, isn't the widget's. The engine's own widgets are watched the same way, and
+leave nothing on the demo or the test course's lectures.
+
+The check can't tie to a widget what its code starts from anywhere else, where it doesn't follow
+it: a listener of the widget's when its event comes (a click on its button, a key), an observer's
+callback (a `ResizeObserver`'s), a promise's (`.then`, or after an `await`), and the like. That is
+said on the scenes' lines, which, in a lecture with a widget, end "if no scene did, a widget did,
+from code the check couldn't tie to it". What a widget's file does as it loads, outside its
+builder, is as a scene file's top level: it runs before the first slide, so it is in the page the
+check compares with, and only what keeps running in the second the check watches is said, on the
+scenes' line. That, and what the check can't see at all, from a scene or a widget (an observer, a
+listener on an element, and the rest), is in course-scenes.md, "What the check can't see".
+
+Engine CI's test course for failures has two widgets. `ticker` leaves intervals, frame loops,
+timeouts that set themselves again, listeners on the window and the document, a handler and
+elements behind, the document's listener from its `onFrame` (the lecture `left-by-widget`).
+`clock` puts away what it starts: it is on the slides of `left-nothing`, which the check passes,
+and of `left-on-page`, whose scene leaves what it starts and whose verdict names nothing of the
+clock's, and ends saying a widget may have left it, where `left-running`'s, without a widget,
+doesn't. `scripts/check-left-behind.mjs` requires each line. First, in a page of its own with a
+stand-in for the deck, it requires what no lecture shows: the engine's frames a widget's
+`wake()` starts, a `dispose()` given and an `onFrame` taken away after the build, a scene's
+handler a `dispose()` puts back, and an object put in the 3D world; and the lines' wording
+(`whatWasLeft`, scripts/check-offline.mjs) in each case, the scenes' two lines with a widget on
+the lecture and without. Tried: with any one of the check's rules left out (twelve of them, the
+hook on the overlay and each line's ending among them), the script fails.
+
 ## Files a widget brings
 
 A widget's code can bring files of its own, and the build holds them to the same rules as a
@@ -186,12 +269,6 @@ type-checked"). The test course's gauge is checked so in engine CI.
 
 ## Not yet
 
-- **What a widget leaves behind.** `lysark check` fails a lecture whose scene leaves a timer, a
-  listener or an element behind when the deck leaves it ([course-scenes.md](course-scenes.md),
-  "What else a scene leaves"). A widget can leave the same, a timer its `dispose()` doesn't
-  stop; the check sees it on a slide without a scene, as it looks for a scene's, but its
-  message blames a scene. Step 18's second part makes the check say a widget may have left it,
-  with a test course lecture that fails it.
 - **A parameter that is a choice or a list.** A description's parameters are `text`, `number`,
   `range` and `channel`. A widget that wants one of a few words (robotics' `profile`) or a list
   takes `text` and reads it itself, and a slide's mistake in it shows on the page, not in the
@@ -215,3 +292,8 @@ type-checked"). The test course's gauge is checked so in engine CI.
   print theme's colour in the PDF's page too, and that the panel's build carries the gauge;
   `lysark check` runs the lecture with it; and `lysark typecheck` checks `gauge.ts`.
   `check-editor` names the widget that throws in every frame of a slide in the panel's banner.
+- `check-left-behind` (engine CI) builds the failing test course's lectures with widgets and
+  requires `lysark check` to say what `ticker` leaves as its, and nothing of `clock`'s, with the
+  rules of whose code runs tried in a page of its own (above, "What a widget leaves"). The
+  failing course's widgets are type-checked against `lysark/api` with its scenes
+  (`scripts/api-types.test.mjs`).

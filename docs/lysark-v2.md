@@ -757,14 +757,17 @@ and `Features`' `moving()`, and the package's exports give TypeScript the API's 
   widget whose builder, `onFrame` or `dispose()` throws no longer takes its slide or the other
   widgets with it, and the error names it; the files its code brings are held to a scene's
   rules. The test course's `gauge` shows the cart's place, which engine CI checks:
-  [course-widgets.md](course-widgets.md). Its second part, `lysark check` on what a widget
-  leaves, is next; course and lecture scripts wait for the author's answers to the questions in
+  [course-widgets.md](course-widgets.md). Its second part: `lysark check` says what a widget's
+  code leaves behind on a line of the widget's, apart from the scenes' (course-widgets.md, "What
+  a widget leaves"). Course and lecture scripts wait for the author's answers to the questions in
   handover.md, "Proposals (not built)".
 
 Released as engine v2.24.0 (2026-12-04), step 18's first part with what its two reviews found, on
 the author's "Tag and push as you feel". A minor tag: `lysark/api` adds `parseBinding` and
 `readField` with their types, `WidgetBuilder` takes any spec with a `type`, and
-`WidgetBuilders.add` takes `replace`; the extension stays 0.4.4.
+`WidgetBuilders.add` takes `replace`; the extension stays 0.4.4. Its second part, with what its
+two reviews found, is engine v2.25.0 (2026-12-04): a minor tag, as `lysark check` says more and
+no lecture's file changes.
 
 ## 7. Postponed
 
