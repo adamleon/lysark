@@ -746,6 +746,11 @@ extension stays 0.4.4.
   and `@types/three` itself and runs `npx tsc`. Engine CI does it on the test course, installed
   as a course is: [api.md](api.md), "How course code is type-checked".
 
+Released as engine v2.22.0 (2026-12-04), step 17 in its five parts with what the reviews of each
+found, on the author's "Tag and push as you feel". A minor tag: `lysark/api` adds `loadModel`
+and `Features`' `moving()`, and the package's exports give TypeScript the API's declarations (`types/`) and add
+`tsconfig.course.json`; the extension stays 0.4.4.
+
 ## 7. Postponed
 
 Each item waits until a real lecture needs it. Details are in the archived review notes, except

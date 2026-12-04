@@ -713,6 +713,21 @@ scene makes; size limits for a course scene's files; type-checking course code.
   another scene reads it, which is the per-image rule as the author confirmed it (a proposal in
   step 17's report). Eighty-three mutants of the count each fail a test.
 
+**Engine v2.22.0 (2026-12-04)**, on the author's "Tag and push as you feel": step 17, course
+scenes, in its five parts, and what the reviews of each found, the last in fc248b6. Before it,
+the release gate passed on main: the unit tests, `lysark check` on every lecture, the editor
+check in Chromium and Firefox (headless), the test course's checks (offline too), the failing
+course's and what a scene leaves, check-dev on the demo, every scene and the test course, the
+API's declarations against `src/`, and the PDFs made twice. The last round's fixes change no
+lecture's file by a byte, so those results hold for it. Baneplanlegging (4,303,939 bytes, 5,155
+more) passes `lysark check`, and its PDF is v2.21.0's within 0.02 % on every page. The demo's
+pages 10 and 12 differ between any two exports, as before; its page 5 was 1.5 % off in one export,
+and eight more, four of this and four of v2.21.0, were each within 0.09 %: the camera comes to
+rest a few pixels short of a close-up (a proposal below). The extension stays 0.4.4. Moving the
+course from v2.14.1 now brings these too (the Update engine workflow, with `v2.22.0`); a course
+that wants its scene code type-checked installs `typescript` and `@types/three` at the versions
+[api.md](api.md) names.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
@@ -1374,6 +1389,26 @@ Proposals (not built):
   solution for both tracks); unreachable today, as agilus-duo has no IK.
 - From step 17: scene hooks, a scene's own code on each frame, through the engine's loop
   (lysark-v2.md section 7, "Scene hooks"), when a lecture needs a scene that moves by itself.
+- From step 17: what `lysark check` can't see a scene leave, and versioning the type check, each
+  in lysark-v2.md section 7 with the way I'd take; a `lysark typecheck` command, a type check in
+  the course's CI, and the Update engine workflow installing `typescript` and `@types/three` again
+  at the new engine's versions when the course has them (part 5, above).
+- From step 17: `lysark/api` could hand out what a course now writes itself: the bytes of a file
+  brought with `?inline` (each scene decodes the `data:` URL, course-scenes.md, "Other formats"),
+  and urdf-loader, which robotics has and a course adds to its own `package.json` to read a URDF.
+  Each is a minor tag. Waits for a course scene that needs it.
+- From step 17: GPU instancing in a model a course's scene brings. It is refused as in a scene
+  file, though the sweep frees an instanced mesh's buffers now, the first reason; what stays is
+  that the outline look leaves it out (looks/outline.ts). Waits for a model that needs it.
+- From step 17's last review: the limit of 2048 pixels a side is read for every image in a model,
+  so an image that only another scene, or a part three never draws, reads is refused, though
+  three never uploads it; the total already counts only what three draws. Reading the side limit
+  for those images only changes the rule as the author confirmed it, so it waits for a yes.
+- From the v2.22.0 gate: the camera comes to rest once every channel is within 2e-3 of its target
+  and as slow (`settledNow`, camera-controller.ts), and stays where it is, a few pixels off on a
+  close-up, so a PDF page can differ by about 1.5 % between exports (the demo's page 5, once in
+  nine). Setting the channels to their targets as it settles would make such pages the same each
+  time; it changes the PDFs by those pixels, so it waits for the author's yes.
 
 The **framework** (M1–M7 + theme + Agilus mesh) is complete. On top of it, the
 **first real lecture** — *Baneplanlegging* (trajectory planning, AIS2105, Norwegian)
@@ -1651,9 +1686,10 @@ engine v2.19.0 (2026-12-03, on the author's "Tag and push as you feel"; the exte
 0.4.4, and the course stays on v2.14.1 until the author moves it).
 The author answered step 16's list on 2026-12-03 (above), and engine v2.20.0 has what came of it;
 the author's answers to the proposals the same late morning are in v2.21.0.
-Next: step 17, course scenes, with
-the declarations for type-checking course code (api.md) and the fix for a failed change of
-scene (proposals below) built with it. A media limit above 100 MB waits
+Step 17, course scenes, is built (2026-12-03 and 2026-12-04), with the declarations for
+type-checking course code ([api.md](api.md)) and the fix for a failed change of scene, and
+released as engine v2.22.0. Next: step 18, a course's widgets, then its scripts, on the author's
+go, and the author's call on step 17's proposals (below). A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of
