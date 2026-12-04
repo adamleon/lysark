@@ -15,14 +15,22 @@ const CONFIG_FILE = join(ENGINE_ROOT, 'vite.config.ts')
  * @typedef {{ name: string, dir: string, lecturesRoot: string, courseRoot: string }} Lecture
  */
 
-/** lecture folders (folders with a slides.md) under <courseRoot>/lectures, sorted */
+/**
+ * lecture folders (folders with a slides.md) under <courseRoot>/lectures, sorted;
+ * a link counts as what it links to, and one to nothing, or one of a loop of
+ * links (ELOOP), isn't one (the lecture list of lysark dev, listLectures, the same)
+ */
 export function lecturesIn(courseRoot) {
   const lecturesRoot = join(courseRoot, 'lectures')
   if (!existsSync(lecturesRoot)) return []
   return readdirSync(lecturesRoot)
     .filter((name) => {
       const dir = join(lecturesRoot, name)
-      return statSync(dir).isDirectory() && existsSync(join(dir, 'slides.md'))
+      try {
+        return statSync(dir).isDirectory() && existsSync(join(dir, 'slides.md'))
+      } catch {
+        return false
+      }
     })
     .sort()
     .map((name) => ({ name, dir: join(lecturesRoot, name), lecturesRoot, courseRoot }))

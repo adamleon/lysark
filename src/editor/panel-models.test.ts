@@ -297,7 +297,7 @@ describe('loadModels', () => {
     const bytes = glb({
       meshes: sizes.map((_, k) => ({ uvs: true, material: k })),
       materials: sizes.map((_, k) => ({ pbrMetallicRoughness: { baseColorTexture: { index: k }, metallicFactor: 0 } })),
-      textures: sizes.map((side) => ({ bytes: jpeg(side, side), mimeType: 'image/jpeg' })),
+      textures: sizes.map((side, k) => ({ bytes: jpeg(side, side, { mark: k }), mimeType: 'image/jpeg' })),
     })
     const { read } = host({ 'models/photos.glb': { base64: base64(bytes) } })
     const photos = ref('photos', 'models/photos.glb', 40, 'm', 'file')

@@ -1,8 +1,10 @@
 import * as THREE from 'three'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
+import { WebGLPrograms } from 'three/src/renderers/webgl/WebGLPrograms.js'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WITHOUT_FILE_MATERIAL, type SceneObject } from '../engine/object-types'
-import { binaryStl, cylinder, glb, glbEdits, png, textStl, UNIT_CUBE, type GlbEdit } from './model-test-files.js'
+import { modelBytesProblem } from '../compiler/model-types'
+import { binaryStl, cylinder, glb, glbEdits, jpeg, png, textStl, UNIT_CUBE, type GlbEdit, type GlbJson } from './model-test-files.js'
 import { decodeBase64, loadModel, modelLoader, parseModel } from './models'
 import { buildObject } from './objects'
 
@@ -315,6 +317,405 @@ describe('models', () => {
       grey = '#999999'
       const [again] = meshes(await loadModel(`data:model/gltf-binary;base64,${base64(bare)}`))
       expect((again.material as THREE.MeshStandardMaterial).color.getHexString()).toBe('999999')
+    })
+
+    it("holds its images as three uploads them, as many copies as the build's check counts (three r185)", async () => {
+      browser()
+      // three's own choice of the maps a material's shader draws (WebGLPrograms.getParameters), given as
+      // little of a renderer as it reads: the renderer binds, so uploads, only a map its shader draws
+      const renderer = {
+        getRenderTarget: () => null,
+        state: { buffers: { depth: { getReversed: () => false } } },
+        shadowMap: { enabled: false, type: THREE.PCFShadowMap },
+        toneMapping: THREE.NoToneMapping,
+        outputColorSpace: THREE.SRGBColorSpace,
+      }
+      const capabilities = { logarithmicDepthBuffer: false, precision: 'highp', getMaxPrecision: (precision: string) => precision }
+      const clipping = { numPlanes: 0, numIntersection: 0 }
+      const programs = new WebGLPrograms(renderer as never, { get: () => null } as never, { has: () => false } as never, capabilities as never, {} as never, clipping as never)
+      const lights = {
+        ...{ directional: [], point: [], spot: [], spotLightMap: [], rectArea: [], hemi: [] },
+        ...{ directionalShadowMap: [], pointShadowMap: [], spotShadowMap: [], numSpotLightShadowsWithMaps: 0, numLightProbes: 0 },
+      }
+      const stage = { fog: null, environment: null }
+      /** the textures three uploads for the model: each map a shader draws, once for each picture and its settings (WebGLTextures' cache key) */
+      const uploads = (model: THREE.Object3D) => {
+        const held = new Set<string>()
+        model.traverse((node) => {
+          const mesh = node as THREE.Mesh
+          if (!mesh.isMesh) return
+          for (const material of [mesh.material].flat()) {
+            // the renderer draws, so binds, only a visible material (WebGLRenderer.projectObject)
+            if (!material.visible) continue
+            const drawn = programs.getParameters(material, lights as never, [], stage as never, mesh, []) as unknown as Record<string, unknown>
+            for (const [name, value] of Object.entries(material)) {
+              const t = value as THREE.Texture | null
+              if (!t?.isTexture) continue
+              // three names each map it draws as the material does
+              expect(drawn, name).toHaveProperty(name)
+              if (!drawn[name]) continue
+              const settings = [t.wrapS, t.wrapT, t.magFilter, t.minFilter, t.anisotropy, t.format, t.type, t.generateMipmaps, t.premultiplyAlpha, t.flipY]
+              held.add([t.source.uuid, ...settings, t.unpackAlignment, t.colorSpace].join())
+            }
+          }
+        })
+        return held.size
+      }
+      /**
+       * four boxes, each showing an image of its own, 2048 x 2048: the most the check allows, so a copy more is
+       * refused. Each image's bytes are its own (a comment in it): lysark's loader reads images of the same bytes
+       * as one
+       */
+      const photos = (edit: GlbEdit) =>
+        glb({
+          meshes: [0, 1, 2, 3].map((k) => ({ uvs: true, material: k, translation: [2 * k, 0, 0] })),
+          materials: [0, 1, 2, 3].map((k) => ({ pbrMetallicRoughness: { baseColorTexture: { index: k }, metallicFactor: 0 } })),
+          textures: [0, 1, 2, 3].map((k) => ({ bytes: jpeg(2048, 2048, { mark: k }), mimeType: 'image/jpeg' })),
+          edits: [(json) => (json.extensionsUsed = ['KHR_texture_transform', 'KHR_materials_unlit']), edit],
+        })
+      const turn = { KHR_texture_transform: { rotation: 1 } }
+      /**
+       * the first material reads the k-th texture again, with `info`, as `slot`: its own key, or pbrMetallicRoughness's
+       * or an extension's, as 'KHR_materials_sheen.sheenColorTexture'
+       */
+      const again =
+        (k: number, info: Record<string, unknown> = {}, slot = 'normalTexture'): GlbEdit =>
+        (json) => {
+          const material = json.materials[0]
+          const [outer, inner] = slot.split('.')
+          if (inner === undefined) material[outer] = { index: k, ...info }
+          else if (outer === 'pbrMetallicRoughness') material.pbrMetallicRoughness[inner] = { index: k, ...info }
+          else ((material.extensions ??= {})[outer] ??= {})[inner] = { index: k, ...info }
+        }
+      /** the first material's extension given `values` too: a factor, say */
+      const factor =
+        (extension: string, values: Record<string, unknown>): GlbEdit =>
+        (json) =>
+          Object.assign(((json.materials[0].extensions ??= {})[extension] ??= {}), values)
+      const both =
+        (...edits: GlbEdit[]): GlbEdit =>
+        (json) => {
+          for (const edit of edits) edit(json)
+        }
+      const transform = (values: Record<string, unknown>) => ({ extensions: { KHR_texture_transform: values } })
+      /** a fifth box, reading the first image through a sampler of its own (glTF NEAREST, 9728), so an upload of its own if drawn; `place` puts its node */
+      const fifth =
+        (place: (json: GlbJson, node: number) => void): GlbEdit =>
+        (json) => {
+          json.samplers = [{ magFilter: 9728 }]
+          json.textures.push({ source: 0, sampler: 0 })
+          json.materials.push({ pbrMetallicRoughness: { baseColorTexture: { index: 4 }, metallicFactor: 0 } })
+          json.meshes.push({ primitives: json.meshes[0].primitives.map((primitive: GlbJson) => ({ ...primitive, material: 4 })) })
+          json.nodes.push({ mesh: 4, translation: [8, 0, 0] })
+          place(json, 4)
+        }
+      const animate = (json: GlbJson, node: number) =>
+        (json.animations = [{ channels: [{ sampler: 0, target: { node, path: 'translation' } }], samplers: [{ input: 0, output: 0 }] }])
+      /** the fifth material cut out (alpha mode MASK, `values` its cutoff, say) with its colour's alpha `alpha`, if any */
+      const cut =
+        (alpha: unknown, values: Record<string, unknown> = {}): GlbEdit =>
+        (json) => {
+          Object.assign(json.materials[4], { alphaMode: 'MASK', ...values })
+          json.materials[4].pbrMetallicRoughness.baseColorFactor = alpha === undefined ? [1, 1, 1] : [1, 1, 1, alpha]
+        }
+      const inScene = (json: GlbJson, node: number) => json.scenes[0].nodes.push(node)
+      /**
+       * a last box, in the scene the model shows, reading the fourth image through a sampler of its own: an
+       * upload more in every file, which takes it past the limit, so the check says its count for each
+       */
+      const past: GlbEdit = (json) => {
+        json.samplers = [...(json.samplers ?? []), { wrapS: 33071 }]
+        json.textures.push({ source: 3, sampler: json.samplers.length - 1 })
+        json.materials.push({ pbrMetallicRoughness: { baseColorTexture: { index: json.textures.length - 1 }, metallicFactor: 0 } })
+        json.meshes.push({ primitives: json.meshes[0].primitives.map((primitive: GlbJson) => ({ ...primitive, material: json.materials.length - 1 })) })
+        json.nodes.push({ mesh: json.meshes.length - 1, translation: [-2, 0, 0] })
+        json.scenes[json.scene ?? 0].nodes.push(json.nodes.length - 1)
+      }
+      /** each case's uploads but the last box's, three's and the check's alike */
+      const cases: Record<string, [number, GlbEdit]> = {
+        'its own colour, uncopied': [4, again(0)],
+        'its own colour, turned after the colour': [4, again(0, { extensions: turn })],
+        "a later material's colour, uncopied": [4, again(1)],
+        "a later material's colour, turned before it": [5, again(1, { extensions: turn })],
+        "a later material's colour, moved only": [5, again(1, transform({ offset: [0.5, 0] }))],
+        "a later material's colour, scaled only": [5, again(1, transform({ scale: [2, 2] }))],
+        "a later material's colour, through texture coordinates 1": [5, again(1, { texCoord: 1 })],
+        "a later material's colour, through a transform's texture coordinates 1": [5, again(1, transform({ texCoord: 1 }))],
+        "a later material's colour, through texture coordinates -1": [4, again(1, { texCoord: -1 })],
+        "a later material's colour, through a transform that changes nothing": [4, again(1, transform({ texCoord: 0 }))],
+        // the order GLTFLoader loads the materials in: each scene's nodes depth first, then the nodes animations move
+        'the later material first in the scene': [4, both(again(1, { extensions: turn }), (json) => (json.scenes[0].nodes = [1, 0, 2, 3]))],
+        "the later material's node above the first's": [
+          4,
+          both(again(1, { extensions: turn }), (json) => {
+            json.nodes[1].children = [0]
+            json.scenes[0].nodes = [1, 2, 3]
+          }),
+        ],
+        'the four under one node, in their order': [
+          5,
+          both(again(1, { extensions: turn }), (json) => {
+            json.nodes.push({ children: [0, 1, 2, 3] })
+            json.scenes[0].nodes = [4]
+          }),
+        ],
+        "the first's node two below a node that holds the later's beside them": [
+          5,
+          both(again(1, { extensions: turn }), (json) => {
+            json.nodes.push({ children: [0] }, { children: [4, 1] })
+            json.scenes[0].nodes = [5, 2, 3]
+          }),
+        ],
+        'another scene, first, with the later material': [
+          4,
+          both(again(1, { extensions: turn }), (json) => {
+            json.scenes = [{ nodes: [1] }, { nodes: [0, 1, 2, 3] }]
+            json.scene = 1
+          }),
+        ],
+        "the later material only an animation's, after the copy, made before a third's emission": [
+          5,
+          both(again(1, { extensions: turn }), (json) => {
+            json.scenes[0].nodes = [0, 2, 3]
+            animate(json, 1)
+            json.materials[2].emissiveTexture = { index: 1 }
+          }),
+        ],
+        "the later material only an animation's, setting sRGB on a normal map apart from a copy made before": [
+          5,
+          both(again(1), (json) => {
+            json.scenes[0].nodes = [0, 2, 3]
+            animate(json, 1)
+            json.materials[2].occlusionTexture = { index: 1, extensions: turn }
+          }),
+        ],
+        // what three draws: the shown scene's triangles
+        'a fifth box, drawn': [5, fifth(inScene)],
+        'a fifth box, only in a scene not shown': [4, fifth((json, node) => json.scenes.push({ nodes: [node] }))],
+        'a fifth box, in the first scene, which the file names none of': [
+          5,
+          fifth((json, node) => {
+            json.scenes = [{ nodes: [0, 1, 2, 3, node] }, { nodes: [0, 1, 2, 3] }]
+            delete json.scene
+          }),
+        ],
+        'a fifth box, in the second scene, which the file names none of': [
+          4,
+          fifth((json, node) => {
+            json.scenes = [{ nodes: [0, 1, 2, 3] }, { nodes: [0, 1, 2, 3, node] }]
+            delete json.scene
+          }),
+        ],
+        'a fifth box, in the scene the file shows': [
+          5,
+          fifth((json, node) => {
+            json.scenes.push({ nodes: [0, 1, 2, 3, node] })
+            json.scene = 1
+          }),
+        ],
+        'a fifth box, only one an animation moves': [4, fifth(animate)],
+        'a fifth box, as lines': [
+          4,
+          fifth((json, node) => {
+            json.scenes[0].nodes.push(node)
+            json.meshes[4].primitives[0].mode = 1
+          }),
+        ],
+        'a fifth box, as points': [
+          4,
+          fifth((json, node) => {
+            json.scenes[0].nodes.push(node)
+            json.meshes[4].primitives[0].mode = 0
+          }),
+        ],
+        // a cut-out material whose colour's alpha alone is under its cutoff, 0.5 when the file gives none, which
+        // parseModel hides; compared as three compares them
+        'a fifth box, cut out by its colour': [4, both(fifth(inScene), cut(0.2))],
+        'a fifth box, cut out by its colour, unlit': [
+          4,
+          both(fifth(inScene), cut(0.2, { extensions: { KHR_materials_unlit: {} } })),
+        ],
+        'a fifth box, cut out by its colour under a cutoff given as text': [4, both(fifth(inScene), cut(0.2, { alphaCutoff: '0.6' }))],
+        'a fifth box, its colour at its cutoff': [5, both(fifth(inScene), cut(0.2, { alphaCutoff: 0.2 }))],
+        'a fifth box, its colour over the cutoff': [5, both(fifth(inScene), cut(0.6))],
+        'a fifth box, its colour under a cutoff of 0': [5, both(fifth(inScene), cut(0.2, { alphaCutoff: 0 }))],
+        'a fifth box, its colour without an alpha': [5, both(fifth(inScene), cut(undefined))],
+        "a fifth box, its colour's alpha null, which three compares as 0": [4, both(fifth(inScene), cut(null))],
+        'a fifth box, its cutoff null, which three compares as 0': [5, both(fifth(inScene), cut(0.2, { alphaCutoff: null }))],
+        'a fifth box, its colour under the cutoff, not cut out': [5, both(fifth(inScene), cut(0.2, { alphaMode: 'OPAQUE' }))],
+        'a fifth box, its colour not a list, which three takes no alpha from': [
+          5,
+          both(fifth(inScene), cut(0.2), (json) => (json.materials[4].pbrMetallicRoughness.baseColorFactor = { 3: 0.2 })),
+        ],
+        // a cut-away material's colour sets sRGB on its texture all the same: the first's normal map, uncopied,
+        // is an upload apart from the third's occlusion, a copy made before the second's colour
+        'the second material cut away, loaded after a copy and setting sRGB on its texture': [
+          5,
+          both(again(1), (json) => {
+            json.scenes[0].nodes = [0, 2, 3, 1]
+            json.materials[2].occlusionTexture = { index: 1, extensions: turn }
+            json.materials[1].alphaMode = 'MASK'
+            json.materials[1].pbrMetallicRoughness.baseColorFactor = [1, 1, 1, 0.2]
+          }),
+        ],
+        // the textures GLTFLoader keeps: by an image's address and the sampler
+        'through a texture of its own, with a sampler of its own': [
+          5,
+          both((json) => {
+            json.samplers = [{}, {}]
+            json.textures[0].sampler = 0
+            json.textures.push({ source: 0, sampler: 1 })
+          }, again(4)),
+        ],
+        'an image of the same bytes, through the same sampler': [
+          4,
+          both((json) => {
+            json.images.push({ ...json.images[1] })
+            json.textures.push({ source: 4 })
+          }, again(4)),
+        ],
+        'two images of the same bytes, through two samplers alike': [
+          5,
+          (json) => {
+            json.images[1].bufferView = json.images[0].bufferView
+            json.samplers = [{}, {}]
+            json.textures = [{ source: 0, sampler: 0 }, { source: 1, sampler: 1 }, { source: 0, sampler: 1 }, { source: 2 }]
+            json.materials = [
+              { normalTexture: { index: 1, extensions: turn }, emissiveTexture: { index: 2 } },
+              { normalTexture: { index: 0, extensions: turn }, emissiveTexture: { index: 0 } },
+              { pbrMetallicRoughness: { baseColorTexture: { index: 3 }, metallicFactor: 0 } },
+              { pbrMetallicRoughness: { metallicFactor: 0 } },
+            ]
+          },
+        ],
+        "an unlit material's normal map, not loaded": [
+          4,
+          both(again(1, { extensions: turn }), (json) => {
+            json.materials[0].extensions = { KHR_materials_unlit: {} }
+          }),
+        ],
+        // a colour read through a copy sets sRGB on the copy only
+        'a sheen colour, turned': [4, again(1, { extensions: turn }, 'KHR_materials_sheen.sheenColorTexture')],
+        'a specular colour, turned': [4, again(1, { extensions: turn }, 'KHR_materials_specular.specularColorTexture')],
+        'a sheen colour turned, then a normal map turned': [
+          5,
+          both(again(1, { extensions: turn }, 'KHR_materials_sheen.sheenColorTexture'), again(1, { extensions: turn })),
+        ],
+        // a map three draws only with its factor above 0, which GLTFLoader leaves at 0 when the file doesn't give it
+        'a clearcoat, turned, with no factor': [4, again(1, { extensions: turn }, 'KHR_materials_clearcoat.clearcoatTexture')],
+        'a transmission map, turned, with no factor': [4, again(1, { extensions: turn }, 'KHR_materials_transmission.transmissionTexture')],
+        'a thickness map, turned, with its own factor only': [
+          4,
+          both(again(1, { extensions: turn }, 'KHR_materials_volume.thicknessTexture'), factor('KHR_materials_volume', { thicknessFactor: 1 })),
+        ],
+        'an iridescence map, turned, with no factor': [4, again(1, { extensions: turn }, 'KHR_materials_iridescence.iridescenceTexture')],
+        'an anisotropy map, turned, with no strength': [4, again(1, { extensions: turn }, 'KHR_materials_anisotropy.anisotropyTexture')],
+      }
+      // the order a material's textures are loaded in (three r185, loadMaterial and its extensions'), each read as a
+      // colour or not; a map three draws only with a factor is given it
+      const slots: Array<[slot: string, colour?: true]> = [
+        ['pbrMetallicRoughness.baseColorTexture', true],
+        ['pbrMetallicRoughness.metallicRoughnessTexture'],
+        ['KHR_materials_clearcoat.clearcoatTexture'],
+        ['KHR_materials_clearcoat.clearcoatRoughnessTexture'],
+        ['KHR_materials_clearcoat.clearcoatNormalTexture'],
+        ['KHR_materials_sheen.sheenColorTexture', true],
+        ['KHR_materials_sheen.sheenRoughnessTexture'],
+        ['KHR_materials_transmission.transmissionTexture'],
+        ['KHR_materials_volume.thicknessTexture'],
+        ['KHR_materials_specular.specularTexture'],
+        ['KHR_materials_specular.specularColorTexture', true],
+        ['KHR_materials_iridescence.iridescenceTexture'],
+        ['KHR_materials_iridescence.iridescenceThicknessTexture'],
+        ['KHR_materials_anisotropy.anisotropyTexture'],
+        ['EXT_materials_bump.bumpTexture'],
+        ['normalTexture'],
+        ['occlusionTexture'],
+        ['emissiveTexture', true],
+      ]
+      const drawnWith: Record<string, GlbEdit> = {
+        KHR_materials_clearcoat: factor('KHR_materials_clearcoat', { clearcoatFactor: 1 }),
+        KHR_materials_transmission: factor('KHR_materials_transmission', { transmissionFactor: 1 }),
+        KHR_materials_volume: factor('KHR_materials_transmission', { transmissionFactor: 1 }),
+        KHR_materials_iridescence: factor('KHR_materials_iridescence', { iridescenceFactor: 1 }),
+        KHR_materials_anisotropy: factor('KHR_materials_anisotropy', { anisotropyStrength: 1 }),
+      }
+      const named = (slot: string) => slot.split('.').pop()
+      for (const [k, [slot, colour]] of slots.entries()) {
+        if (colour) continue
+        const drawn = drawnWith[slot.split('.')[0]] ?? (() => {})
+        // a copy GLTFLoader makes of a texture after a colour set sRGB on it keeps it, the same upload; one made before is apart
+        const before = slots.slice(0, k).filter(([, c]) => c).pop()![0]
+        const after = slots.slice(k + 1).find(([, c]) => c)![0]
+        // the base colour before it is the material's own, the first image's
+        const read = before === slots[0][0] ? again(0, { extensions: turn }, slot) : both(again(1, {}, before), again(1, { extensions: turn }, slot))
+        cases[`${named(slot)}, turned after ${named(before)}`] = [4, both(drawn, read)]
+        cases[`${named(slot)}, turned before ${named(after)}`] = [5, both(drawn, again(1, { extensions: turn }, slot), again(1, {}, after))]
+      }
+      for (const [name, [expected, edit]] of Object.entries(cases)) {
+        const file = photos(both(edit, past))
+        const problem = modelBytesProblem(file, 'glb', 'brought')
+        const said = problem?.match(/ \((\d+) images?(?:, held as (\d+) copies)?\);/)
+        const counted = said ? Number(said[2] ?? said[1]) : problem
+        expect(uploads(await parseModel(file, 'glb', { ownLook: true })), name).toBe(expected + 1)
+        expect(counted, name).toBe(expected + 1)
+      }
+    })
+
+    it('follows a node, mesh or material named by text as by its index, as GLTFLoader does, which the build refuses (three r185)', async () => {
+      browser()
+      const boxes = (edit: GlbEdit) =>
+        glb({
+          meshes: [0, 1].map((k) => ({ uvs: true, material: k, translation: [2 * k, 0, 0] })),
+          materials: [0, 1].map((k) => ({ name: `photo ${k + 1}`, pbrMetallicRoughness: { baseColorTexture: { index: k }, metallicFactor: 0 } })),
+          textures: [0, 1].map((k) => ({ bytes: jpeg(8, 8, { mark: k }), mimeType: 'image/jpeg' })),
+          edits: [edit],
+        })
+      const named = {
+        node: boxes((json) => (json.scenes[0].nodes[1] = '1')),
+        mesh: boxes((json) => (json.nodes[1].mesh = '1')),
+        material: boxes((json) => (json.meshes[1].primitives[0].material = '1')),
+      }
+      for (const [what, file] of Object.entries(named)) {
+        const model = await parseModel(file, 'glb', { ownLook: true })
+        expect(meshes(model).map((mesh) => (mesh.material as THREE.Material).name), what).toEqual(['photo 1', 'photo 2'])
+        expect(modelBytesProblem(file, 'glb', 'brought'), what).toBe("the model isn't a binary glTF 2.0 file. Export it again as glTF Binary (.glb)")
+      }
+    })
+
+    it('fails on a node under itself, and leaves one under two nodes under the last it loads, which the build refuses (three r185)', async () => {
+      browser()
+      const notGlb = "the model isn't a binary glTF 2.0 file. Export it again as glTF Binary (.glb)"
+      const boxes = (edit: GlbEdit) =>
+        glb({
+          meshes: [0, 1].map((k) => ({ uvs: true, material: k, translation: [2 * k, 0, 0] })),
+          materials: [0, 1].map((k) => ({ name: `photo ${k + 1}`, pbrMetallicRoughness: { baseColorTexture: { index: k }, metallicFactor: 0 } })),
+          textures: [0, 1].map((k) => ({ bytes: jpeg(8, 8, { mark: k }), mimeType: 'image/jpeg' })),
+          edits: [edit],
+        })
+      // under itself, from a scene or only from an animation: GLTFLoader follows it without end
+      const looped = {
+        'from a scene': boxes((json) => (json.nodes[1].children = [1])),
+        'from an animation': boxes((json) => {
+          json.nodes.push({ children: [3] }, { children: [2] })
+          json.animations = [{ channels: [{ sampler: 0, target: { node: 2, path: 'translation' } }], samplers: [{ input: 0, output: 0 }] }]
+        }),
+      }
+      for (const [how, file] of Object.entries(looped)) {
+        await expect(parseModel(file, 'glb', { ownLook: true }), how).rejects.toThrow('Maximum call stack size exceeded')
+        expect(modelBytesProblem(file, 'glb', 'brought'), how).toBe(notGlb)
+      }
+      // the second box under a node of the shown scene and one of the other, whichever scene lists which: it ends
+      // under the other scene's, loaded last, so the model doesn't show it
+      for (const shown of [2, 3]) {
+        const twice = boxes((json) => {
+          json.nodes.push({ children: [1] }, { children: [1] })
+          json.scenes = [{ nodes: [0, shown] }, { nodes: [5 - shown] }]
+        })
+        const model = await parseModel(twice, 'glb', { ownLook: true })
+        expect(meshes(model).map((mesh) => (mesh.material as THREE.Material).name), `node ${shown} shown`).toEqual(['photo 1'])
+        expect(modelBytesProblem(twice, 'glb', 'brought'), `node ${shown} shown`).toBe(notGlb)
+      }
     })
 
     it('leaves every image unloaded for a preset, and the attributes only the preset uses', async () => {

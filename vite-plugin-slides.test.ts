@@ -314,7 +314,7 @@ describe('models in the build (docs/scene-files.md, "Models")', () => {
       glb({
         meshes: sizes.map((_, k) => ({ uvs: true, material: k })),
         materials: sizes.map((_, k) => ({ pbrMetallicRoughness: { baseColorTexture: { index: k }, metallicFactor: 0 } })),
-        textures: sizes.map((side) => ({ bytes: jpeg(side, side), mimeType: 'image/jpeg' })),
+        textures: sizes.map((side, k) => ({ bytes: jpeg(side, side, { mark: k }), mimeType: 'image/jpeg' })),
       }),
     )
     expect(await failure('  photos:\n    model: ../../assets/photos.glb\n    material: file\n')).toBe(
@@ -441,7 +441,7 @@ describe('models in the build (docs/scene-files.md, "Models")', () => {
       glb({
         meshes: sides.map((_, k) => ({ uvs: true, material: k, translation: [2 * k, 0, 0] })),
         materials: sides.map((_, k) => ({ name: `m${k}`, pbrMetallicRoughness: { baseColorTexture: { index: k }, metallicFactor: 0 }, ...material })),
-        textures: sides.map((side) => ({ bytes: jpeg(side, side), mimeType: 'image/jpeg' })),
+        textures: sides.map((side, k) => ({ bytes: jpeg(side, side, { mark: k }), mimeType: 'image/jpeg' })),
       })
     // a texture 4096 on a side, and five that take the file over the total
     const poster = textured([4096])

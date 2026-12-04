@@ -84,6 +84,8 @@ describe('the outline look', () => {
     expect(outlined(mesh(lit({ alphaMap: new THREE.Texture() })))).toBe(false)
     expect(outlined(mesh(lit({ side: THREE.DoubleSide })))).toBe(false)
     expect(outlined(mesh(lit({ visible: false })))).toBe(false)
+    // a wireframe, whose lines leave the hull showing between them
+    expect(outlined(mesh(lit({ wireframe: true })))).toBe(false)
     // what isn't lit: a frame's axes; and a mesh with any material that isn't
     expect(outlined(mesh(new THREE.MeshBasicMaterial()))).toBe(false)
     expect(outlined(mesh([lit(), new THREE.MeshBasicMaterial()]))).toBe(false)
@@ -91,6 +93,13 @@ describe('the outline look', () => {
     // what three.js draws otherwise than as it stands
     expect(outlined(new THREE.SkinnedMesh(new THREE.BoxGeometry(), lit()))).toBe(false)
     expect(outlined(new THREE.InstancedMesh(new THREE.BoxGeometry(), lit(), 2))).toBe(false)
+    // a batched mesh with a box in it: its geometry the boxes packed together, not where they stand
+    const batched = new THREE.BatchedMesh(1, 24, 36, lit())
+    batched.addInstance(batched.addGeometry(new THREE.BoxGeometry()))
+    expect(outlined(batched)).toBe(false)
+    // glass, which three draws from a picture of the stage behind it, with the hull in it
+    expect(outlined(mesh(new THREE.MeshPhysicalMaterial({ transmission: 1 })))).toBe(false)
+    expect(outlined(mesh(new THREE.MeshPhysicalMaterial({ transmission: 0 })))).toBe(true)
     const morphed = new THREE.BoxGeometry()
     morphed.morphAttributes.position = [morphed.getAttribute('position').clone()]
     expect(outlined(new THREE.Mesh(morphed, lit()))).toBe(false)

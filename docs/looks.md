@@ -60,7 +60,10 @@ own materials) is swapped for a toon twin, three.js's `MeshToonMaterial`, with t
 colour, textures and settings. What isn't lit stays as it is: the grid, the traces, a frame's
 axes, the floor's shadow. The ghost robot stays see-through and takes its tint each frame, as the
 twin copies the colours and the opacity every frame and the rest when the material says it
-changed (`needsUpdate`).
+changed (`needsUpdate`). Glass, a material three.js draws from a picture of the stage behind it
+(`transmission` above 0: a physical material's, a model's `KHR_materials_transmission`), stays as
+it is too, as a toon material has no transmission and would draw it opaque; what shows through
+it is drawn in toon.
 
 The bands are a gradient of four steps over the angle between a surface and the key light: a
 surface turned away gets none of the key light, one 60° to 90° off it half, one within 60° of it
@@ -70,8 +73,9 @@ ground light (the hemisphere light) stays smooth, so a surface turned away still
 to ground. Flattening it would mean rewriting a piece of three.js's shader, which a three.js
 update can break, and the look reads as toon without it.
 
-A twin is made once for each material and kept for the scene's run; a material the scene no
-longer has loses its twin at the next frame. three.js compiles one toon shader program for each
+A twin is made once for each material and kept while the scene has the material and it isn't
+glass; one the scene no longer has, or that turns to glass, loses its twin at the next frame, and
+gets a new one if it comes back. three.js compiles one toon shader program for each
 variant (with a texture, cut out, see-through): one to three on the test lecture's slides. A
 frame with the look took 0.2 to 0.6 ms in headless Chromium, about as long as without it.
 
@@ -82,10 +86,13 @@ as a child: its shape with the faces turned inside out, pushed out along its nor
 width on screen, in the colour `--outline`. Only the hull's inside shows, so the thing covers its
 own hull but at its edges, where the line is. The hulls are taken off before the draw returns.
 
-- **What gets one.** A mesh whose materials are all lit (standard, Phong, Lambert), opaque and
-  one-sided, drawn as it stands. Not the see-through ghost robot, a cut-out sign, a flat thing
-  seen from both sides (each would show its hull through it), a frame's axes or the grid, which
-  aren't lit, or a skinned, morphed or instanced mesh, which three.js moves in its shader.
+- **What gets one.** A mesh whose materials are all lit (standard, Phong, Lambert), opaque,
+  solid and one-sided, drawn as it stands. Not the see-through ghost robot, glass (`transmission`
+  above 0, which three.js draws from a picture of the stage behind it, the hull in it), a cut-out
+  sign, a wireframe, a flat thing seen from both sides (each would show its hull through it), a
+  frame's axes or the
+  grid, which aren't lit, or a skinned, morphed, instanced or batched mesh, which three.js moves
+  in its shader.
 - **A surface with no inside.** The hull works for a thing with an inside, as nearly everything
   in a robot scene is. A one-sided sheet seen from behind, which is invisible without the look,
   shows its whole hull, in the line's colour; from the front it gets no line. Telling such a

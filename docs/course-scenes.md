@@ -436,7 +436,9 @@ script fails.
 - **The editor runtime** (the VS Code panel) has every scene, the course's included, as it has
   the engine's: course CI publishes it as before.
 - **`lysark dev`** starts afresh when a description in `lysark/scenes/` changes, comes or goes, or
-  a scene's `.ts` comes or goes; a change in a scene's code loads the page again.
+  a scene's `.ts` comes or goes; a change in a scene's code loads the page again, code whose first
+  load failed (an import refused, a syntax error) too, which Vite's dev server leaves alone as it
+  never read its imports.
 - **Engine CI** builds the test course's `every-scene` lecture, which has a slide for `cart` and
   one for `parts`, with the engine installed as a course installs it, and `lysark check`
   compares each with its description and counts what they leave on the GPU. `lysark dev` is

@@ -844,15 +844,23 @@ and video and audio are built (section 6).
   that leaves one of these, or the author's yes.
 - **Versioning the type check** (step 17, 2026-12-03): how the engine's tags cover what a
   course's type check uses besides `lysark/api`'s declarations: `tsconfig.course.json` and the
-  TypeScript version the engine names ([api.md](api.md), "How course code is type-checked").
-  `@types/three` moves with three.js and is judged by the three.js rule (section 8). Two ways:
-  a change that can fail a course's check on code that passed (a stricter setting, a TypeScript
-  whose release notes list a breaking change) is a major tag; or the type check is outside the
-  promise, as the build applies none of it, and the release note names each change. I'd take
-  the second: TypeScript lists breaking changes in nearly every release, so the first makes most
-  TypeScript updates major for something that changes no lecture, and a course moves its own
-  TypeScript only when it runs the install line again. Until the author decides, release notes
-  name each change.
+  TypeScript and `@types/three` versions the engine names ([api.md](api.md), "How course code is
+  type-checked"). `@types/three` is released on its own: 0.185.1 to 0.185.4 came after three.js
+  0.185.1, the engine's, with no three.js release between, so the three.js rule (section 8),
+  which reads three.js's migration guide, doesn't judge it. An update of it that narrows a type
+  the API hands out (an option of three's gone from its types, say) also reads as a change to
+  `lysark/api`, a major tag by the API's rule, though the code runs as before; the way chosen
+  here says which rule wins. Three ways: a change that can fail a course's check on code that
+  passed (a stricter setting, a TypeScript whose release notes list a breaking change, a
+  narrowed type) is a major tag; or the type check is outside the promise, as the build applies
+  none of it, and the release note names each change; or the second, with `@types/three` moved
+  only when three.js moves, to the newest `@types/three` for it, so its changes come in a tag
+  the three.js rule already judges. I'd take the third: TypeScript lists breaking changes in
+  nearly every release, so the first makes most TypeScript updates major for something that
+  changes no lecture, and a course moves its own TypeScript only when it runs the install line
+  again; and the types of what the API hands out then change only in a release that says
+  three.js changed. Until the author decides, the engine keeps `@types/three` at 0.185.0 and
+  release notes name each change.
 
 ## 8. Decisions
 

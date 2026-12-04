@@ -89,7 +89,7 @@ describe('the toon look', () => {
     // the test lecture's marker has a texture, its sign is cut out and seen from both sides
     const map = new THREE.Texture()
     const normalMap = new THREE.Texture()
-    const material = new THREE.MeshStandardMaterial({ map, normalMap, alphaTest: 0.5, side: THREE.DoubleSide })
+    const material = new THREE.MeshStandardMaterial({ map, normalMap, alphaTest: 0.5, alphaHash: true, side: THREE.DoubleSide })
     const root = new THREE.Group()
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(), material)
     root.add(mesh)
@@ -104,15 +104,19 @@ describe('the toon look', () => {
     expect(twin.map).toBe(map)
     expect(twin.normalMap).toBe(normalMap)
     expect(twin.alphaTest).toBe(0.5)
+    // see-through by dithering (alpha hash), which a twin without it would draw opaque
+    expect(twin.alphaHash).toBe(true)
     expect(twin.side).toBe(THREE.DoubleSide)
     const other = new THREE.Texture()
     material.map = other
     material.alphaTest = 0
+    material.alphaHash = false
     material.side = THREE.FrontSide
     material.needsUpdate = true
     expect(twinNow()).toBe(twin)
     expect(twin.map).toBe(other)
     expect(twin.alphaTest).toBe(0)
+    expect(twin.alphaHash).toBe(false)
     expect(twin.side).toBe(THREE.FrontSide)
   })
 
@@ -168,6 +172,26 @@ describe('the toon look', () => {
     expect(gradientFreed).toHaveBeenCalledTimes(1)
     // the scene's own materials and textures aren't the look's to free
     expect(toons).not.toContain(materials.standard)
+  })
+
+  it('leaves glass as it is, which a toon material would draw opaque, and frees the twin of a material that turns to glass', () => {
+    const { root } = scene()
+    const glass = new THREE.MeshPhysicalMaterial({ transmission: 1, roughness: 0.15 })
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(), glass)
+    const pane = new THREE.MeshPhysicalMaterial({ transmission: 0 })
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(), pane)
+    root.add(bead, panel)
+    const look = run(root)
+    let seen: THREE.Material[] = []
+    look.render({ draw: () => (seen = [bead.material as THREE.Material, panel.material as THREE.Material]) })
+    expect(seen[0]).toBe(glass)
+    expect((seen[1] as THREE.MeshToonMaterial).isMeshToonMaterial).toBe(true)
+    const freed = vi.fn()
+    seen[1].addEventListener('dispose', freed)
+    pane.transmission = 1
+    look.render({ draw: () => (seen = [bead.material as THREE.Material, panel.material as THREE.Material]) })
+    expect(seen[1]).toBe(pane)
+    expect(freed).toHaveBeenCalledTimes(1)
   })
 
   it('puts the originals back when the draw throws', () => {

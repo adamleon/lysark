@@ -7,10 +7,12 @@ import { type ModelUnit } from '../engine/object-types.js';
  * panel share, so all three say the same thing. Pure, without three.js: the
  * checks that need a parse are in src/scene/model-check.ts.
  *
- * Everything refused here would need a network request, a worker or wasm, or
- * GPU memory that src/scene/dispose.ts doesn't free, so a model that passes
- * keeps the student file working from file:// (lysark-design.md §9) and one
- * scene's GPU resources alive at a time (§4.1). With material: file, so would
+ * Everything refused here would need a network request, a worker or wasm, so
+ * a model that passes keeps the student file working from file://
+ * (lysark-design.md §9), or is left until a lecture needs it: bones, which
+ * parseModel can't draw, and GPU instancing (MODEL_BONES_PROBLEM's note);
+ * src/scene/dispose.ts frees what any model holds on the GPU, one scene's
+ * alive at a time (§4.1). With material: file, so would
  * a texture that isn't a PNG or JPEG inside the file, is larger than 2048
  * pixels on a side, or takes the file's textures past four such in all; and a
  * material the stage would draw wrong, black or not at all is refused too
@@ -47,11 +49,14 @@ export declare const MIN_MODEL_METRES = 0.001;
  * grey preset, but stops the build for a file with textures, so the lecturer
  * chooses between the two. And `brought`, a model a course's scene brings and
  * reads with loadModel (docs/course-scenes.md, "Files a scene brings"): the
- * file's own look, as with `file`, but the scene's code owns it, so only what
- * stops the file loading offline, overfills the graphics card or leaves
- * something on it (a see-through material's transmission), or makes a shader
- * that doesn't compile (texture coordinates past the fourth) is refused, not
- * how it would look on the stage, and no message speaks of a material: line.
+ * file's own look, as with `file`, but the scene's code owns it, so how it
+ * would look on the stage isn't checked, and no message speaks of a
+ * material: line. What lysark can't load (another file it asks for, bones,
+ * GPU instancing, a glTF extension it requires that lysark doesn't read),
+ * what overfills the graphics card, and a shader that doesn't compile
+ * (texture coordinates past the fourth) are refused as for any model. What a
+ * see-through material (transmission) leaves on the graphics card, the scene
+ * manager frees (src/scene/transmission-targets.ts).
  */
 export type ModelLook = 'file' | 'preset' | 'default' | 'brought';
 /** what the look checks read: the file's own materials and textures */
@@ -189,8 +194,8 @@ export declare const MODEL_BLEND_ADVICE: string;
 /**
  * What is wrong with a model file's bytes, or null: what can be told
  * without parsing it. For a GLB this reads the JSON chunk, so a file that
- * would need a request, a worker, wasm or GPU memory dispose.ts doesn't
- * free is refused before GLTFLoader ever sees it. `look` is where the
+ * would need a request, a worker or wasm, or has bones or GPU instancing, is
+ * refused before GLTFLoader ever sees it. `look` is where the
  * model's look comes from: with `file`, its textures' images (their type and
  * size, read from their headers) and its materials are checked too; with
  * `brought`, its textures' images, and the texture coordinates they are read

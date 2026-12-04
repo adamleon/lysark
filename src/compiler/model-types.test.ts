@@ -13,6 +13,7 @@ import {
   withExtraByte,
   withGlbTail,
   type GlbEdit,
+  type GlbJson,
   type GlbMesh,
   type GlbTexture,
 } from '../scene/model-test-files.js'
@@ -36,6 +37,7 @@ import {
   modelSizeProblem,
   modelWhere,
   pngSize,
+  type ModelLook,
 } from './model-types'
 
 /** a box with one texture on it, as an exporter writes one: texture coordinates, a material using the texture, a PNG */
@@ -391,7 +393,8 @@ describe('material: file, a GLB in its own colours and textures (step 9, decisio
       glb({
         meshes: sizes.map((_, k): GlbMesh => ({ uvs: true, material: k, translation: [2 * k, 0, 0] })),
         materials: sizes.map((_, k) => ({ name: `photo ${k + 1}`, pbrMetallicRoughness: { baseColorTexture: { index: k }, metallicFactor: 0 } })),
-        textures: sizes.map(([width, height], k) => ({ name: `photo ${k + 1}`, bytes: jpeg(width, height), mimeType: 'image/jpeg' })),
+        // each image's bytes its own: lysark's loader reads images of the same bytes as one
+        textures: sizes.map(([width, height], k) => ({ name: `photo ${k + 1}`, bytes: jpeg(width, height, { mark: k }), mimeType: 'image/jpeg' })),
         edits: edit ? [edit] : [],
       })
     const full = (): Array<[number, number]> => [
@@ -445,11 +448,15 @@ describe('material: file, a GLB in its own colours and textures (step 9, decisio
       expect(own(bare)).toBeNull()
       // a material using it counts it, in an extension's texture too
       expect(own(photos([...full(), [2048, 2048]]))).toMatch(/^the model has 20,971,520 pixels of textures in all \(5 images\);/)
-      const coat = photos([...full(), [2048, 2048]], (json) => {
-        json.materials[4].pbrMetallicRoughness.baseColorTexture.index = 0
-        json.materials[4].extensions = { KHR_materials_clearcoat: { clearcoatTexture: { index: 4 } } }
-      })
-      expect(own(coat)).toMatch(/^the model has 20,971,520 pixels of textures in all/)
+      const coat = (clearcoat: Record<string, unknown>) =>
+        photos([...full(), [2048, 2048]], (json) => {
+          json.materials[4].pbrMetallicRoughness.baseColorTexture.index = 0
+          json.materials[4].extensions = { KHR_materials_clearcoat: { clearcoatTexture: { index: 4 }, ...clearcoat } }
+        })
+      expect(own(coat({ clearcoatFactor: 1 }))).toMatch(/^the model has 20,971,520 pixels of textures in all/)
+      // but one three doesn't draw, so never uploads: a clearcoat with none (GLTFLoader's clearcoat 0)
+      expect(own(coat({}))).toBeNull()
+      expect(own(coat({ clearcoatFactor: 0 }))).toBeNull()
     })
 
     describe('as the graphics card holds them: a copy of an image for each way it is read (three r185)', () => {
@@ -515,12 +522,344 @@ describe('material: file, a GLB in its own colours and textures (step 9, decisio
         expect(own(apart('normalTexture'))).toBe(fiveCopies)
         // an emissive texture is a colour too: in sRGB, the same upload as the base colour's
         expect(own(apart('emissiveTexture'))).toBeNull()
-        // or through a copy for a turn, which may not be in sRGB
+        // or through a copy for a turn, made after the base colour set sRGB on the texture, which it keeps
         const turned = firstAgain(full(), [], (json) => {
           json.extensionsUsed = ['KHR_texture_transform']
           json.materials[0].normalTexture = { index: 0, extensions: { KHR_texture_transform: { rotation: 1 } } }
         })
-        expect(own(turned)).toBe(fiveCopies)
+        expect(own(turned)).toBeNull()
+      })
+
+      it('counts a copy made before a colour sets sRGB on its texture apart, in the order GLTFLoader loads the materials', () => {
+        /** the first material's normal map is the second image, which the second material, loaded after it, reads as its colour */
+        const early = (normal: Record<string, unknown>, edit?: GlbEdit) =>
+          photos(full(), (json) => {
+            json.extensionsUsed = ['KHR_texture_transform']
+            json.materials[0].normalTexture = { index: 1, ...normal }
+            edit?.(json)
+          })
+        const turn = { extensions: { KHR_texture_transform: { rotation: 1 } } }
+        // uncopied, it is the texture the colour sets sRGB on later: one upload
+        expect(own(early({}))).toBeNull()
+        // a copy made before that, without a colour space: apart
+        expect(own(early(turn))).toBe(fiveCopies)
+        expect(own(early({ texCoord: 1 }))).toBe(fiveCopies)
+        // no copy: a transform that changes nothing, and the texture's own texCoord at 0 or below (Blender
+        // writes -1 for none), which GLTFLoader copies for only above 0
+        const transform = (value: unknown) => ({ extensions: { KHR_texture_transform: value } })
+        for (const same of [transform({}), transform({ texCoord: 0 }), transform(null), { texCoord: -1 }, { texCoord: 0 }]) {
+          expect(own(early(same)), JSON.stringify(same)).toBeNull()
+        }
+        // the second material loaded first: its node first in the scene
+        expect(own(early(turn, (json) => (json.scenes[0].nodes = [1, 0, 2, 3])))).toBeNull()
+        // a node's mesh before its children's: the second's node above the first's, and the other way round
+        const above = (json: GlbJson) => {
+          json.nodes[1].children = [0]
+          json.scenes[0].nodes = [1, 2, 3]
+        }
+        expect(own(early(turn, above))).toBeNull()
+        const below = (json: GlbJson) => {
+          json.nodes[0].children = [1]
+          json.scenes[0].nodes = [0, 2, 3]
+        }
+        expect(own(early(turn, below))).toBe(fiveCopies)
+        // depth first: the first's node two below a node that holds the second's beside them
+        const deep = (json: GlbJson) => {
+          json.nodes.push({ children: [0] }, { children: [4, 1] })
+          json.scenes[0].nodes = [5, 2, 3]
+        }
+        expect(own(early(turn, deep))).toBe(fiveCopies)
+        // each scene's in turn, whichever the model shows
+        const scenes = (json: GlbJson) => {
+          json.scenes = [{ nodes: [1] }, { nodes: [0, 1, 2, 3] }]
+          json.scene = 1
+        }
+        expect(own(early(turn, scenes))).toBeNull()
+        // and the nodes an animation moves after every scene's: the second material's, which no scene has,
+        // after the copy, made before the third's emission sets sRGB on the texture
+        const animated = (json: GlbJson) => {
+          json.scenes[0].nodes = [0, 2, 3]
+          json.animations = [{ channels: [{ sampler: 0, target: { node: 1, path: 'translation' } }], samplers: [{ input: 0, output: 0 }] }]
+          json.materials[2].emissiveTexture = { index: 1 }
+        }
+        expect(own(early(turn, animated))).toBe(fiveCopies)
+        // though not drawn, it sets sRGB on the texture all the same: the first's normal map, uncopied, is an
+        // upload apart from the third's occlusion, a copy made before
+        const unshown = (json: GlbJson) => {
+          animated(json)
+          delete json.materials[2].emissiveTexture
+          json.materials[2].occlusionTexture = { index: 1, ...turn }
+        }
+        expect(own(early({}, unshown))).toBe(fiveCopies)
+        // as does a material parseModel hides, cut out by its colour: the second's, loaded after the third's copy
+        const cutAway = (json: GlbJson) => {
+          json.scenes[0].nodes = [0, 2, 3, 1]
+          json.materials[2].occlusionTexture = { index: 1, ...turn }
+          json.materials[1].alphaMode = 'MASK'
+          json.materials[1].pbrMetallicRoughness.baseColorFactor = [1, 1, 1, 0.2]
+        }
+        expect(own(early({}, cutAway))).toBe(fiveCopies)
+        // but a material no node has is never loaded, and its colour sets sRGB on nothing
+        const unloaded = (json: GlbJson) => {
+          unshown(json)
+          delete json.animations
+        }
+        expect(own(early({}, unloaded))).toBeNull()
+      })
+
+      it("counts only the textures three draws: the shown scene's triangles', an unlit material's colour only, an extension's GLTFLoader reads", () => {
+        /** a fifth image, which the fifth material reads as its colour */
+        const fifth = (edit: GlbEdit) => photos([...full(), [2048, 2048]], edit)
+        const five = /^the model has 20,971,520 pixels of textures in all \(5 images\);/
+        // its node in no scene; or only one an animation moves, which GLTFLoader loads, but parseModel plays none
+        expect(own(fifth((json) => (json.scenes[0].nodes = [0, 1, 2, 3])))).toBeNull()
+        const animated = (json: GlbJson) => {
+          json.scenes[0].nodes = [0, 1, 2, 3]
+          json.animations = [{ channels: [{ sampler: 0, target: { node: 4, path: 'translation' } }], samplers: [{ input: 0, output: 0 }] }]
+        }
+        expect(own(fifth(animated))).toBeNull()
+        // in a scene the model doesn't show: the file's scene, or else its first (Blender writes every scene)
+        expect(own(fifth((json) => (json.scenes = [{ nodes: [0, 1, 2, 3] }, { nodes: [4] }])))).toBeNull()
+        expect(own(fifth((json) => (json.scenes = [{ nodes: [4] }, { nodes: [0, 1, 2, 3, 4] }])))).toBeNull()
+        const second = (json: GlbJson) => {
+          json.scenes = [{ nodes: [4] }, { nodes: [0, 1, 2, 3, 4] }]
+          json.scene = 1
+        }
+        expect(own(fifth(second))).toMatch(five)
+        // a scene the file doesn't have, or names other than by its index
+        expect(own(fifth((json) => (json.scene = 1)))).toBe(notGlb)
+        expect(own(fifth((json) => (json.scene = '0')))).toBe(notGlb)
+        // on points or lines, which parseModel drops; a strip or fan of triangles is drawn
+        for (const mode of [0, 1, 2, 3]) expect(own(fifth((json) => (json.meshes[4].primitives[0].mode = mode))), `mode ${mode}`).toBeNull()
+        for (const mode of [4, 5, 6]) expect(own(fifth((json) => (json.meshes[4].primitives[0].mode = mode))), `mode ${mode}`).toMatch(five)
+        // a file that names no scene shows its first
+        const unnamed = (scenes: number[][]) => (json: GlbJson) => {
+          json.scenes = scenes.map((nodes) => ({ nodes }))
+          delete json.scene
+        }
+        expect(own(fifth(unnamed([[0, 1, 2, 3, 4]])))).toMatch(five)
+        expect(own(fifth(unnamed([[0, 1, 2, 3, 4], [0, 1, 2, 3]])))).toMatch(five)
+        expect(own(fifth(unnamed([[0, 1, 2, 3], [0, 1, 2, 3, 4]])))).toBeNull()
+        // cut out (alpha mode MASK) with its colour's alpha alone under the cutoff, 0.5 when the file gives none,
+        // which parseModel hides; compared as three compares them, so an alpha of null is 0
+        const cut = (alpha: unknown, values: Record<string, unknown> = {}) => (json: GlbJson) => {
+          Object.assign(json.materials[4], { alphaMode: 'MASK', ...values })
+          json.materials[4].pbrMetallicRoughness.baseColorFactor = alpha === undefined ? [1, 1, 1] : [1, 1, 1, alpha]
+        }
+        expect(own(fifth(cut(0.2)))).toBeNull()
+        expect(own(fifth(cut(0.5, { alphaCutoff: 0.6 })))).toBeNull()
+        expect(own(fifth(cut(null)))).toBeNull()
+        expect(modelBytesProblem(fifth(cut(0.2, { alphaCutoff: '0.6' })), 'glb', 'brought')).toBeNull()
+        expect(own(fifth(cut(0.2, { alphaCutoff: 0.2 })))).toMatch(five)
+        expect(own(fifth(cut(0.6)))).toMatch(five)
+        expect(own(fifth(cut(0.2, { alphaCutoff: 0 })))).toMatch(five)
+        expect(own(fifth(cut(-1, { alphaCutoff: 0 })))).toMatch(five)
+        expect(modelBytesProblem(fifth(cut(0.2, { alphaCutoff: null })), 'glb', 'brought')).toMatch(five)
+        expect(own(fifth((json) => (json.materials[4].alphaMode = 'MASK')))).toMatch(five)
+        expect(own(fifth(cut(1, { alphaCutoff: 1.5 })))).toMatch(five)
+        expect(own(fifth(cut(undefined)))).toMatch(five)
+        expect(own(fifth(cut(0.2, { alphaMode: 'OPAQUE' })))).toMatch(five)
+        // its colour not a list, which glTF doesn't allow: GLTFLoader takes no alpha from it, and three draws it
+        const unlisted = (colour: unknown) => (json: GlbJson) => {
+          cut(0.2)(json)
+          json.materials[4].pbrMetallicRoughness.baseColorFactor = colour
+        }
+        expect(own(fifth(unlisted({ 3: 0.2 })))).toMatch(five)
+        expect(own(fifth(unlisted('1110.2')))).toMatch(five)
+        // its material unlit: its colour is loaded, but not the normal map of another unlit one
+        const unlit = (json: GlbJson, k: number) => {
+          json.extensionsUsed = ['KHR_materials_unlit']
+          json.materials[k].extensions = { KHR_materials_unlit: {} }
+        }
+        expect(own(fifth((json) => unlit(json, 4)))).toMatch(five)
+        const unlitNormal = (json: GlbJson) => {
+          unlit(json, 0)
+          json.materials[4].pbrMetallicRoughness.baseColorTexture.index = 0
+          json.materials[0].normalTexture = { index: 4 }
+        }
+        expect(own(fifth(unlitNormal))).toBeNull()
+        // in an extension GLTFLoader doesn't read, never loaded
+        const other = (json: GlbJson) => {
+          json.materials[4].pbrMetallicRoughness.baseColorTexture.index = 0
+          json.materials[0].extensions = { KHR_materials_other: { otherTexture: { index: 4 } } }
+        }
+        expect(own(fifth(other))).toBeNull()
+      })
+
+      it("counts only the maps three draws: an extension's whose factor GLTFLoader leaves at 0 is never uploaded", () => {
+        const five = /^the model has 20,971,520 pixels of textures in all \(5 images\);/
+        /** the fifth image read only by the first material, in the extensions given; brought, as material: file refuses glass */
+        const fifth = (extensions: Record<string, unknown>) =>
+          modelBytesProblem(
+            photos([...full(), [2048, 2048]], (json) => {
+              json.materials[4].pbrMetallicRoughness.baseColorTexture.index = 0
+              json.materials[0].extensions = extensions
+            }),
+            'glb',
+            'brought',
+          )
+        const map = { index: 4 }
+        // drawn with the factor (strength) above 0 only, compared as three compares it
+        const factored: Array<[string, string, string]> = [
+          ['KHR_materials_clearcoat', 'clearcoatTexture', 'clearcoatFactor'],
+          ['KHR_materials_clearcoat', 'clearcoatRoughnessTexture', 'clearcoatFactor'],
+          ['KHR_materials_clearcoat', 'clearcoatNormalTexture', 'clearcoatFactor'],
+          ['KHR_materials_transmission', 'transmissionTexture', 'transmissionFactor'],
+          ['KHR_materials_iridescence', 'iridescenceTexture', 'iridescenceFactor'],
+          ['KHR_materials_iridescence', 'iridescenceThicknessTexture', 'iridescenceFactor'],
+          ['KHR_materials_anisotropy', 'anisotropyTexture', 'anisotropyStrength'],
+        ]
+        for (const [extension, key, factor] of factored) {
+          expect(fifth({ [extension]: { [key]: map } }), key).toBeNull()
+          expect(fifth({ [extension]: { [key]: map, [factor]: 0 } }), key).toBeNull()
+          expect(fifth({ [extension]: { [key]: map, [factor]: 1 } }), key).toMatch(five)
+          expect(fifth({ [extension]: { [key]: map, [factor]: '0.5' } }), key).toMatch(five)
+        }
+        // a volume's thickness with the transmission's factor, not its own
+        expect(fifth({ KHR_materials_volume: { thicknessTexture: map, thicknessFactor: 1 } })).toBeNull()
+        expect(fifth({ KHR_materials_volume: { thicknessTexture: map }, KHR_materials_transmission: { transmissionFactor: 1 } })).toMatch(five)
+        // always drawn: a sheen's (GLTFLoader sets sheen 1), a specular's, a bump map
+        for (const [extension, key] of [
+          ['KHR_materials_sheen', 'sheenColorTexture'],
+          ['KHR_materials_sheen', 'sheenRoughnessTexture'],
+          ['KHR_materials_specular', 'specularTexture'],
+          ['KHR_materials_specular', 'specularColorTexture'],
+          ['EXT_materials_bump', 'bumpTexture'],
+        ]) {
+          expect(fifth({ [extension]: { [key]: map } }), key).toMatch(five)
+        }
+        // nor is its image among those the message names: five drawn, a sixth read only by a clearcoat at 0
+        const sixth = photos([...full(), [2048, 2048], [2048, 2048]], (json) => {
+          json.materials[5].pbrMetallicRoughness.baseColorTexture.index = 0
+          json.materials[0].extensions = { KHR_materials_clearcoat: { clearcoatTexture: { index: 5 } } }
+        })
+        expect(own(sixth)).toMatch(five)
+      })
+
+      it("reads images of the same bytes as lysark's loader does: one texture through one sampler, each image's picture through others", () => {
+        /** a fifth image of the second's bytes, the fifth material's colour */
+        const again = (edit?: GlbEdit) =>
+          own(
+            photos([...full(), [2048, 2048]], (json) => {
+              json.images[4].bufferView = json.images[1].bufferView
+              edit?.(json)
+            }),
+          )
+        expect(again()).toBeNull()
+        // its data: address is the same with JPEG named either way
+        expect(again((json) => (json.images[4].mimeType = 'image/jpg'))).toBeNull()
+        // through a sampler of its own, a texture of its own, which has its own image's picture
+        expect(again((json) => {
+          json.samplers = [{}]
+          json.textures[4].sampler = 0
+        })).toMatch(/^the model has 20,971,520 pixels of textures in all \(5 images\);/)
+        // two images of the same bytes, through two samplers alike: the texture a sampler's first read
+        // makes has that read's image's picture, the other image's for the second material
+        const crossed = photos(full(), (json) => {
+          json.extensionsUsed = ['KHR_texture_transform']
+          json.images[1].bufferView = json.images[0].bufferView
+          json.samplers = [{}, {}]
+          json.textures = [
+            { source: 0, sampler: 0 },
+            { source: 1, sampler: 1 },
+            { source: 0, sampler: 1 },
+            { source: 2 },
+          ]
+          const turned = (index: number) => ({ index, extensions: { KHR_texture_transform: { rotation: 1 } } })
+          json.materials = [
+            { normalTexture: turned(1), emissiveTexture: { index: 2 } },
+            { normalTexture: turned(0), emissiveTexture: { index: 0 } },
+            { pbrMetallicRoughness: { baseColorTexture: { index: 3 }, metallicFactor: 0 } },
+            { pbrMetallicRoughness: { metallicFactor: 0 } },
+          ]
+        })
+        expect(own(crossed)).toMatch(/^the model has 20,971,520 pixels of textures in all \(3 images, held as 5 copies\);/)
+      })
+
+      it('refuses a file that names a node, mesh or material by other than its index, which GLTFLoader follows past the count', () => {
+        const edited = (edit: GlbEdit) => own(photos(full(), edit))
+        expect(edited(() => {})).toBeNull()
+        const animated = (channel: unknown) => (json: GlbJson) => {
+          json.animations = [{ channels: [channel], samplers: [{ input: 0, output: 0 }] }]
+        }
+        const wrong: Record<string, GlbEdit> = {
+          'a scene node by text': (json) => (json.scenes[0].nodes[3] = '3'),
+          'a scene node in a list': (json) => (json.scenes[0].nodes[3] = [3]),
+          'a scene node past the last': (json) => json.scenes[0].nodes.push(9),
+          "a scene's nodes not a list": (json) => (json.scenes[0].nodes = { 0: 0 }),
+          'a scene not an object': (json) => json.scenes.push(null),
+          'a child by text': (json) => {
+            json.nodes[0].children = ['1']
+            json.scenes[0].nodes = [0, 2, 3]
+          },
+          "a node's children not a list": (json) => (json.nodes[0].children = 1),
+          'a node not an object': (json) => {
+            json.nodes.push(null)
+            json.scenes[0].nodes.push(4)
+          },
+          'a mesh by text': (json) => (json.nodes[0].mesh = '0'),
+          'a mesh past the last': (json) => (json.nodes[0].mesh = 9),
+          "a mesh's primitives not a list": (json) => (json.meshes[0].primitives = { 0: json.meshes[0].primitives[0] }),
+          'a primitive not an object': (json) => json.meshes[0].primitives.push(null),
+          "a line primitive's material by text": (json) => json.meshes[0].primitives.push({ ...json.meshes[0].primitives[0], mode: 1, material: '0' }),
+          "an animation's target node by text": animated({ sampler: 0, target: { node: '0', path: 'translation' } }),
+          'a channel with no target': animated({ sampler: 0 }),
+          "an animation's channels not a list": (json) => (json.animations = [{ samplers: [{ input: 0, output: 0 }] }]),
+          // GLTFLoader follows a node under itself without end, and leaves one under two nodes under the last it loads
+          'a node under itself': (json) => (json.nodes[0].children = [0]),
+          'two nodes under each other': (json) => {
+            json.nodes[0].children = [1]
+            json.nodes[1].children = [0]
+            json.scenes[0].nodes = [0, 2, 3]
+          },
+          'a node under itself that only an animation moves': (json) => {
+            json.nodes.push({ children: [4] })
+            animated({ sampler: 0, target: { node: 4, path: 'translation' } })(json)
+          },
+          'a node under two nodes of a scene': (json) => {
+            json.nodes.push({ children: [0] }, { children: [0] })
+            json.scenes[0].nodes = [4, 5, 1, 2, 3]
+          },
+          'a node under nodes of two scenes': (json) => {
+            json.nodes.push({ children: [0] }, { children: [0] })
+            json.scenes = [{ nodes: [4, 1, 2, 3] }, { nodes: [5] }]
+          },
+          'a node twice under one': (json) => {
+            json.nodes[0].children = [1, 1]
+            json.scenes[0].nodes = [0, 2, 3]
+          },
+        }
+        for (const [name, edit] of Object.entries(wrong)) expect(edited(edit), name).toBe(notGlb)
+        // a node in two scenes with one under it, an animated node under a scene's, a scene's node listed twice:
+        // GLTFLoader loads each once, and the walk follows each once
+        expect(
+          edited((json) => {
+            json.nodes[0].children = [1]
+            json.scenes = [{ nodes: [0, 2, 3] }, { nodes: [0] }]
+          }),
+        ).toBeNull()
+        expect(
+          edited((json) => {
+            json.nodes[0].children = [1]
+            json.scenes[0].nodes = [0, 2, 3]
+            animated({ sampler: 0, target: { node: 1, path: 'translation' } })(json)
+          }),
+        ).toBeNull()
+        expect(edited((json) => json.scenes[0].nodes.push(0))).toBeNull()
+        // a channel that moves something other than a node (KHR_animation_pointer), which GLTFLoader passes over
+        expect(edited(animated({ sampler: 0, target: { path: 'pointer' } }))).toBeNull()
+      })
+
+      it('walks a node with 200,000 nodes under it, as GLTFLoader loads it, where a spread into push() overflows the stack', () => {
+        const many = photos(full(), (json) => {
+          const first = json.nodes.length
+          for (let k = 0; k < 200_000; k++) json.nodes.push({})
+          json.nodes.push({ children: Array.from({ length: 200_000 }, (_, k) => first + k) })
+          json.scenes[0].nodes.push(first + 200_000)
+        })
+        expect(many.byteLength).toBeLessThan(MODEL_MAX_BYTES)
+        expect(own(many)).toBeNull()
+        expect(modelBytesProblem(many, 'glb', 'brought')).toBeNull()
       })
     })
   })
@@ -659,11 +998,92 @@ describe('material: file, a GLB in its own colours and textures (step 9, decisio
       })
     expect(own(transformed(1))).toMatch(/\(TEXCOORD_1, a UV map\)/)
     expect(own(transformed(0))).toBeNull()
+    // and without one, the texture's own stays the channel
+    const scaled = textureBox({}, (json) => {
+      json.extensionsUsed = ['KHR_texture_transform']
+      json.materials[0].pbrMetallicRoughness.baseColorTexture = { index: 0, texCoord: 1, extensions: { KHR_texture_transform: { scale: [2, 2] } } }
+    })
+    expect(own(scaled)).toMatch(/\(TEXCOORD_1, a UV map\)/)
     // but only when extensionsUsed lists it: GLTFLoader reads the transform only then
     const unlisted = textureBox({}, (json) => {
       json.materials[0].pbrMetallicRoughness.baseColorTexture.extensions = { KHR_texture_transform: { texCoord: 1 } }
     })
     expect(own(unlisted)).toBeNull()
+    // and only for a texture GLTFLoader loads: not an unlit material's normal map, nor one in an extension it doesn't read
+    const unlitNormal = textureBox({}, (json) => {
+      json.extensionsUsed = ['KHR_materials_unlit']
+      json.materials[0].extensions = { KHR_materials_unlit: {} }
+      json.materials[0].normalTexture = { index: 0, texCoord: 1 }
+    })
+    expect(own(unlitNormal)).toBeNull()
+    expect(own(textureBox({}, (json) => (json.materials[0].extensions = { KHR_materials_other: { otherTexture: { index: 0, texCoord: 1 } } })))).toBeNull()
+    // nor one three doesn't draw, whose shader has no place for them: a clearcoat's with none (GLTFLoader's clearcoat 0)
+    const coat = (clearcoat: Record<string, unknown>) =>
+      textureBox({}, (json) => (json.materials[0].extensions = { KHR_materials_clearcoat: { clearcoatTexture: { index: 0, texCoord: 1 }, ...clearcoat } }))
+    expect(own(coat({}))).toBeNull()
+    expect(own(coat({ clearcoatFactor: 1 }))).toMatch(/\(TEXCOORD_1, a UV map\)/)
+    // though a texture the file lacks is refused, drawn or not: GLTFLoader fails on it
+    expect(own(textureBox({}, (json) => (json.materials[0].extensions = { KHR_materials_clearcoat: { clearcoatTexture: { index: 7 } } })))).toMatch(
+      /uses a texture the file doesn't have/,
+    )
+  })
+
+  it("checks the look and texture coordinates of what three draws only: not another scene's, an animation's, a line's, or a cut-away material", () => {
+    /** a second box, its material `material` reading the label too, its triangles `primitive`, put by `place` */
+    const second = (material: Record<string, unknown>, primitive: (primitive: GlbJson) => void, place: GlbEdit) =>
+      textureBox({}, (json) => {
+        json.materials.push({ name: 'other', pbrMetallicRoughness: { baseColorTexture: { index: 0 }, metallicFactor: 0 }, ...material })
+        const triangles = { ...json.meshes[0].primitives[0], attributes: { ...json.meshes[0].primitives[0].attributes }, material: 1 }
+        primitive(triangles)
+        json.meshes.push({ name: 'other', primitives: [triangles] })
+        json.nodes.push({ mesh: 1, translation: [2, 0, 0] })
+        place(json)
+      })
+    const keep = () => {}
+    const wrongs: Record<string, [Record<string, unknown>, (primitive: GlbJson) => void, RegExp, ModelLook?]> = {
+      metallic: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0 } } }, keep, /^the model's material 'other' is metallic/],
+      'without its coordinates': [{}, (primitive) => delete primitive.attributes.TEXCOORD_0, /^the model's mesh 'other' has a texture but not the texture coordinates/],
+      'on coordinates past the fourth': [
+        { pbrMetallicRoughness: { baseColorTexture: { index: 0, texCoord: 4 }, metallicFactor: 0 } },
+        keep,
+        /^the model's mesh 'other' has a texture on texture coordinates TEXCOORD_4/,
+        'brought',
+      ],
+    }
+    const animate = (json: GlbJson) =>
+      (json.animations = [{ channels: [{ sampler: 0, target: { node: 1, path: 'translation' } }], samplers: [{ input: 0, output: 0 }] }])
+    const places: Record<string, [GlbEdit, (primitive: GlbJson) => void, Record<string, unknown>]> = {
+      'in another scene': [(json) => json.scenes.push({ nodes: [1] }), keep, {}],
+      'only an animation moves': [animate, keep, {}],
+      'a line': [(json) => json.scenes[0].nodes.push(1), (primitive) => (primitive.mode = 1), {}],
+      'cut away': [(json) => json.scenes[0].nodes.push(1), keep, { alphaMode: 'MASK' }],
+    }
+    for (const [what, [material, primitive, message, look = 'file']] of Object.entries(wrongs)) {
+      // shown, it is refused
+      expect(modelBytesProblem(second(material, primitive, (json) => json.scenes[0].nodes.push(1)), 'glb', look), what).toMatch(message)
+      for (const [where, [place, line, more]] of Object.entries(places)) {
+        const looks = { ...material, ...more }
+        if (more.alphaMode) looks.pbrMetallicRoughness = { ...(looks.pbrMetallicRoughness as GlbJson), baseColorFactor: [1, 1, 1, 0.2] }
+        const both = (triangles: GlbJson) => {
+          primitive(triangles)
+          line(triangles)
+        }
+        expect(modelBytesProblem(second(looks, both, place), 'glb', look), `${what}, ${where}`).toBeNull()
+      }
+    }
+    // blended, which a cut-away material can't be
+    const blended = (place: GlbEdit) => modelBytesProblem(second({ alphaMode: 'BLEND' }, keep, place), 'glb', 'file')
+    expect(blended((json) => json.scenes[0].nodes.push(1))).toMatch(/^the model's material 'other' is see-through/)
+    expect(blended((json) => json.scenes.push({ nodes: [1] }))).toBeNull()
+    // a material three draws, on a mesh it doesn't: the mesh's coordinates aren't asked for
+    const elsewhere = textureBox({}, (json) => {
+      const triangles = { ...json.meshes[0].primitives[0], attributes: { ...json.meshes[0].primitives[0].attributes } }
+      delete triangles.attributes.TEXCOORD_0
+      json.meshes.push({ name: 'other', primitives: [triangles] })
+      json.nodes.push({ mesh: 1 })
+      json.scenes.push({ nodes: [1] })
+    })
+    expect(own(elsewhere)).toBeNull()
   })
 
   it("refuses a required extension GLTFLoader doesn't read into the file's look, and allows those it does", () => {
@@ -686,7 +1106,7 @@ describe('limits: off lifts the three size limits and nothing else (decision 11,
     glb({
       meshes: sides.map((_, k): GlbMesh => ({ uvs: true, material: k, translation: [2 * k, 0, 0] })),
       materials: sides.map((_, k) => ({ pbrMetallicRoughness: { baseColorTexture: { index: k }, metallicFactor: 0 } })),
-      textures: sides.map((side) => ({ bytes: jpeg(side, side), mimeType: 'image/jpeg' })),
+      textures: sides.map((side, k) => ({ bytes: jpeg(side, side, { mark: k }), mimeType: 'image/jpeg' })),
     })
 
   it('names the three limits', () => {

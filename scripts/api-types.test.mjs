@@ -8,6 +8,9 @@ import { apiTypes, typesDiffer, typesOnDisk, withExtensions } from './api-types.
 
 const ENGINE = resolve(fileURLToPath(import.meta.url), '..', '..')
 const scratch = mkdtempSync(join(tmpdir(), 'lysark-api-types-'))
+/** the declarations src/ makes, made once: each making runs TypeScript over the engine */
+let once
+const types = () => (once ??= apiTypes())
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
 /**
@@ -34,7 +37,7 @@ function courseErrors(files, { course = ENGINE, own = {} } = {}) {
 
 describe('lysark/api declarations (types/, scripts/api-types.mjs)', () => {
   it('are what src/ makes now: run node scripts/api-types.mjs after changing what the API hands out', () => {
-    const made = apiTypes()
+    const made = types()
     expect(typesDiffer(made, typesOnDisk()), 'files in types/ not as src/ makes them').toEqual([])
     // the API's file brings what a scene imports besides code
     expect(made.get('api.d.ts')).toContain('/// <reference path="./imports.d.ts" />')
@@ -62,18 +65,18 @@ describe('lysark/api declarations (types/, scripts/api-types.mjs)', () => {
 
   it('refer to no package but three, which a course that type-checks installs as @types/three', () => {
     const packages = new Set()
-    for (const text of apiTypes().values()) {
+    for (const text of types().values()) {
       for (const name of imported(text).filter((n) => !n.startsWith('.'))) {
         packages.add(name.startsWith('@') ? name.split('/').slice(0, 2).join('/') : name.split('/')[0])
       }
     }
     expect([...packages]).toEqual(['three'])
     // the API's own file, which a course reads first, among them
-    expect(imported(apiTypes().get('api.d.ts'))).toContain('three')
+    expect(imported(types().get('api.d.ts'))).toContain('three')
   }, 30_000)
 
   it('name each other with .js, so a course that resolves as Node does (nodenext) reads them too', () => {
-    const made = apiTypes()
+    const made = types()
     const relative = [...made].flatMap(([name, text]) => imported(text).filter((n) => n.startsWith('.')).map((n) => [name, n]))
     expect(relative.length).toBeGreaterThan(20)
     for (const [name, spec] of relative) {

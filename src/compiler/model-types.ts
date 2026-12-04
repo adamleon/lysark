@@ -6,10 +6,12 @@ import { MAX_METRES, type ModelUnit } from '../engine/object-types'
  * panel share, so all three say the same thing. Pure, without three.js: the
  * checks that need a parse are in src/scene/model-check.ts.
  *
- * Everything refused here would need a network request, a worker or wasm, or
- * GPU memory that src/scene/dispose.ts doesn't free, so a model that passes
- * keeps the student file working from file:// (lysark-design.md §9) and one
- * scene's GPU resources alive at a time (§4.1). With material: file, so would
+ * Everything refused here would need a network request, a worker or wasm, so
+ * a model that passes keeps the student file working from file://
+ * (lysark-design.md §9), or is left until a lecture needs it: bones, which
+ * parseModel can't draw, and GPU instancing (MODEL_BONES_PROBLEM's note);
+ * src/scene/dispose.ts frees what any model holds on the GPU, one scene's
+ * alive at a time (§4.1). With material: file, so would
  * a texture that isn't a PNG or JPEG inside the file, is larger than 2048
  * pixels on a side, or takes the file's textures past four such in all; and a
  * material the stage would draw wrong, black or not at all is refused too
@@ -54,11 +56,14 @@ export const MIN_MODEL_METRES = 0.001
  * grey preset, but stops the build for a file with textures, so the lecturer
  * chooses between the two. And `brought`, a model a course's scene brings and
  * reads with loadModel (docs/course-scenes.md, "Files a scene brings"): the
- * file's own look, as with `file`, but the scene's code owns it, so only what
- * stops the file loading offline, overfills the graphics card or leaves
- * something on it (a see-through material's transmission), or makes a shader
- * that doesn't compile (texture coordinates past the fourth) is refused, not
- * how it would look on the stage, and no message speaks of a material: line.
+ * file's own look, as with `file`, but the scene's code owns it, so how it
+ * would look on the stage isn't checked, and no message speaks of a
+ * material: line. What lysark can't load (another file it asks for, bones,
+ * GPU instancing, a glTF extension it requires that lysark doesn't read),
+ * what overfills the graphics card, and a shader that doesn't compile
+ * (texture coordinates past the fourth) are refused as for any model. What a
+ * see-through material (transmission) leaves on the graphics card, the scene
+ * manager frees (src/scene/transmission-targets.ts).
  */
 export type ModelLook = 'file' | 'preset' | 'default' | 'brought'
 
@@ -372,8 +377,8 @@ function unshownTextures(json: Record<string, unknown>, used: Set<unknown>): str
 /**
  * What is wrong with a model file's bytes, or null: what can be told
  * without parsing it. For a GLB this reads the JSON chunk, so a file that
- * would need a request, a worker, wasm or GPU memory dispose.ts doesn't
- * free is refused before GLTFLoader ever sees it. `look` is where the
+ * would need a request, a worker or wasm, or has bones or GPU instancing, is
+ * refused before GLTFLoader ever sees it. `look` is where the
  * model's look comes from: with `file`, its textures' images (their type and
  * size, read from their headers) and its materials are checked too; with
  * `brought`, its textures' images, and the texture coordinates they are read
@@ -488,6 +493,8 @@ type Json = Record<string, unknown>
 const asJson = (value: unknown): Json | undefined => (typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Json) : undefined)
 const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 const isIndex = (value: unknown, length: number): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) < length
+/** whether two runs of bytes are the same, without Node's Buffer: the compiler runs in the browser too */
+const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((byte, k) => byte === b[k])
 
 /** a glTF item as a message names it: by its name, or by its place in the file, counted from 1 */
 function itemName(item: unknown, k: number): string {
@@ -495,18 +502,211 @@ function itemName(item: unknown, k: number): string {
   return typeof name === 'string' && name.trim() !== '' ? `'${name}'` : `number ${k + 1}`
 }
 
-/** calls `found` with each texture a material uses and its key (a key ending in Texture, as every glTF material texture's does, its extensions' included) */
-function materialTextures(value: unknown, found: (texture: Json, key: string) => void): void {
-  for (const [key, inner] of Object.entries(asJson(value) ?? {})) {
-    if (key === 'extras') continue
-    const texture = asJson(inner)
-    if (key.endsWith('Texture') && texture) found(texture, key)
-    else if (typeof inner === 'object' && inner !== null) materialTextures(inner, found)
-  }
+/** whether an extension of the material has the factor above 0, compared as three compares it ('0.5' is above) */
+const above0 = (extensions: Json, extension: string, factor: string) => (asJson(extensions[extension])?.[factor] as number) > 0
+
+/**
+ * the material extensions GLTFLoader reads textures from (three r185), in the
+ * order it registers their readers, each with its textures in the order it
+ * reads them, and whether it reads one as a colour, in sRGB (the others, a
+ * normal map's say, are data); and whether three draws them, so uploads them,
+ * with the material as GLTFLoader makes it (WebGLPrograms' HAS_CLEARCOAT and
+ * the like): a clearcoat's, iridescence's or anisotropy's only with its
+ * factor (strength) above 0, and a transmission's and a volume's thickness
+ * only with the transmission factor above 0, as GLTFLoader leaves each at 0
+ * when the file doesn't give it; a sheen's always, as GLTFLoader sets sheen 1
+ */
+const EXTENSION_TEXTURES: Array<{ extension: string; textures: Array<[key: string, colour: boolean]>; drawn: (extensions: Json) => boolean }> = [
+  {
+    extension: 'KHR_materials_clearcoat',
+    textures: [['clearcoatTexture', false], ['clearcoatRoughnessTexture', false], ['clearcoatNormalTexture', false]],
+    drawn: (extensions) => above0(extensions, 'KHR_materials_clearcoat', 'clearcoatFactor'),
+  },
+  { extension: 'KHR_materials_sheen', textures: [['sheenColorTexture', true], ['sheenRoughnessTexture', false]], drawn: () => true },
+  {
+    extension: 'KHR_materials_transmission',
+    textures: [['transmissionTexture', false]],
+    drawn: (extensions) => above0(extensions, 'KHR_materials_transmission', 'transmissionFactor'),
+  },
+  {
+    extension: 'KHR_materials_volume',
+    textures: [['thicknessTexture', false]],
+    drawn: (extensions) => above0(extensions, 'KHR_materials_transmission', 'transmissionFactor'),
+  },
+  { extension: 'KHR_materials_specular', textures: [['specularTexture', false], ['specularColorTexture', true]], drawn: () => true },
+  {
+    extension: 'KHR_materials_iridescence',
+    textures: [['iridescenceTexture', false], ['iridescenceThicknessTexture', false]],
+    drawn: (extensions) => above0(extensions, 'KHR_materials_iridescence', 'iridescenceFactor'),
+  },
+  {
+    extension: 'KHR_materials_anisotropy',
+    textures: [['anisotropyTexture', false]],
+    drawn: (extensions) => above0(extensions, 'KHR_materials_anisotropy', 'anisotropyStrength'),
+  },
+  { extension: 'EXT_materials_bump', textures: [['bumpTexture', false]], drawn: () => true },
+]
+
+/** a texture GLTFLoader loads for a material: whether it reads it as a colour, and whether three draws it */
+interface Loaded {
+  texture: Json
+  colour: boolean
+  drawn: boolean
 }
 
-/** the material textures GLTFLoader reads as colours, in sRGB (three r185); it reads the others, a normal map's say, as data */
-const COLOUR_TEXTURES = new Set(['baseColorTexture', 'emissiveTexture', 'sheenColorTexture', 'specularColorTexture'])
+/**
+ * The textures GLTFLoader loads for a material (three r185, loadMaterial),
+ * in the order it asks for them, each with whether it reads it as a colour
+ * and whether three draws it: the base colour, the metal and roughness, each
+ * extension's (EXTENSION_TEXTURES), then the normal map, the occlusion and
+ * the emission. An unlit material (KHR_materials_unlit) has its base colour
+ * only. A texture anywhere else, in an extension GLTFLoader doesn't read say,
+ * is never loaded.
+ */
+function loadedTextures(value: unknown): Loaded[] {
+  const material = asJson(value)
+  const extensions = asJson(material?.extensions) ?? {}
+  const pbr = asJson(material?.pbrMetallicRoughness) ?? {}
+  const found: Loaded[] = []
+  const add = (from: Json | undefined, key: string, colour: boolean, drawn = true) => {
+    const texture = asJson(from?.[key])
+    if (texture) found.push({ texture, colour, drawn })
+  }
+  add(pbr, 'baseColorTexture', true)
+  if (extensions.KHR_materials_unlit) return found
+  add(pbr, 'metallicRoughnessTexture', false)
+  for (const { extension, textures, drawn } of EXTENSION_TEXTURES) {
+    for (const [key, colour] of textures) add(asJson(extensions[extension]), key, colour, drawn(extensions))
+  }
+  add(material, 'normalTexture', false)
+  add(material, 'occlusionTexture', false)
+  add(material, 'emissiveTexture', true)
+  return found
+}
+
+/**
+ * The materials GLTFLoader loads, by index, in the order it loads them (three
+ * r185): each scene's nodes depth first, a node's mesh's before its
+ * children's, then the nodes the animations move, each node and material
+ * once. A material no such node's mesh has is never loaded. And the
+ * materials three can draw: a triangles primitive's (not a line's or points',
+ * which parseModel drops, models.ts meshesOnly) under the scene the model
+ * shows, the file's `scene` or else its first; with those meshes. Every
+ * scene's materials are loaded, and the animations' (parseModel plays none),
+ * though only those are drawn.
+ *
+ * Undefined for a file glTF doesn't allow on that way: a reference that isn't
+ * an index, which GLTFLoader follows past this walk ('4' and [4] name the
+ * fourth node as 4 does); a scene, node, mesh, primitive, animation or
+ * channel target that isn't an object, or a list of them that isn't a list;
+ * or a node under itself, or under two nodes; on which GLTFLoader fails, or
+ * which it reads as none or leaves under the last it loads. No exporter
+ * writes them.
+ */
+function loadedMaterials(json: Json, count: number): { order: number[]; drawn: Set<number>; meshes: Set<number> } | undefined {
+  const nodes = listOf(json.nodes)
+  const meshes = listOf(json.meshes)
+  const order: number[] = []
+  const visited = new Set<number>()
+  const loaded = new Set<number>()
+  /** each node's parent, as the walks find them */
+  const parents = new Map<unknown, number>()
+  /** follows the node and those under it, false for one glTF doesn't allow */
+  const visit = (start: unknown): boolean => {
+    const stack = [start]
+    // a node this walk meets again is under itself
+    const met = new Set<number>()
+    while (stack.length > 0) {
+      const n = stack.pop()
+      if (!isIndex(n, nodes.length) || met.has(n)) return false
+      met.add(n)
+      // one an earlier walk followed, from another scene or an animation, is followed once
+      if (visited.has(n)) continue
+      visited.add(n)
+      const node = asJson(nodes[n])
+      if (!node) return false
+      if (node.mesh !== undefined) {
+        const mesh = isIndex(node.mesh, meshes.length) ? asJson(meshes[node.mesh]) : undefined
+        if (!mesh || !Array.isArray(mesh.primitives)) return false
+        for (const item of mesh.primitives) {
+          const primitive = asJson(item)
+          if (!primitive) return false
+          const material = primitive.material
+          if (material === undefined) continue
+          if (!isIndex(material, count)) return false
+          if (!loaded.has(material)) {
+            loaded.add(material)
+            order.push(material)
+          }
+        }
+      }
+      if (node.children !== undefined && !Array.isArray(node.children)) return false
+      const children = listOf(node.children)
+      for (let k = children.length - 1; k >= 0; k--) {
+        if (parents.has(children[k])) return false
+        parents.set(children[k], n)
+        stack.push(children[k])
+      }
+    }
+    return true
+  }
+  const scenes = listOf(json.scenes)
+  for (const item of scenes) {
+    const scene = asJson(item)
+    if (!scene || (scene.nodes !== undefined && !Array.isArray(scene.nodes))) return undefined
+    for (const n of listOf(scene.nodes)) if (!visit(n)) return undefined
+  }
+  for (const item of listOf(json.animations)) {
+    const animation = asJson(item)
+    if (!animation || !Array.isArray(animation.channels)) return undefined
+    for (const channel of animation.channels) {
+      const target = asJson(asJson(channel)?.target)
+      // a channel with no node moves something else (KHR_animation_pointer), which GLTFLoader passes over
+      if (!target || (target.node !== undefined && !visit(target.node))) return undefined
+    }
+  }
+  // what three can draw: the shown scene's triangles, each of its nodes walked above, under one parent each
+  if (json.scene !== undefined && !isIndex(json.scene, scenes.length)) return undefined
+  const drawn = new Set<number>()
+  const shown = new Set<number>()
+  const stack = [...listOf(asJson(scenes[(json.scene as number | undefined) ?? 0])?.nodes)] as number[]
+  // a node met again, as in a scene listing it twice, is walked once: so the walk ends even were a loop to pass the refusal above
+  const walked = new Set<number>()
+  while (stack.length > 0) {
+    const n = stack.pop()!
+    if (walked.has(n)) continue
+    walked.add(n)
+    const node = asJson(nodes[n])!
+    if (node.mesh !== undefined) {
+      shown.add(node.mesh as number)
+      for (const item of listOf(asJson(meshes[node.mesh as number])!.primitives)) {
+        const primitive = asJson(item)!
+        if ([undefined, 4, 5, 6].includes(primitive.mode as number | undefined) && primitive.material !== undefined) drawn.add(primitive.material as number)
+      }
+    }
+    // one at a time: a spread of a node's children into push() overflows the stack at some 125,000
+    for (const child of listOf(node.children)) stack.push(child as number)
+  }
+  return { order, drawn, meshes: shown }
+}
+
+/**
+ * Whether parseModel hides the material, so three never draws it: cut out
+ * (alpha mode MASK) with its colour's alpha alone under the cutoff (models.ts,
+ * shadowedCutOut). GLTFLoader makes the cutoff its alphaTest, 0.5 when the
+ * file gives none, and the colour's alpha its opacity, which three leaves at 1
+ * when it is undefined (three r185, loadMaterial, Material.setValues); both
+ * as the file writes them, so they are compared as three compares them (an
+ * undefined alpha, compared, is neither under nor over).
+ */
+function cutAway(value: unknown): boolean {
+  const material = asJson(value)
+  if (material?.alphaMode !== 'MASK') return false
+  const cutoff = (material.alphaCutoff !== undefined ? material.alphaCutoff : 0.5) as number
+  const colour = asJson(material.pbrMetallicRoughness)?.baseColorFactor
+  const alpha = (Array.isArray(colour) ? colour[3] : 1) as number
+  return !(cutoff <= 0 || alpha >= 1) && alpha < cutoff
+}
 
 /** the filter values GLTFLoader reads (WEBGL_FILTERS in three r185): nearest, linear and the four mipmap ones */
 const SAMPLER_FILTERS = [9728, 9729, 9984, 9985, 9986, 9987]
@@ -599,12 +799,13 @@ export function jpegSize(data: Uint8Array): { width: number; height: number } | 
  *
  * Its textures must be PNG or JPEG images in the file, at most
  * MAX_TEXTURE_PIXELS on a side and MAX_TEXTURE_TOTAL_PIXELS in all, as many
- * copies as the graphics card holds, their sizes read from their headers here. Its materials mustn't be what the stage draws
+ * copies as the graphics card holds, their sizes read from their headers here. The materials three draws (the
+ * shown scene's triangles', but not a cut-out one parseModel hides) mustn't be what the stage draws
  * wrong, black or not at all: see-through (blended, or transmission; a
  * cut-out material, alpha mode MASK, is drawn in the opaque pass and
  * allowed), or metallic beyond MAX_FILE_METALNESS without a metallic texture
- * (the stage has no reflections); and a textured mesh must have the texture
- * coordinates its textures use. A mesh without a material is allowed: three
+ * (the stage has no reflections); and a textured mesh it draws must have the
+ * texture coordinates its textures use. A mesh without a material is allowed: three
  * would give it a fully metallic default, near black on the stage, and
  * objects.ts makes it grey instead. `src` is the model's path, for the
  * message about all its textures together. With `limits` off, the images'
@@ -637,8 +838,11 @@ function ownLookProblem(
 
   const other = unshownTextures(json, used)
   if (other) return other
-  // each image's size, by its place in the file
+  // each image's size, by its place in the file, and the first image of the same type and bytes: lysark's
+  // loader gives each image a data: address of its type and bytes (models.ts, fileImages), so those are one
   const sizes: Array<{ width: number; height: number }> = []
+  const same: number[] = []
+  const kept: Array<{ type: string; data: Uint8Array }> = []
   for (const [k, item] of images.entries()) {
     const image = asJson(item)
     const name = itemName(item, k)
@@ -660,6 +864,10 @@ function ownLookProblem(
     const data = binary.subarray(start as number, (start as number) + (length as number))
     const size = type === 'image/png' ? pngSize(data) : jpegSize(data)
     if (!size) return `the model's image ${name} isn't the ${TEXTURE_IMAGES[type]} the file says it is: export it again`
+    const address = { type: type === 'image/jpg' ? 'image/jpeg' : type, data }
+    const first = kept.findIndex((other) => other.type === address.type && sameBytes(other.data, data))
+    same.push(first === -1 ? k : first)
+    kept.push(address)
     if (limits === 'on' && (size.width > MAX_TEXTURE_PIXELS || size.height > MAX_TEXTURE_PIXELS)) {
       return (
         `the model's image ${name} is ${size.width} x ${size.height} pixels: a texture may be at most ${MAX_TEXTURE_PIXELS} ` +
@@ -672,52 +880,82 @@ function ownLookProblem(
   for (const [k, texture] of textures.entries()) {
     if (!isIndex(asJson(texture)?.source, images.length)) return `the model's texture ${itemName(texture, k)} has no image in the file: export it again`
   }
-  // what the graphics card holds of them (three r185). An image no material's
-  // texture uses is never loaded. GLTFLoader makes one texture for each image
-  // and sampler (by its index) that a material's texture names, with the
-  // sampler's filters and wraps, all before it gives any to a material, so
-  // each starts without a colour space. A material reading one as a colour
-  // (COLOUR_TEXTURES) sets sRGB on it; one reading other texture coordinates,
-  // or with an offset, scale or turn (KHR_texture_transform), gets a copy of
-  // it, which keeps the colour space it had then. three uploads an image once
-  // for each filter, wrap and colour space among its textures (WebGLTextures'
-  // cache key). So a copy counts for each image, filters and wraps, and
-  // colour space; and data (a normal map, say) is in sRGB only where it reads
-  // the very texture a colour sets sRGB on, uncopied, both of them, and is
-  // counted apart otherwise. A texture the file lacks is refused below
+  // what the graphics card holds of them (three r185). GLTFLoader loads the
+  // materials of the nodes its scenes and animations name (loadedMaterials)
+  // and the textures each reads (loadedTextures), in that order; an image no
+  // loaded texture uses is never loaded. It makes one texture for each image
+  // address and sampler (by its index) they name, with the sampler's filters
+  // and wraps, all before it gives any to a material, so each starts without
+  // a colour space; its picture (three's Source) is the image the first
+  // texture naming that address and sampler has, so two images of the same
+  // bytes share one through the same sampler, and each image has one
+  // whatever samplers read it. A material reading one as a colour sets sRGB
+  // on it; one reading other texture coordinates (its own texCoord above 0),
+  // or with an offset, scale, turn or other texCoord (KHR_texture_transform),
+  // gets a copy of it, which keeps the colour space the texture has then:
+  // sRGB if a colour read it uncopied before. three uploads a picture once for
+  // each filter, wrap and colour space among the textures it draws
+  // (WebGLTextures' cache key), so each counts once for each of those: not a
+  // material's three doesn't draw (shownMaterial), though its reads set
+  // colour spaces all the same, nor a texture it doesn't draw
+  // (EXTENSION_TEXTURES). A texture the file lacks is refused below
   interface Read {
+    /** GLTFLoader's texture, as it keeps it: by the image's address and the sampler */
+    texture: string
+    /** the image whose picture that texture has */
     image: number
     /** its filters and wraps */
     how: string
     colour: boolean
-    /** the sampler as GLTFLoader's texture is kept by (with the image) */
-    sampler: string
     copied: boolean
+    /** whether three draws it: a texture it draws, of a material it draws */
+    drawn: boolean
   }
   const reads: Read[] = []
+  const pictures = new Map<string, number>()
   const samplers = listOf(json.samplers)
-  for (const material of materials) {
-    materialTextures(material, (info, key) => {
-      if (!isIndex(info.index, textures.length)) return
-      const texture = asJson(textures[info.index as number])!
-      const transform = transforms ? asJson(info.extensions)?.KHR_texture_transform : undefined
+  const loaded = loadedMaterials(json, materials.length)
+  if (!loaded) return notGlb
+  // the materials three draws: of the shown scene's triangles, but not one parseModel hides
+  const shownMaterial = (k: number) => loaded.drawn.has(k) && !cutAway(materials[k])
+  for (const k of loaded.order) {
+    for (const { texture: info, colour, drawn } of loadedTextures(materials[k])) {
+      if (!isIndex(info.index, textures.length)) continue
+      const texture = asJson(textures[info.index])!
+      // GLTFLoader's assignTexture and extendTexture: the texture's own texCoord copies it only above 0
+      // (Blender writes -1 for none); a transform does unless it changes nothing, its texCoord none or
+      // that channel, and no offset, turn or scale
+      const channel = (info.texCoord as number) > 0 ? info.texCoord : 0
+      const transform = transforms ? asJson(asJson(info.extensions)?.KHR_texture_transform) : undefined
+      const moved =
+        transform !== undefined &&
+        ((transform.texCoord !== undefined && transform.texCoord !== channel) ||
+          transform.offset !== undefined ||
+          transform.rotation !== undefined ||
+          transform.scale !== undefined)
+      const cached = `${same[texture.source as number]} ${String(texture.sampler)}`
+      if (!pictures.has(cached)) pictures.set(cached, texture.source as number)
       reads.push({
-        image: texture.source as number,
+        texture: cached,
+        image: pictures.get(cached)!,
         how: samplerSettings(samplers, texture.sampler),
-        colour: COLOUR_TEXTURES.has(key),
-        sampler: String(texture.sampler),
-        copied: (info.texCoord !== undefined && info.texCoord !== 0) || transform !== undefined,
+        colour,
+        copied: channel !== 0 || moved,
+        drawn: drawn && shownMaterial(k),
       })
-    })
+    }
   }
-  // each copy, by its image, filters and wraps and colour space, and its pixels
+  // each upload, by its picture, filters and wraps and colour space, and its pixels
   const copies = new Map<string, number>()
-  for (const read of reads) {
-    const sRGB = read.colour || (!read.copied && reads.some((other) => other.image === read.image && other.sampler === read.sampler && other.colour && !other.copied))
+  for (const [k, read] of reads.entries()) {
+    if (!read.drawn) continue
+    const sharesColour = (other: Read) => other.texture === read.texture && other.colour && !other.copied
+    // the texture is in sRGB, as it is drawn, once any colour reads it uncopied; a copy as it was when made
+    const sRGB = read.colour || (read.copied ? reads.slice(0, k).some(sharesColour) : reads.some(sharesColour))
     const { width, height } = sizes[read.image]
     copies.set(`${read.image} ${read.how} ${sRGB ? 'colour' : 'data'}`, width * height)
   }
-  const shown = new Set(reads.map((read) => read.image))
+  const shown = new Set(reads.filter((read) => read.drawn).map((read) => read.image))
   let total = 0
   for (const pixels of copies.values()) total += pixels
   if (limits === 'on' && total > MAX_TEXTURE_TOTAL_PIXELS) {
@@ -736,27 +974,32 @@ function ownLookProblem(
     )
   }
 
-  // each material's look, and the texture coordinates its textures read
+  // the look of each material three draws, and the texture coordinates the textures it draws of those GLTFLoader
+  // loads for it read. One it doesn't draw, another scene's say, shows nothing: Blender exports every scene
   const coordinates: Array<Set<unknown>> = []
   for (const [k, item] of materials.entries()) {
     const material = asJson(item)
     const name = itemName(item, k)
     const read = new Set<unknown>()
     let missing = false
-    materialTextures(material, (texture) => {
+    for (const { texture, drawn } of loadedTextures(material)) {
       if (!isIndex(texture.index, textures.length)) missing = true
+      // a texture three doesn't draw reads none: no shader has a place for them
+      if (!drawn || !shownMaterial(k)) continue
       // KHR_texture_transform may say which, as GLTFLoader reads it: any texCoord the transform has, null
-      // too, is the texture's channel; the texture's own only above 0
+      // too, is the texture's channel; the texture's own only above 0, any other (Blender writes -1 for a
+      // mesh with no UV map) leaving it at 0
       const transform = transforms ? asJson(asJson(texture.extensions)?.KHR_texture_transform) : undefined
-      read.add(transform !== undefined && transform.texCoord !== undefined ? transform.texCoord : (texture.texCoord ?? 0))
-    })
+      const own = (texture.texCoord as number) > 0 ? texture.texCoord : 0
+      read.add(transform !== undefined && transform.texCoord !== undefined ? transform.texCoord : own)
+    }
     if (missing) return `the model's material ${name} uses a texture the file doesn't have: export it again`
     coordinates.push(read)
     const extensions = asJson(material?.extensions) ?? {}
     // what follows is how it would look on the stage, which a course's scene's code decides itself. A
     // see-through one (transmission) is drawn from a picture of the stage behind it, which three.js keeps
     // and the scene manager frees (src/scene/transmission-targets.ts)
-    if (brought) continue
+    if (brought || !shownMaterial(k)) continue
     if (material?.alphaMode === 'BLEND') {
       return `the model's material ${name} is see-through (blended, alpha mode BLEND), which the stage draws wrong or not at all: ${MODEL_BLEND_ADVICE}`
     }
@@ -782,9 +1025,10 @@ function ownLookProblem(
     }
   }
 
-  // each mesh's triangles: texture coordinates for its material's textures (lines and points are left out).
-  // One without a material is shown grey, as Blender shows it (objects.ts), and has no textures
+  // each shown mesh's triangles: texture coordinates for its material's textures (lines and points are left
+  // out). One without a material is shown grey, as Blender shows it (objects.ts), and has no textures
   for (const [k, item] of listOf(json.meshes).entries()) {
+    if (!loaded.meshes.has(k)) continue
     const mesh = asJson(item)
     for (const primitive of listOf(mesh?.primitives).map(asJson)) {
       if (![undefined, 4, 5, 6].includes(primitive?.mode as number | undefined)) continue

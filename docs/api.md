@@ -172,12 +172,14 @@ its release note names the new three.js version. Leaving three.js outside the pr
 have been simpler, but would let a three.js update break a course's code in a minor tag.
 
 `@types/three`, three.js's types, which a course that type-checks installs at the version the
-engine names ("How course code is type-checked", below), moves with three.js and is judged by
-the rule above; the release note names its version. How `tsconfig.course.json`, the settings a
-course's type check extends, and the TypeScript version the engine names are versioned is a
-proposal ([lysark-v2.md](lysark-v2.md), section 7, "Versioning the type check"): until the author
-decides, a release note names each change to them. The build applies none of it, so it never
-changes what a lecture runs.
+engine names ("How course code is type-checked", below), is released on its own: 0.185.1 to
+0.185.4 came after three.js 0.185.1, the engine's, with no three.js release between, so the rule
+above, which reads three.js's migration guide, can't judge it. How it, `tsconfig.course.json`
+(the settings a course's type check extends) and the TypeScript version the engine names are
+versioned is a proposal ([lysark-v2.md](lysark-v2.md), section 7, "Versioning the type check"):
+until the author decides, the engine keeps `@types/three` at 0.185.0 and a release note names
+each change to the three. The build applies none of it, so it never changes what a lecture
+runs.
 
 ## How course code is type-checked
 

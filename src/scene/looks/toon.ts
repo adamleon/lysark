@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { LookEntry, LookRun } from '../looks'
-import { isLit, type Lit } from './lit'
+import { isLit, seeThrough, type Lit } from './lit'
 
 /**
  * Toon shading (docs/looks.md): the scene's lit surfaces in a few flat bands
@@ -9,7 +9,8 @@ import { isLit, type Lit } from './lit'
  * the scene files' objects, the arm, the KUKA) is swapped for a toon twin with
  * its colours, maps and settings; the originals are back before the draw
  * returns. What isn't lit stays as it is: the grid, the traces, a frame's axes,
- * the floor's shadow.
+ * the floor's shadow; and glass (seeThrough), as a toon material can't draw
+ * from three's picture of the stage behind it.
  */
 
 /**
@@ -46,6 +47,7 @@ export const KEPT = [
   'displacementBias',
   'alphaMap',
   'alphaTest',
+  'alphaHash',
   'alphaToCoverage',
   'side',
   'transparent',
@@ -68,7 +70,7 @@ function start(ctx: { root: THREE.Object3D }): LookRun {
   gradient.magFilter = THREE.NearestFilter
   gradient.generateMipmaps = false
   gradient.needsUpdate = true
-  /** each lit material's twin, made once, and the material's version it last took */
+  /** each lit material's twin, made once while the scene has the material and it isn't glass, and the material's version it last took */
   const twins = new Map<Lit, { twin: THREE.MeshToonMaterial; version: number }>()
 
   function twinOf(original: Lit): THREE.MeshToonMaterial {
@@ -99,7 +101,7 @@ function start(ctx: { root: THREE.Object3D }): LookRun {
       const swapped: Array<[THREE.Mesh, THREE.Material | THREE.Material[]]> = []
       const seen = new Set<Lit>()
       const toon = (material: THREE.Material) => {
-        if (!isLit(material)) return material
+        if (!isLit(material) || seeThrough(material)) return material
         seen.add(material)
         return twinOf(material)
       }

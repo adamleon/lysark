@@ -372,14 +372,17 @@ draws around the model, unless it is cut out or seen from both sides.
   card holds them: each image its materials use once, however many read it the same way, and
   once more for each other Interpolation or Extension its Image Texture nodes give it (glTF's
   filters and wraps), and when it is both a colour and other data, such as a normal map, through
-  textures of their own. To make one smaller in Blender, open it in the Image
-  Editor, Image > Resize, then Image > Save, and export again. The
-  5 MB limit per file counts its textures, and a 2048-pixel photo as PNG uses all of it: export
-  textures as JPEG (in Blender's glTF export, under Data > Material, Images: JPEG Format; an image
-  that needs its transparency stays PNG). KTX2 (Basis), WebP and AVIF textures are refused: export
-  them as PNG or JPEG (Blender's Images: Automatic keeps a WebP image WebP, and Create WebP adds
-  WebP copies: leave it off). A texture's offset, scale and turn (`KHR_texture_transform`, which
-  Blender writes for a Mapping node) are read.
+  textures of their own, or the data through a copy (other texture coordinates, or an offset, scale
+  or turn) that GLTFLoader makes before it reads the colour. A texture the model never shows isn't
+  counted: one in another of the file's scenes (Blender exports every scene unless Limit to: Active
+  Scene is on), or a clearcoat's with the clearcoat at 0. To make one smaller in Blender, open it in
+  the Image Editor, Image > Resize, then Image > Save, and export again. The 5 MB limit per file
+  counts its textures, and a 2048-pixel photo as PNG uses all of it: export textures as JPEG (in
+  Blender's glTF export, under Data > Material, Images: JPEG Format; an image that needs its
+  transparency stays PNG). KTX2 (Basis), WebP and AVIF textures are refused: export them as PNG or
+  JPEG (Blender's Images: Automatic keeps a WebP image WebP, and Create WebP adds WebP copies: leave
+  it off). A texture's offset, scale and turn (`KHR_texture_transform`, which Blender writes for a
+  Mapping node) are read.
 - **What the stage can't draw is refused**, each with a message naming the material or mesh: a
   see-through material (alpha blend, or transmission), since the stage draws those wrong or not
   at all; a material more metallic than 0.6 (the `metal` preset's) without a metallic
@@ -387,7 +390,8 @@ draws around the model, unless it is cut out or seen from both sides.
   (glTF reads a material that doesn't say as fully metallic, and Blender leaves it out at
   Metallic 1); and a textured mesh without texture coordinates (a UV map). A metallic texture's
   pixels can't be read by the build: where such a texture says fully metallic, the part shows
-  dark. An unlit material (`KHR_materials_unlit`) shows its colour whatever the light.
+  dark. An unlit material (`KHR_materials_unlit`) shows its colour whatever the light. Only what
+  the model shows is checked: a material or mesh only in another of the file's scenes isn't.
 - **A mesh without a material** is grey, as Blender shows it: the `grey` preset, which follows
   the theme, while the file's own materials show on the rest (from engine v2.14.0, the author's
   answer of 2026-11-26; three.js alone would draw it fully metallic, near black on the stage).
@@ -935,24 +939,46 @@ never sees one. An image that doesn't decode stops the model, named, and the dec
 file before the loader reads it, so no image is ever loaded. The build's check runs in Node, which
 has no `<img>`: it reads each image's type and size from its header (`src/compiler/model-types.ts`,
 `pngSize` and `jpegSize`), adds up the pixels of the images the materials use, each once for
-every copy three uploads (three keeps one for each filter, wrap and colour space a texture of an
-image has; GLTFLoader sets the first two from the texture's sampler, and sRGB on a texture a
-colour reads), checks the materials in the file, then parses the file without its
-images and checks what the loader built for a see-through material. A cut-out material (MASK)
-is drawn in the opaque pass, with the file's cutoff as three's `alphaTest`, and three's shadow map
-draws its mesh with a depth material that has the texture and the `alphaTest`, so the shadow is
-cut out too; that depth material leaves out the colour's own alpha, so `parseModel` moves it into
-the `alphaTest` (`shadowedCutOut`: texture × alpha under the cutoff is texture under cutoff /
-alpha). `jpegSize` walks a JPEG's
-markers as libjpeg, the browsers' decoder, does, and refuses a file where the two could read
-different frame headers (`FF 00` read as a marker) or that libjpeg refuses, so a larger image
-can't pass under a smaller frame header. In the panel, a file is checked once for each way the
-objects read it (unit, look and limits), and a way that fails leaves out only the objects that read it
-so: `loadModels` names them (`leftOut`, by scene file and object name), and
-`src/editor/deck-from-source.ts` hands those objects to `modelLoader`, which skips them. Everything else that would
-need a request, a worker or wasm (a `.gltf`, Draco and meshopt compression, KTX2 textures) or GPU
-memory `dispose.ts` doesn't free (bones, GPU instancing) stays refused, and the rest a GLB can hold
-(lights, cameras, lines, points) is taken out before the scene sees it.
+every upload three makes of it (three keeps one for each picture, filter, wrap and colour space
+among the textures it draws; GLTFLoader sets the filters and wraps from the texture's sampler and
+sRGB on a texture a colour reads, and makes one texture for an image's `data:` address and
+sampler, so images of the same bytes share one through the same sampler). It follows the order
+GLTFLoader loads the materials and their textures in (each scene's nodes depth first, then the
+nodes animations move), as a copy keeps the colour space its texture had when it was made, and
+counts only the textures three draws: a material's on a triangles primitive under the scene the
+model shows (the file's `scene`, or else its first), not another scene's, one only an animation
+moves (`parseModel` plays none), a line's or points' (it drops those), or a cut-out material's
+whose colour's alpha alone is under its cutoff, which `parseModel` hides (`shadowedCutOut`, below);
+and of those, not an unlit material's but its colour, an extension's GLTFLoader doesn't read, or a
+clearcoat's, iridescence's, anisotropy's or transmission's (a thickness's too) whose factor is 0,
+which GLTFLoader leaves at 0 when the file doesn't give it. A material loaded but not drawn still
+sets sRGB on a texture it reads as a colour. A file that names a scene, node, mesh or material by
+other than its index is refused, as GLTFLoader follows `'4'` and `[4]` as 4, and so is one with a
+node under itself, which GLTFLoader follows without end, or under two nodes, which it leaves under
+the last it loads, and one whose scenes, nodes, meshes, primitives or animations glTF doesn't
+allow in other ways. A test loads seventy-seven files with the real GLTFLoader, asks three's own
+`WebGLPrograms` which maps each visible material's shader draws, and holds those uploads and the
+check's count to the number each file expects (`src/scene/models.test.ts`; each file has a box
+more, which takes it past the limit, so the check says its count): among them each map GLTFLoader
+reads as data against the colours it reads just before and just after it. It checks the look of
+the materials three draws and the texture coordinates of the meshes it draws, then parses the file
+without its images and checks what the loader built for a see-through material three draws.
+A cut-out material (MASK) is drawn in the opaque pass, with the file's
+cutoff as three's `alphaTest`, and three's shadow map draws its mesh with a depth material that has
+the texture and the `alphaTest`, so the shadow is cut out too; that depth material leaves out the
+colour's own alpha, so `parseModel` moves it into the `alphaTest` (`shadowedCutOut`: texture × alpha
+under the cutoff is texture under cutoff / alpha). `jpegSize` walks a JPEG's markers as libjpeg, the
+browsers' decoder, does, and refuses a file where the two could read different frame headers (`FF
+00` read as a marker) or that libjpeg refuses, so a larger image can't pass under a smaller frame
+header. In the panel, a file is checked once for each way the objects read it (unit, look and
+limits), and a way that fails leaves out only the objects that read it so: `loadModels` names them
+(`leftOut`, by scene file and object name), and `src/editor/deck-from-source.ts` hands those objects
+to `modelLoader`, which skips them. Everything else that would need a request, a worker or wasm (a
+`.gltf`, Draco and meshopt compression, KTX2 textures) stays refused, as do bones (`parseModel`
+drops a skin's weights, so its mesh can't be drawn) and GPU instancing (the outline look leaves it
+out; it waits for a lecture that needs it), though `dispose.ts` frees what both hold since step 17,
+and the rest a GLB can hold (lights, cameras, lines, points) is taken out before the scene sees
+it.
 
 `limits: off` (decision 11) is one flag on each model. The compiler reads the line
 (`readLimits` in `src/compiler/scene-files.ts`) from the word as written, so a file that starts

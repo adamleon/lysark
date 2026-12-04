@@ -602,13 +602,14 @@ export function png(width, height, pixel = () => [128, 128, 128], { alpha = fals
  * A baseline JPEG file, mid-grey, one channel: every 8 x 8 block has only
  * its average, 0, so one Huffman code each for that and for the block's end
  * is all it needs. `frame` writes the size as another frame type would
- * (0xc2: progressive), for the checks that read it.
+ * (0xc2: progressive), for the checks that read it. `mark` writes a comment
+ * (a COM segment), so images of one size can have bytes of their own.
  * @param {number} width
  * @param {number} height
- * @param {{ frame?: number }} [options]
+ * @param {{ frame?: number, mark?: string | number }} [options]
  * @returns {ArrayBuffer}
  */
-export function jpeg(width, height, { frame = 0xc0 } = {}) {
+export function jpeg(width, height, { frame = 0xc0, mark } = {}) {
   /** @param {number} marker @param {Array<number | Uint8Array>} data */
   const segment = (marker, data) => {
     const body = joined(data)
@@ -625,6 +626,7 @@ export function jpeg(width, height, { frame = 0xc0 } = {}) {
       0xff,
       0xd8,
       segment(0xe0, [ascii('JFIF\0'), 1, 1, 0, 0, 1, 0, 1, 0, 0]),
+      ...(mark === undefined ? [] : [segment(0xfe, [ascii(String(mark))])]),
       segment(0xdb, [0, new Uint8Array(64).fill(1)]),
       segment(frame, [8, height >> 8, height & 0xff, width >> 8, width & 0xff, 1, 1, 0x11, 0]),
       segment(0xc4, [0x00, ...oneCode]),

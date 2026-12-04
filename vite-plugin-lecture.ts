@@ -38,12 +38,21 @@ export interface LectureInfo {
   title: string
 }
 
+/**
+ * the lectures lysark dev lists: folders with a slides.md, a link counting as
+ * what it links to, and one to nothing, or one of a loop of links (ELOOP),
+ * not one (scripts/lectures.mjs's lecturesIn, the same)
+ */
 export function listLectures(lecturesRoot: string): LectureInfo[] {
   if (!existsSync(lecturesRoot)) return []
   return readdirSync(lecturesRoot)
     .filter((name) => {
       const dir = join(lecturesRoot, name)
-      return statSync(dir).isDirectory() && existsSync(join(dir, 'slides.md'))
+      try {
+        return statSync(dir).isDirectory() && existsSync(join(dir, 'slides.md'))
+      } catch {
+        return false
+      }
     })
     .sort()
     .map((name) => {

@@ -109,7 +109,7 @@ describe('checkModel', () => {
       const photos = glb({
         meshes: sizes.map((_, k) => ({ uvs: true, material: k })),
         materials: sizes.map((_, k) => ({ pbrMetallicRoughness: { baseColorTexture: { index: k }, metallicFactor: 0 } })),
-        textures: sizes.map((side) => ({ bytes: jpeg(side, side), mimeType: 'image/jpeg' })),
+        textures: sizes.map((side, k) => ({ bytes: jpeg(side, side, { mark: k }), mimeType: 'image/jpeg' })),
       })
       expect(await checkModel(photos, 'glb', ['m'], 'file', '../../assets/photos.glb')).toMatch(
         /^the model '\.\.\/\.\.\/assets\/photos\.glb' has 16,781,312 pixels of textures in all \(5 images\); a model may have at most 16,777,216,/,
@@ -143,6 +143,22 @@ describe('checkModel', () => {
         textures: [{ bytes: png(4, 4, () => [200, 30, 30, 0], { alpha: true }) }],
       })
       expect(await checkModel(sticker, 'glb', ['m'], 'file')).toBeNull()
+    })
+
+    it("passes a see-through material parseModel hides, its colour's alpha alone under its cutoff, which three never draws", async () => {
+      const ghost = (alpha: number) =>
+        glb({
+          meshes: [{ material: 0 }, { material: 1 }],
+          materials: [
+            { name: 'paint', pbrMetallicRoughness: { metallicFactor: 0 } },
+            { name: 'ghost', alphaMode: 'MASK', pbrMetallicRoughness: { metallicFactor: 0, baseColorFactor: [1, 1, 1, alpha] }, extensions: { KHR_materials_transmission: { transmissionFactor: 1 } } },
+          ],
+        })
+      expect(await checkModel(ghost(0.2), 'glb', ['m'], 'file')).toBeNull()
+      // shown, it is refused, by the bytes' check and by what the loader built
+      expect(await checkModel(ghost(0.6), 'glb', ['m'], 'file')).toMatch(/^the model's material 'ghost' is see-through/)
+      vi.mocked(modelBytesProblem).mockReturnValueOnce(null)
+      expect(await checkModel(ghost(0.6), 'glb', ['m'], 'file')).toMatch(/^the model's material 'ghost' is see-through, which the stage draws wrong/)
     })
   })
 
@@ -184,11 +200,14 @@ describe('checkModel', () => {
         'again (in Blender, the UV map its Image Texture reads, from a UV Map node or the one marked for rendering in Object Data > UV Maps)'
       expect(await checkModel(fifth, 'glb', [], 'brought')).toBe(said)
       expect(await checkModel(fifth, 'glb', ['m'], 'file')).toBe(`${said}, or write a colour such as material: grey`)
-      // KHR_texture_transform's texCoord, which GLTFLoader makes the texture's channel whatever it is, null too
-      const transformed = (transform: Record<string, unknown>) =>
+      // KHR_texture_transform's texCoord, which GLTFLoader makes the texture's channel whatever it is, null too;
+      // without one, the texture's own stays the channel
+      const transformed = (transform: Record<string, unknown>, texCoord?: number) =>
         glb({
           meshes: [{ uvs: true, material: 0 }],
-          materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0, extensions: { KHR_texture_transform: transform } }, metallicFactor: 0 } }],
+          materials: [
+            { pbrMetallicRoughness: { baseColorTexture: { index: 0, texCoord, extensions: { KHR_texture_transform: transform } }, metallicFactor: 0 } },
+          ],
           textures: [{ bytes: png(4, 4) }],
           edits: [(json) => (json.extensionsUsed = ['KHR_texture_transform'])],
         })
@@ -197,6 +216,31 @@ describe('checkModel', () => {
         expect(await checkModel(transformed({ texCoord: null }), 'glb', names, look)).toMatch(/^the model isn't a binary glTF 2\.0 file/)
         expect(await checkModel(transformed({ texCoord: 4 }), 'glb', names, look)).toMatch(/^the model's mesh .* on texture coordinates TEXCOORD_4/)
         expect(await checkModel(transformed({ scale: [2, 2] }), 'glb', names, look)).toBeNull()
+        expect(await checkModel(transformed({ scale: [2, 2] }, 4), 'glb', names, look)).toMatch(/^the model's mesh .* on texture coordinates TEXCOORD_4/)
+        expect(await checkModel(transformed({ scale: [2, 2], texCoord: 0 }, 4), 'glb', names, look)).toBeNull()
+      }
+    })
+
+    it('reads a texture\'s own texCoord as GLTFLoader does, only above 0: Blender writes -1 for a mesh with no UV map', async () => {
+      // a textured mesh with no texture coordinates at all, as Blender exports one never unwrapped
+      const unwrapped = (transform?: Record<string, unknown>) =>
+        glb({
+          meshes: [{ name: 'box', material: 0 }],
+          materials: [
+            {
+              pbrMetallicRoughness: {
+                baseColorTexture: { index: 0, texCoord: -1, ...(transform && { extensions: { KHR_texture_transform: transform } }) },
+                metallicFactor: 0,
+              },
+            },
+          ],
+          textures: [{ bytes: png(4, 4) }],
+          edits: transform ? [(json) => (json.extensionsUsed = ['KHR_texture_transform'])] : [],
+        })
+      // and with a Mapping node, which writes the transform's scale and no texCoord of its own
+      for (const file of [unwrapped(), unwrapped({ scale: [2, 2] })]) {
+        expect(await checkModel(file, 'glb', [], 'brought')).toBeNull()
+        expect(await checkModel(file, 'glb', ['m'], 'file')).toMatch(/^the model's mesh 'box' has a texture but not the texture coordinates it uses \(TEXCOORD_0, a UV map\): unwrap it/)
       }
     })
 
@@ -214,7 +258,7 @@ describe('checkModel', () => {
       const photos = glb({
         meshes: sizes.map((_, k) => ({ uvs: true, material: k })),
         materials: sizes.map((_, k) => ({ pbrMetallicRoughness: { baseColorTexture: { index: k } } })),
-        textures: sizes.map((side) => ({ bytes: jpeg(side, side), mimeType: 'image/jpeg' })),
+        textures: sizes.map((side, k) => ({ bytes: jpeg(side, side, { mark: k }), mimeType: 'image/jpeg' })),
       })
       const total = await checkModel(photos, 'glb', [], 'brought')
       expect(total).toMatch(/^the model has 16,781,312 pixels of textures in all \(5 images\); .* and export again$/)
@@ -248,7 +292,7 @@ describe('checkModel', () => {
       const photos = glb({
         meshes: sides.map((_, k) => ({ uvs: true, material: k })),
         materials: sides.map((_, k) => ({ pbrMetallicRoughness: { baseColorTexture: { index: k }, metallicFactor: 0 } })),
-        textures: sides.map((side) => ({ bytes: jpeg(side, side), mimeType: 'image/jpeg' })),
+        textures: sides.map((side, k) => ({ bytes: jpeg(side, side, { mark: k }), mimeType: 'image/jpeg' })),
       })
       expect(await checkModel(photos, 'glb', ['m'], 'file', 'models/photos.glb')).toMatch(/^the model's image number 1 is 4096 x 4096 pixels/)
       expect(await checkModel(photos, 'glb', ['m'], 'file', 'models/photos.glb', 'off')).toBeNull()

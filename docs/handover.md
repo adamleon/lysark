@@ -607,9 +607,111 @@ scene makes; size limits for a course scene's files; type-checking course code.
   that Vite reads no `tsconfig.json` (its transform doesn't; esbuild reads the one where
   `lysark` runs as it loads `vite.config.ts`, applies nothing, and warns in the test course that
   it can't find `lysark/tsconfig.course.json`). The versioning paragraph made `@types/three`
-  updates major on a rule of its own, beside the author's three.js rule; `@types/three` is now
-  judged by that rule, and how `tsconfig.course.json` and the TypeScript version are versioned
-  is a proposal (lysark-v2.md section 7, "Versioning the type check").
+  updates major on a rule of its own, beside the author's three.js rule; how `@types/three`,
+  `tsconfig.course.json` and the TypeScript version are versioned is a proposal now (lysark-v2.md
+  section 7, "Versioning the type check"), as `@types/three` is released on its own and the
+  three.js rule can't judge it (the next round's review).
+- What a review of the last round's fixes found, fixed (wxo7tljkn, ten findings, three refuted).
+  The looks made a toon twin of glass (transmission), which draws it opaque, and outlined it,
+  though three draws the opaque hull into the picture of the stage glass is drawn from; both
+  leave it as it is now (`seeThrough` in looks/lit.ts), and a material that turns to glass has
+  its twin freed. A batched mesh got an outline of its geometries packed at its origin; it gets
+  none. A loop of links (ELOOP) in `lysark/scenes/` or `lectures/` stopped the scene list and
+  both lecture lists; they pass over it, as over a link to nothing. In `lysark dev`, scene code
+  whose first load failed (an import refused, a syntax error) never loaded the page again once
+  fixed: it comes in as an import of the scenes module, so Vite's graph has it unanalysed and
+  its update stops there. The plugin notes the scene code Vite begins to make and loads the page
+  again for one Vite never analysed; the dev test loads it through an importer, as lysark dev
+  does (a page asking for it itself, as the test did, Vite reloads on its own, so the test
+  passed without the fix). Blender writes `texCoord: -1` for a textured mesh with no UV map,
+  which the last round refused as not a glTF file; the checks read a texture's own `texCoord`
+  as GLTFLoader does, only above 0, and a transform without one leaves it the channel, each
+  with a test. The `ModelLook` doc still said a brought model's transmission was refused. And
+  `@types/three` is released on its own (0.185.1 to 0.185.4, three.js unchanged), so the
+  three.js rule can't judge it: it joins the versioning proposal, with a lockstep way, and the
+  engine keeps 0.185.0 until the author decides. Each new test fails with its fix undone.
+- What a review of those fixes found before they landed (w8gjviu9f, seven findings, two refuted),
+  fixed in the same commit. The texture count, older than step 17, refused files three holds
+  within the limit: it took a copy of a texture for data (a turned normal map, say) as never in
+  sRGB, but GLTFLoader makes the copy when it reads that material, and one made after a colour
+  set sRGB on the texture keeps it, the same upload; and it took a transform that changes nothing
+  as a copy. It follows GLTFLoader's order now (`loadedMaterials`: each scene's nodes depth first,
+  then the nodes animations move; `loadedTextures`: each material's textures as loadMaterial and
+  the extensions ask for them), counts only the textures GLTFLoader loads (not a material no
+  node's mesh has, an unlit material's normal map, or an unknown extension's), and the
+  texture-coordinate check reads the same list. A test in models.test.ts loads fourteen files with
+  the real GLTFLoader and counts the textures on their materials against the check's verdict; twelve
+  mutants of the count each fail a test. The dev test of a failed first load passed without its fix
+  (fixed in the round above). Course code a scene imports, refused for its size as its import
+  resolved, never loaded the page again once smaller; it is watched and noted as refused now, as a
+  file brought with `?inline` or `?raw` is. Older too: the toon look drew a dithered see-through
+  material (`alphaHash`) opaque, as its twin left the setting out, and the outline look gave a
+  wireframe a hull, which showed between its lines. The looks doc said a twin is kept for the
+  scene's run (a material that turns to glass loses it), and the `ModelLook` doc said only three
+  kinds of problem are refused for a brought model, leaving out bones, GPU instancing and an
+  extension lysark doesn't read.
+- What a review of that round found before it landed (wiwfmtiy8, six findings, one refuted), fixed
+  in the same commit. The walk of the nodes passed over a node, mesh or material named by text
+  (`'4'`) or in a list (`[4]`), which GLTFLoader follows as 4, so a file over the limit passed: such
+  a file is refused as no glTF now, as is a scene, node, mesh, primitive or channel target that
+  isn't an object, or a list of them that isn't a list (glTF allows none of them; GLTFLoader fails
+  on some and reads others as none). The count took two images of the same bytes as two, where
+  lysark's loader gives them one `data:` address and GLTFLoader one texture for it through each
+  sampler, whose picture is the image of the first texture naming it: it keys textures as GLTFLoader
+  does now, and the reviewer's file, which three holds as 5 copies and the check counted as 4, is
+  refused. It counted a clearcoat's, iridescence's, anisotropy's or transmission's map (a
+  thickness's too) whose factor is 0, which three never draws, and the texture-coordinate check read
+  such a map's coordinates; neither does now. The real-loader test counted the textures on the
+  materials, which agreed with the check because both overcounted; it asks three's own
+  `WebGLPrograms` which maps each shader draws now, over thirty-seven files: eight orders no test
+  held, siblings under one node, a move or a scale alone, the same bytes, and each extension's
+  factor. A second test shows GLTFLoader following a node, mesh or material named by text.
+  Forty-seven mutants of the count each fail a test.
+- What a review of that found before it landed (w75ifbp03, six findings, none refuted, in three
+  matters), fixed in the same commit. The count took in materials three never draws, so it
+  refused files that fit: another of the file's scenes' (Blender exports every scene unless told
+  otherwise), a node's only an animation moves (`parseModel` plays none), a line's or points'
+  (`parseModel` drops them). It counts the textures of the shown scene's triangles only now, and
+  keeps the other materials' reads for the colour spaces they set. The reason the walk gave for
+  refusing a scene, node, mesh, primitive or channel target that isn't an object, or a list that
+  isn't a list, was wrong for several (GLTFLoader reads some as none); the refusal stays, as glTF
+  allows none of them, with the right reason. And the real-loader test held six of a material's
+  orders and no node deeper than one: it now pairs each map GLTFLoader reads as data with the
+  colour read just before it and the one just after (twenty-eight files), has a node two deep,
+  and states each file's count, three's and, for a file over the limit, the check's, over
+  sixty-three files. The reviewers' six order mutants and their breadth-first walk each fail it,
+  and all sixty-two mutants of the count each fail a test.
+- What a review of that found before it landed (wkdn0m336, seven findings, one refuted), fixed in
+  the same commit. The look and texture-coordinate checks still read every material and mesh, so
+  a Blender file with another scene was still refused for a material or a mesh in it: they read
+  only what three draws now, the shown scene's triangles. The count took in a cut-out material
+  whose colour's alpha alone is under its cutoff, which `parseModel` hides (`shadowedCutOut`); it
+  leaves it out now (`cutAway`, comparing the values as three compares them, so a cutoff or alpha
+  of null is 0, as three takes it), and its colour still sets sRGB. A node under itself passed the
+  count (GLTFLoader follows it without end, to a stack overflow), and nothing tested the walk's
+  guards against it: such a file is refused as no glTF now, as is a node under two nodes, which
+  GLTFLoader leaves under the last it loads, so the count took a node three shows in another scene
+  for shown (the refuted finding, as an overcount only, of a file glTF doesn't allow; refusing it
+  is three lines). No test left the file's `scene` out. The real-loader test held a file that fits
+  only to fitting, and the bullet above said all sixty-two mutants fail it, where fifteen fail only
+  the unit tests: each of its files has a box more now, which takes it past the limit so the check
+  says its count, and it leaves out a material three doesn't draw (`visible` false); seventy-six
+  files (seventy-seven with the next bullet's), the check's count and three's uploads alike. Three places still said bones and GPU
+  instancing are refused as dispose.ts doesn't free them, which it has since step 17's part 3a;
+  they give the reasons that stay. Eighty-one mutants of the count each fail a test; two of them,
+  which let a loop past the refusal, hung the tests (and would hang a build) until the walk of
+  the shown scene took each node once, so it ends whatever passes.
+- What a review of those fixes found before they landed (wf_c7edde30: three reviewers, two
+  skeptics a finding; one confirmed, by all three, two split, one refuted), fixed in the same
+  commit. The walk of the shown scene spread a node's children into `push()`, which throws past
+  some 125,000 arguments, so a valid file of 1.3 MB stopped the build with a bare RangeError: it
+  pushes them one at a time now, as the walk above it does. The check of what the loader built
+  still refused a cut-away material with transmission as see-through, though three draws it in no
+  pass: it passes a material that isn't `visible` now, as the bytes' check leaves it out. Nothing
+  held `cutAway` to read an alpha from a list only, as GLTFLoader does: a unit test and a file for
+  the real loader do now. The refuted one: an image over 2048 a side is refused even when only
+  another scene reads it, which is the per-image rule as the author confirmed it (a proposal in
+  step 17's report). Eighty-three mutants of the count each fail a test.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**

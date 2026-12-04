@@ -152,10 +152,17 @@ export function courseScenes(courseRoot: string): SceneDescription[] {
   const dir = join(courseRoot, COURSE_SCENE_FOLDER)
   if (!existsSync(dir)) return []
   // the files directly in it, a link counting as what it links to, as reading it and Vite's import
-  // do (one that links to nothing is missing). A folder is never a scene, whatever its name: it
-  // has code the scenes share
+  // do (one that links to nothing, or one of a loop of links, ELOOP, is missing). A folder is never
+  // a scene, whatever its name: it has code the scenes share
+  const isFile = (path: string) => {
+    try {
+      return statSync(path).isFile()
+    } catch {
+      return false
+    }
+  }
   const files = readdirSync(dir)
-    .filter((name) => statSync(join(dir, name), { throwIfNoEntry: false })?.isFile())
+    .filter((name) => isFile(join(dir, name)))
     .sort()
   const stem = (name: string) => name.replace(/\.(ya?ml|ts)$/i, '')
   const yaml = files.filter((name) => /\.ya?ml$/i.test(name))
@@ -626,13 +633,21 @@ export function sceneFilesPlugin({ courseRoot }: { courseRoot: string }): Plugin
   const inlined = new Map<string, string>()
   const raw = new Map<string, string>()
   /**
-   * the files brought (?inline, ?raw) that were refused as they loaded, or as
-   * their import was resolved, by comparable path: Vite records a file a load
-   * watches only when the load ends well, and links a ?raw file only once its
-   * import resolves, so no module of lysark dev's is such a file, and a change
-   * to it would load nothing again (configureServer, below)
+   * the files brought (?inline, ?raw), and the course's code too large to
+   * import, that were refused as they loaded, or as their import was
+   * resolved, by comparable path: Vite records a file a load watches only when
+   * the load ends well, and links a file only once its import resolves, so no
+   * module of lysark dev's is such a file, and a change to it would load
+   * nothing again (configureServer, below)
    */
   const refused = new Set<string>()
+  /**
+   * the scene code Vite has begun to make, by comparable path: one whose first
+   * making failed (an import refused, a check, a syntax error) Vite never
+   * analysed, and its update stops there, so a change to it would load nothing
+   * again either (configureServer, below)
+   */
+  const tried = new Set<string>()
   /** what is wrong with a file scene code brings with ?inline, as it is now: sceneImportProblem's, and a model's as a scene file's */
   const inlineProblem = async (path: string, from: string) => {
     const problem = sceneImportProblem(`${path}?inline`, from, shown)
@@ -683,6 +698,9 @@ export function sceneFilesPlugin({ courseRoot }: { courseRoot: string }): Plugin
           if (CODE.test(path) && !asked.has('raw') && ownCode(path)) {
             const bytes = statSync(path, { throwIfNoEntry: false })?.size ?? 0
             if (bytes > MODEL_MAX_BYTES) {
+              // no module is it, so lysark dev loads the page again itself once it changes (configureServer)
+              refused.add(comparable(path))
+              this.addWatchFile(path)
               return this.error(
                 `${shown(from)} imports ${shown(path)}, which is ${megabytes(bytes)} MB: a file of the course's a scene imports, ` +
                   `its code too, may be at most ${MODEL_MAX_BYTES / 1e6} MB, as a scene file's model ${SEE}`,
@@ -713,12 +731,25 @@ export function sceneFilesPlugin({ courseRoot }: { courseRoot: string }): Plugin
         return `export default ${JSON.stringify(`data:${type};base64,${readFileSync(path).toString('base64')}`)}`
       },
 
+      // before Vite's own transforms (esbuild, import analysis) and the checks, which may stop it
+      transform(_code, id) {
+        const [path, query = ''] = id.split('?')
+        const asked = new URLSearchParams(query)
+        if (id.startsWith('\0') || !CODE.test(path) || asked.has('raw') || asked.has('inline') || asked.has('url')) return null
+        if (sceneCode(path)) tried.add(comparable(path))
+        return null
+      },
+
       configureServer(server) {
-        // a file refused before any module was it changed, came or went: load the page again, which
-        // checks it again. One Vite's graph has is Vite's own to reload
+        // a file refused before any module was it, or scene code Vite never analysed, changed, came or
+        // went: load the page again, which makes and checks it again. One Vite has analysed is Vite's own
+        // to reload (its update stops at a module it hasn't: "not analyzed")
         const changed = (file: string) => {
-          if (!refused.delete(comparable(file))) return
-          if (server.moduleGraph.getModulesByFile(normalizePath(file))?.size) return
+          const id = comparable(file)
+          const wasRefused = refused.delete(id)
+          if (!wasRefused && !tried.has(id)) return
+          const modules = server.environments.client.moduleGraph.getModulesByFile(normalizePath(file)) ?? new Set()
+          if ([...modules].some((module) => module.isSelfAccepting !== undefined)) return
           server.ws.send({ type: 'full-reload' })
         }
         for (const event of ['add', 'change', 'unlink'] as const) server.watcher.on(event, changed)

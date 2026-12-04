@@ -153,6 +153,15 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
     expect(() => courseScenes(root)).toThrow("lysark/scenes/cart.yaml has no cart.ts beside it")
   })
 
+  it('pass over a loop of links, or a link to nothing, in the folder (junctions on Windows)', () => {
+    const root = course({ 'cart.ts': '', 'cart.yaml': 'anchors: [cart]\n' })
+    const scenes = join(root, COURSE_SCENE_FOLDER)
+    symlinkSync(join(scenes, 'y'), join(scenes, 'x'), 'junction')
+    symlinkSync(join(scenes, 'x'), join(scenes, 'y'), 'junction')
+    symlinkSync(join(scenes, 'nowhere'), join(scenes, 'gone'), 'junction')
+    expect(courseScenes(root).map((d) => d.name)).toEqual(['cart'])
+  })
+
   it('name the description with a problem, and two of them with one name are an error', () => {
     expect(() => courseScenes(course({ 'crane.ts': '', 'crane.yaml': 'anchor: [hook]\n' }))).toThrow(
       /^lysark\/scenes\/crane\.yaml, line 1: 'anchor' isn't part of a scene's description/,
@@ -335,7 +344,8 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
       /^lysark\/scenes\/shared\/table\.ts is 5\.000001 MB: the course's code a scene runs, the scene's own file too, may be at most 5 MB/,
     )
     expect(transform.call({ error, parse: parseAst }, 'export default 1', slash(importer))).toBeNull()
-    expect(watching).toEqual([slash(join(scenes, 'models/big.glb'))])
+    // each file refused as it loaded or its import resolved, watched: lysark dev loads the page again once it changes
+    expect(watching).toEqual([slash(join(scenes, 'models/big.glb')), slash(join(scenes, 'shared/table.ts'))])
     await expect(resolveId.call(context, './models/jaw.glb?url', `${importer}?t=1`)).rejects.toThrow(/as an address \(\?url\)/)
     // an address on the network, or anything Vite leaves out of the lecture file
     const network = /^lysark\/scenes\/gripper\.ts imports (https:\/\/cdn\.example\.org\/lib\.js|\/\/cdn\.example\.org\/lib\.js|lib), which isn't in the lecture file/
@@ -381,7 +391,7 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
     const photos = glb({
       meshes: sizes.map((_, k) => ({ uvs: true, material: k })),
       materials: sizes.map((_, k) => ({ pbrMetallicRoughness: { baseColorTexture: { index: k } } })),
-      textures: sizes.map((side) => ({ bytes: jpeg(side, side), mimeType: 'image/jpeg' })),
+      textures: sizes.map((side, k) => ({ bytes: jpeg(side, side, { mark: k }), mimeType: 'image/jpeg' })),
     })
     writeFileSync(join(scenes, 'models', 'photos.glb'), new Uint8Array(photos))
     writeFileSync(join(scenes, 'models', 'broken.stl'), new Uint8Array(binaryStl([[[0, 0, 0], [1, 0, 0], [Number.NaN, 1, 0]], ...UNIT_CUBE])))
@@ -522,6 +532,9 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
       'one.ts': "import notes from './models/notes.txt?raw'\nexport default notes\n",
       'two.ts': "import marker from './models/marker.glb?inline'\nexport default marker\n",
       'three.ts': "import arm from './models/arm.urdf?raw'\nexport default arm\n",
+      'four.ts': "import legs from './models/legs.urdf?raw'\nexport default legs\n",
+      'five.ts': 'export default (',
+      'six.ts': "import big from '../lib/big.ts'\nexport default big\n",
       'models/notes.txt': 'hello',
       'models/marker.glb': 'not a model',
     })
@@ -529,6 +542,12 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
     // text as Windows PowerShell 5.1 writes it, UTF-16
     const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('<robot/>', 'utf16le')])
     writeFileSync(join(scenes, 'models', 'arm.urdf'), utf16)
+    writeFileSync(join(scenes, 'models', 'legs.urdf'), utf16)
+    // course code a scene imports, too large: 5.1 MB
+    mkdirSync(join(root, 'lysark', 'lib'))
+    writeFileSync(join(root, 'lysark', 'lib', 'big.ts'), `export default 1\n//${'x'.repeat(5_100_000 - 20)}\n`)
+    // what imports a scene's code in lysark dev, as the scenes module does
+    writeFileSync(join(root, 'lecture.ts'), "import four from './lysark/scenes/four.ts'\nimport five from './lysark/scenes/five.ts'\nexport default [four, five]\n")
     const model = readFileSync(join(ENGINE, 'test', 'course', 'lectures', 'looks', 'models', 'marker.glb'))
     const { createServer } = await import('vite')
     const server = await createServer({
@@ -583,6 +602,24 @@ describe("a course's own scenes (docs/course-scenes.md)", () => {
       expect(await change('models/arm.urdf', utf16)).toEqual(['full-reload'])
       // Vite reads the scene's imports again, as it loads the scene again
       expect(await failure('/lysark/scenes/three.ts')).toMatch(/but it is UTF-16 text/)
+      // a scene's code as lysark dev loads it, an import of a module Vite has analysed, whose first making
+      // failed, so Vite never analysed it and its update stops there: its import refused, then brought
+      // another way, as the message says; a syntax error, then put right. (One the page asks for itself,
+      // as the scenes above, Vite reloads on its own)
+      expect((await serve('/lecture.ts')).imports).toEqual(['/lysark/scenes/four.ts', '/lysark/scenes/five.ts'])
+      expect(await failure('/lysark/scenes/four.ts')).toMatch(/imports lysark\/scenes\/models\/legs\.urdf as text \(\?raw\)/)
+      expect(await change('four.ts', "import legs from './models/legs.urdf?inline'\nexport default legs\n")).toEqual(['full-reload'])
+      expect((await serve('/lysark/scenes/four.ts')).imports).toHaveLength(1)
+      expect(await failure('/lysark/scenes/five.ts')).toBeDefined()
+      expect(await change('five.ts', 'export default 5\n')).toEqual(['full-reload'])
+      expect((await serve('/lysark/scenes/five.ts')).code).toMatch(/export default 5/)
+      // once analysed, Vite's own, once: broken, and put right again
+      expect(await change('five.ts', 'export default (')).toEqual(['full-reload'])
+      expect(await change('five.ts', 'export default 6\n')).toEqual(['full-reload'])
+      // the course's code a scene imports, refused for its size as its import resolved, then made smaller
+      expect(await failure('/lysark/scenes/six.ts')).toMatch(/imports lysark\/lib\/big\.ts, which is 5\.1 MB/)
+      expect(await change('../lib/big.ts', 'export default 1\n')).toEqual(['full-reload'])
+      expect((await serve('/lysark/scenes/six.ts')).imports).toHaveLength(1)
       // and a file never refused, which no module is: nothing to load again
       expect(await change('models/other.txt', 'x')).toEqual([])
     } finally {

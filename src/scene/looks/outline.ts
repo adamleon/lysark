@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { LookEntry, LookRun } from '../looks'
-import { isLit } from './lit'
+import { isLit, seeThrough } from './lit'
 
 /**
  * Outlines (docs/looks.md): a line around each solid thing in the scene,
@@ -44,13 +44,17 @@ void main() {
 `
 
 /**
- * a mesh that gets an outline: drawn as it is (not skinned, morphed or
- * instanced), with lit, opaque materials of one side only. A see-through
- * thing (the ghost robot), a cut-out one (a sign) or a flat one seen from
- * both sides would show its hull through it.
+ * a mesh that gets an outline: drawn as it is (not skinned, morphed,
+ * instanced or batched), with lit, opaque, solid materials of one side only.
+ * A see-through thing (the ghost robot, or glass, whose picture of the stage
+ * behind it three draws the hull into), a cut-out one (a sign), a wireframe
+ * (only its lines cover the hull) or a flat one seen from both sides would
+ * show its hull through it. A batched mesh's hull would be its geometries
+ * packed together at its origin, not its instances.
  */
 export function outlined(mesh: THREE.Mesh): boolean {
-  if ((mesh as Partial<THREE.SkinnedMesh>).isSkinnedMesh || (mesh as Partial<THREE.InstancedMesh>).isInstancedMesh) return false
+  const moved = mesh as Partial<THREE.SkinnedMesh & THREE.InstancedMesh & THREE.BatchedMesh>
+  if (moved.isSkinnedMesh || moved.isInstancedMesh || moved.isBatchedMesh) return false
   const geometry = mesh.geometry
   if (!geometry.getAttribute('position') || geometry.morphAttributes.position) return false
   const materials = [mesh.material].flat()
@@ -58,7 +62,15 @@ export function outlined(mesh: THREE.Mesh): boolean {
     materials.length > 0 &&
     materials.every(
       (m) =>
-        isLit(m) && m.visible && !m.transparent && m.alphaTest === 0 && !m.alphaHash && m.alphaMap === null && m.side === THREE.FrontSide,
+        isLit(m) &&
+        m.visible &&
+        !m.transparent &&
+        !seeThrough(m) &&
+        !m.wireframe &&
+        m.alphaTest === 0 &&
+        !m.alphaHash &&
+        m.alphaMap === null &&
+        m.side === THREE.FrontSide,
     )
   )
 }

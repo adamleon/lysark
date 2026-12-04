@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { deckModuleCode, lectureTitle } from './vite-plugin-lecture'
+import { deckModuleCode, lectureTitle, listLectures } from './vite-plugin-lecture'
+import { lecturesIn } from './scripts/lectures.mjs'
 import { useScenes } from './src/scenes/catalogue'
 import { engineScenes } from './vite-plugin-scenes'
 
@@ -90,6 +91,32 @@ describe('deckModuleCode', () => {
       expect(code).not.toContain('modelLoader')
       expect(code).not.toContain('{ models }')
       expect(code).toMatch(/^import slides from /m)
+    }
+  })
+})
+
+describe("a course's lectures, as lysark dev lists them and the CLI finds them", () => {
+  it('are the folders with a slides.md, through a link too, passing over a loop of links or a link to nothing', () => {
+    const root = mkdtempSync(join(tmpdir(), 'lysark-lectures-'))
+    try {
+      const lectures = join(root, 'lectures')
+      mkdirSync(join(lectures, 'one'), { recursive: true })
+      writeFileSync(join(lectures, 'one', 'slides.md'), '# One\n')
+      mkdirSync(join(lectures, 'notes'))
+      mkdirSync(join(root, 'elsewhere'))
+      writeFileSync(join(root, 'elsewhere', 'slides.md'), '# Two\n')
+      // junctions on Windows, which need no rights: to a lecture, to each other, and to nothing
+      symlinkSync(join(root, 'elsewhere'), join(lectures, 'two'), 'junction')
+      symlinkSync(join(lectures, 'b'), join(lectures, 'a'), 'junction')
+      symlinkSync(join(lectures, 'a'), join(lectures, 'b'), 'junction')
+      symlinkSync(join(root, 'nowhere'), join(lectures, 'gone'), 'junction')
+      expect(lecturesIn(root).map((lecture: { name: string }) => lecture.name)).toEqual(['one', 'two'])
+      expect(listLectures(lectures).map((lecture) => [lecture.name, lecture.title])).toEqual([
+        ['one', 'One'],
+        ['two', 'Two'],
+      ])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
     }
   })
 })

@@ -56,7 +56,9 @@ function builtProblem(model: THREE.Object3D): string | null {
  * (blended, or transmission), or null: the bytes' check reads them from the
  * JSON as glTF lays them out, and this is what GLTFLoader made of it. A
  * cut-out material (alphaTest, from alpha mode MASK) is drawn in the opaque
- * pass, and allowed.
+ * pass, and allowed; one whose colour's alpha alone is under its cutoff,
+ * parseModel hides (shadowedCutOut), and three draws it in no pass, as the
+ * bytes' check leaves it out (model-types.ts, cutAway).
  */
 function builtLookProblem(model: THREE.Object3D): string | null {
   let problem: string | null = null
@@ -64,6 +66,8 @@ function builtLookProblem(model: THREE.Object3D): string | null {
     const mesh = node as THREE.Mesh
     if (problem !== null || !mesh.isMesh) return
     for (const material of [mesh.material].flat() as THREE.MeshPhysicalMaterial[]) {
+      // WebGLRenderer.projectObject and WebGLShadowMap skip a material that isn't visible (three r185)
+      if (!material.visible) continue
       if (material.transparent || (material.transmission ?? 0) > 0) {
         const name = material.name ? `'${material.name}'` : `of the mesh '${mesh.name}'`
         const advice = material.transparent ? MODEL_BLEND_ADVICE : MODEL_OPAQUE_ADVICE
