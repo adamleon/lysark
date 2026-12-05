@@ -797,6 +797,11 @@ it passed before; the extension stays 0.4.4.
   clock too, so it shows what the PDF will. `scripts/check-pdf-same.mjs` checks it, on the demo in
   engine CI.
 
+Released as engine v2.28.0 (2026-12-05), with what its review found, on the author's "Tag and push
+as you feel". A minor tag: `lysark/api`'s types don't change, only what their comments say of the
+print theme (api.md); every lecture's file changes in the print theme only, and the classroom
+deck is as before; the extension stays 0.4.4.
+
 ## 7. Postponed
 
 Each item waits until a real lecture needs it. Details are in the archived review notes, except

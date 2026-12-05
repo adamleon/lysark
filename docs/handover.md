@@ -1009,6 +1009,12 @@ engine packed and installed, with check-trajectories, check-looks and check-test
 exported twice the same (every-scene, looks, trajectories, course-files); check-editor
 (Chromium), check-failed-scene, check-failed-widget, check-left-behind, the course type check.
 
+Released as engine v2.28.0 (2026-12-05), on the author's "Tag and push as you feel": a minor tag,
+as `lysark/api`'s types are unchanged and only their comments say what the print theme does now
+(api.md). Every lecture's file changes, in what it does in the print theme only: the classroom
+deck is as before. The extension stays 0.4.4. AIS2105 can move to it without a change of its own,
+and its PDFs are then the same in every export.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
@@ -2003,9 +2009,9 @@ released as engine v2.22.0, which the course pins since 2026-12-04. The author a
 released as engine v2.24.0 (2026-12-04); its second part, `lysark check` saying what a widget
 left behind, as engine v2.25.0 the same day. The author answered the questions course scripts
 waited for, and three smaller proposals, the same day (lysark-v2.md section 8): `lysark pdf`
-stopping on a widget's error is built and released as engine v2.26.0, and the 2048-a-side limit
-read only for the images three draws as engine v2.27.0, and the PDF's own clock is built; next
-are course scripts (above, "Answered, to build"). A media limit above 100 MB waits
+stopping on a widget's error is built and released as engine v2.26.0, the 2048-a-side limit
+read only for the images three draws as engine v2.27.0, and the PDF's own clock as engine
+v2.28.0; next are course scripts (above, "Answered, to build"). A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of
