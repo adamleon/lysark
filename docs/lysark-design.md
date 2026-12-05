@@ -409,7 +409,10 @@ opened directly. Full resolution, all interactivity.
 **c) Static PDF:** a Playwright (chromium) script launches the built app, steps through each
 slide, waits until it is entered (`engine.entering`: its targets and camera flight set; `goTo`
 returns before), then for settle (§5) with a fixed generous per-slide wait as fallback,
-screenshots canvas + overlay at full resolution, composites one page per slide.
+screenshots canvas + overlay at full resolution, composites one page per slide. From engine
+v2.28.0 the deck runs on a clock of its own there, and holds each slide's state once it has
+settled or after 4 s of that clock, so every export makes the same pages
+([pdf-clock.md](pdf-clock.md)).
 `node scripts/export-pdf.mjs`. All
 interactivity is lost by design. The deck runs in the print theme, which the modules are told
 (`EngineHost.printing`): a trajectory that plays holds the end of its leg there, and `idle:`

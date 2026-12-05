@@ -15,6 +15,7 @@ import { createCamera } from './features/camera'
 import { createAnchoredLabels } from './features/anchored'
 import { createIdle } from './features/idle'
 import { FrameLoop } from './engine/frame-loop'
+import { PrintClock } from './engine/print-clock'
 import type { SceneInstance } from './engine/scene-types'
 import type { WidgetSpec } from './engine/slide-types'
 import deck from 'virtual:lysark-deck'
@@ -100,6 +101,11 @@ const media = new MediaStore(deck.media ?? [], (on) => {
 })
 const overlay = new Overlay(overlayHost, media)
 
+// the PDF export's clock (src/engine/print-clock.ts, docs/pdf-clock.md): in the print theme the
+// frames run on it, and a slide's motion steps from when its content is in place until it rests,
+// then holds, so every export makes the same pages. None in the classroom
+const printClock = printing ? new PrintClock({ ready: () => !overlay.swapping }) : null
+
 // anchored labels get their own inset layer so per-frame projection never
 // disturbs the screen-mode slide content (§4.2), a feature (src/features/anchored.ts)
 const { feature: anchoredFeature, layer: anchorLayer } = createAnchoredLabels(overlayHost, sceneLayer)
@@ -115,7 +121,7 @@ widgets.add('slider', buildSlider)
 
 // what a slide does in the 3D view beyond its joints (src/engine/features.ts,
 // docs/features.md), in the order they start and work in each frame
-const features = new Features({ wake: () => ensureTicking() })
+const features = new Features({ wake: () => ensureTicking(), now: printClock?.now })
 for (const feature of [cameraFeature, anchoredFeature, createIdle({ printing })]) features.add(feature)
 // then the modules' that come with the deck, after the engine's own: robotics' trajectories
 // and their widgets (docs/features.md)
@@ -133,6 +139,7 @@ const engine = new SlideEngine({
     // after): an error they throw is said again, also one the slide before
     // said (the editor panel says each slide's)
     loop.forgetReported()
+    printClock?.enter()
     features.enter(slide, binding, boundary)
   },
   onSceneChange: (binding) => {
@@ -374,6 +381,8 @@ document.getElementById('overlay-layer')!.appendChild(panel)
   presenter,
   ensureTicking: () => ensureTicking(),
   isTicking: () => loop.running,
+  // the PDF export's clock, in the print theme: the export takes a slide's picture once it holds
+  printClock,
 }
 
 // ---------------------------------------------------------------------------
@@ -385,12 +394,17 @@ document.getElementById('overlay-layer')!.appendChild(panel)
 // ---------------------------------------------------------------------------
 
 function frame(now: number, dt: number): void {
-  // idle sweeps setpoints and trajectory playback sets joint state BEFORE the
-  // integrator reads them this frame (§11)
-  features.frame(now, dt)
-  motion.step(dt)
-  // the camera, after the joints it may follow have moved
-  features.afterMotion(now, dt)
+  // in the print theme, only while the slide's motion steps on the PDF export's clock: before its
+  // content is in place, and once it rests, nothing moves, nor is said to (src/engine/print-clock.ts)
+  const steps = !printClock || printClock.stepping
+  if (steps) {
+    // idle sweeps setpoints and trajectory playback sets joint state BEFORE the
+    // integrator reads them this frame (§11)
+    features.frame(now, dt)
+    motion.step(dt)
+    // the camera, after the joints it may follow have moved
+    features.afterMotion(now, dt)
+  }
 
   // Ki ≥ Kd·Kp is closed-loop unstable for ẍ = τ (Routh–Hurwitz) — reachable
   // from the gain sliders on purpose; the badge names it instead of hiding it
@@ -399,30 +413,44 @@ function frame(now: number, dt: number): void {
     : undefined
   const unstable = !!firstPid && firstPid.ki > 0 && firstPid.ki >= firstPid.kd * firstPid.kp
   const settled = motion.settled()
+  // after the camera has followed its anchor: the held view looks where the anchor came to rest
+  if (steps) printClock?.stepped(settled)
   badge.textContent = unstable ? 'unstable gains: Ki ≥ Kd·Kp' : settled ? 'settled' : 'moving'
   badge.classList.toggle('settled', settled && !unstable)
   badge.classList.toggle('unstable', unstable)
 
   sceneLayer.setViewShift(Math.abs(viewShift.x) < 1e-4 ? 0 : viewShift.x)
   const sceneVisible = sceneManager.active !== null || sceneManager.busy
-  if (sceneVisible) sceneLayer.render()
+  // in the print theme only the held state is drawn: the frames in which the motion steps cost
+  // little then, and come as fast as the browser asks for them
+  if (sceneVisible && (!printClock || printClock.held)) sceneLayer.render()
 
   // anchored labels: project after render() so matrices are fresh. Reveal on
   // settle — but an idle slide's joints sweep forever and never settle, nor do
   // a trajectory's as it plays, so there fall back to camera-settle (spec §4:
   // "camera settle + anchored fade-in"); the label just tracks the still-moving
   // node (§4.2, §5).
-  features.afterRender(now, settled)
+  // in the print theme the view is still once the slide's motion holds, settled
+  features.afterRender(now, settled && (!printClock || printClock.held))
   busyMark.update(sceneManager.busy || mediaJoins > 0, now)
-  // live plots sample here; t origin is arbitrary (window scrolls relatively)
-  overlay.tick(now / 1000)
+  // live plots sample here; t origin is arbitrary (window scrolls relatively). In the print
+  // theme, in the frames that step only: a plot holds what the slide's motion did
+  if (steps) overlay.tick(now / 1000)
 }
 
 const loop = new FrameLoop({
   frame,
   // keep ticking while a scene is live (orbiting needs frames); on scene-less
-  // slides, stop once everything has settled — zero rAF work at rest (§4)
-  more: () => sceneManager.active !== null || sceneManager.busy || mediaJoins > 0 || features.settling() || !motion.settled(0.5),
+  // slides, stop once everything has settled — zero rAF work at rest (§4); in
+  // the print theme, once the slide's motion holds
+  more: () =>
+    sceneManager.active !== null ||
+    sceneManager.busy ||
+    mediaJoins > 0 ||
+    (printClock ? !printClock.held : features.settling() || !motion.settled(0.5)),
+  // the PDF export's clock, in the print theme
+  requestFrame: printClock?.requestFrame,
+  now: printClock?.now,
 })
 
 function ensureTicking(): void {

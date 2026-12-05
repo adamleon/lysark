@@ -788,6 +788,15 @@ Released as engine v2.27.0 (2026-12-05), with what its three reviews found, on t
 and push as you feel". A minor tag: `lysark/api` doesn't change, and the build passes every model
 it passed before; the extension stays 0.4.4.
 
+- The third (2026-12-05): the PDF export's own clock, so every export of a deck makes the same
+  pages ([pdf-clock.md](pdf-clock.md)). Where it goes past the proposal, mine, each needed for the
+  demo's pages to be the same: a slide's motion steps once its content is in place, until the
+  next slide is entered, not `goTo`; the clock's time stands still in frames that don't step; a
+  slide that never settles holds after 4 s; only the held state is drawn, so an export takes
+  about as long as before; the PDF has no date in it; and the `?theme=print` preview runs on the
+  clock too, so it shows what the PDF will. `scripts/check-pdf-same.mjs` checks it, on the demo in
+  engine CI.
+
 ## 7. Postponed
 
 Each item waits until a real lecture needs it. Details are in the archived review notes, except
@@ -1119,7 +1128,8 @@ widget's error:
   6. A script that throws is held as a widget is: the slide is shown, the script stops, and the
      error names it and its slide.
 - `lysark pdf` stops on a widget's error, naming the slide (built the same day).
-- The PDF export gets a fixed clock, so every export of a deck makes the same pages.
+- The PDF export gets a fixed clock, so every export of a deck makes the same pages (built
+  2026-12-05).
 - The limit of 2048 pixels a side is read only for the images three.js draws (built the same day).
 - The order is mine, not the author's: the three smaller ones first, each landed on its own,
   then course scripts, whose answer 5 leans on the fixed clock.

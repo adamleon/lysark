@@ -70,6 +70,23 @@ jobs:
           node bin/lysark.mjs build demo
           node bin/lysark.mjs check dist/demo.html
 
+      # every export of a deck makes the same pages (docs/pdf-clock.md): the demo, which has
+      # slides that settle and slides that don't, live plots, labels and scene changes, exported
+      # to PDF twice, the same file
+      - name: Export the demo to PDF twice, the same file
+        run: node scripts/check-pdf-same.mjs dist/demo.html
+        # the check keeps the two PDFs in the temporary folder when they differ: here, to keep them
+        env:
+          TMPDIR: ${{ runner.temp }}
+
+      - name: Keep the two PDFs that differ, to look at
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-pdfs-that-differ
+          path: ${{ runner.temp }}/lysark-pdf-same-*.pdf
+          if-no-files-found: ignore
+
       - name: Build and check the demo with the engine installed as a course installs it
         run: |
           npm pack --pack-destination "$RUNNER_TEMP"

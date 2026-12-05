@@ -920,7 +920,94 @@ Released as engine v2.27.0 (2026-12-05), on the author's "Tag and push as you fe
 `lysark/api` unchanged, and the build passes every model it passed before. No lecture's file
 changes, as the check runs in the build and the panel: the demo's and Baneplanlegging's are byte
 for byte as before. The extension stays 0.4.4. AIS2105 can move to it without a change of its
-own.
+own. Engine CI passed on the release commit 4ba3a0a (run 47488913489).
+
+**The PDF's own clock (2026-12-05)**, the third built of the author's answers given after engine
+v2.25.0 (lysark-v2.md section 8): every export of a deck makes the same pages
+([pdf-clock.md](pdf-clock.md)). In the print theme the deck's frame loop runs on `PrintClock`
+(src/engine/print-clock.ts), given to it in main.ts as its `requestFrame` and `now`, and to the
+features as their `now`. A slide's motion steps from when it is entered and its content is in
+place until it has been settled on the slide for 0.15 s, or for 4 s of the clock at most, and
+then holds, joints, camera and view shift, until the next slide is entered. The clock's time
+advances 1/60 s in each frame that steps and stands still in every other, so a slide's frames
+come at the same times in every export. The export waits for `printClock.held` (60 s of the wall
+clock at most), then for media and 550 ms as before; a file built before has no clock and is
+waited for as before. pdf-lib no longer writes the export's date into the file, so the same pages
+make the same file. The classroom deck is unchanged: there `printClock` is null and every branch
+is as before.
+Before building, four readers mapped every way time reaches a printed page (the motion and the
+slide timeline, the features, the overlay and its widgets, the exporter), and a fifth checked
+them. The proposal as written would not have made the demo's pages the same, so, mine, each
+needed for that:
+- "until the slide changes" means until the next slide is entered, its targets set, not `goTo`:
+  between the two, a scene's 280 ms fade (to a slide without a scene) and a model's images run
+  frames of the wall clock, in which the slide before's joints would step, and a scene keeps the
+  state it is put away with for its next slide;
+- a slide's motion steps only once its content is in place (`Overlay.swapping`, new: the
+  overlay's swap comes 160 ms of the wall clock after a slide is entered), so a live plot sees
+  the motion from its first step; and widgets tick only in the frames that step, so a plot stops
+  where the motion rests;
+- the clock's time stands still in the frames that don't step, so a plot's axis, which shows it,
+  is the same in every export;
+- a slide that never settles holds after 4 s of the clock, and not only counts it: five of the
+  demo's fourteen slides (a low `kd`) don't settle within 4 s, and stepping on through the
+  export's waits would keep them different;
+- only the held state is drawn: under software GL a drawn page comes at 3 to 14 frames a second
+  here, and 1/60 s a frame drawn would make an export two to seven times slower. Frames that
+  don't draw come at 60 a second, so an export takes about as long as before (the demo's
+  fourteen pages 80 s, against about 70 before; Baneplanlegging's fifteen about 60);
+- the clock counts its frames in whole numbers, so no sum's rounding decides when a slide holds;
+- in print the view is still for the labels once the slide holds, settled, and the loop stops on
+  a held slide without a scene.
+I first had the clock step 1/64 s, a number a computer holds exactly, so that each frame's step
+would be the same however long the clock had run; a mutant with 1/60 s still made the same
+pages, as the time standing still between slides already makes every export's times the same.
+So it is the author's 1/60 s.
+Its review: five readers (what still makes two exports differ; the classroom deck unchanged; the
+export and check scripts; the docs against the code; the tests), each finding then checked by
+one trying to refute it. The classroom deck was found unchanged in every branch, and the exporter
+and the tests without fault. Two findings stood, both in what the docs and declarations say:
+- `?theme=print` in `lysark dev`, the PDF's preview, is the print theme too, so it runs on the
+  clock, and pdf-clock.md said only the export did. Mine: the preview keeps the clock, as its
+  docs promise it shows what the PDF shows, and without it it would show another moment; once a
+  slide holds there, its sliders change nothing until another slide. pdf-clock.md and
+  step-2-images-print.md now say so. Making the clock the export's only (`__LYSARK_THEME__`)
+  would keep the preview's sliders working, at the cost of a preview that can differ from the
+  PDF.
+- `lysark/api`'s declarations said a feature's `SlideEntry.now` is performance.now, and that its
+  `frame` and `afterMotion` run every frame; in the print theme neither holds now. Their comments,
+  the types, `onFrame`'s, features.md's table and api.md (a v2.28.0 note) now say what holds. No
+  page was wrong: every feature there is reads the one clock, and a course can't install one yet.
+The check: `scripts/check-pdf-same.mjs` exports a lecture file twice and compares the two files
+byte for byte, naming the pages that differ and how many pixels; it first checks that its
+comparison sees one pixel changed. Engine CI runs it on the demo (`.github/workflows/build.yml`).
+Negative control: the demo as v2.27.0 built it differs on 9 of its 14 pages, by 4,821 to 395,109
+pixels of 5,760,000. Unit tests (print-clock.test.ts): held before the first slide; stepping only
+once the content is in place, the time advancing only then; the hold at 0.15 s settled and not
+before, at 4 s for a slide that never settles, also one whose frames throw; a slide entered
+starting again; three slides' frames at the same times however many frames each waited or held;
+and the frame loop on it. Ten mutants of the clock: nine caught (no hold at 4 s, or a frame
+early; no 0.15 s, or a frame early; the content not waited for; stepping before the first slide;
+the slide's time kept from the slide before; the time advancing in every frame, or after the frame
+asks for it), and one equivalent (a waiting slide holding on settle: its time is 0 then, under
+the 0.15 s). In the browser, with the demo exported twice: the motion stepping before the content
+is in place (pages 4, 10 and 12 differ, by 15 to 15,230 pixels) and the time advancing in every
+frame (the same pages, by 5,304 to 5,520) are caught. Stepping while the slide waits for its
+content was caught once, on page 13 by 771 pixels, when the clock stepped 1/64 s, and not in the
+five runs since; its frames step the motion by 0 s, which the motion's fixed step makes no step
+at all, and the overlay doesn't tick while it swaps, so I found nothing it changes. What page 13
+showed is lost: the next mutant's PDFs were written over it. The code as it is made the same file
+in all nine of its runs here; should engine CI ever see two differ, it now keeps both PDFs
+(`demo-pdfs-that-differ`). Widgets ticking in held frames too isn't caught: the demo's widgets
+draw from the motion or from `t`, which a held frame doesn't change, so it matters only for a
+widget that counts its frames. Nor is no hold at 4 s, which the unit tests catch: the demo's ringing slides do settle
+within 40 s of the clock, so its export only waited longer (278 s against 150) and showed them
+settled.
+Gate: every unit test, the type checks and the API types; the demo and Baneplanlegging built,
+`lysark check`ed and exported twice the same; every test-course lecture built and checked with the
+engine packed and installed, with check-trajectories, check-looks and check-test-course, and
+exported twice the same (every-scene, looks, trajectories, course-files); check-editor
+(Chromium), check-failed-scene, check-failed-widget, check-left-behind, the course type check.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -1569,28 +1656,9 @@ course lecture uses the pendulum (the demo does), so it goes out with the next e
 
 Answered, to build (the author, 2026-12-04: "yes to all six, and yes to the pdf stop, lysark pdf
 and 2048 px limit"; lysark-v2.md section 8). The order, mine: the smaller ones first, each landed
-on its own, then course scripts, whose answer 5 leans on the fixed clock. Built (above): `lysark
-pdf` stopping on a widget's error, and the 2048-a-side limit read only for the images three draws;
-the fixed clock is next.
-- From step 17's answers (2026-12-04): a fixed clock for the PDF export, so that every export
-  of a deck makes the same pages.
-  - Why: the demo's pages differ between exports. Four exports differed on pages 4 and 5 by 0.07
-    to 0.35 % and on pages 10 and 12 by 1.5 to 4.7 %; Baneplanlegging's differed by at most
-    0.002 %. Snapping the camera to its target as it settles, the fix the author said yes to,
-    didn't change this, as lysark-v2.md section 8 records. The cause is time:
-    - the frame loop steps motion by the wall-clock time between frames;
-    - `scripts/export-pdf.mjs` polls `motion.settled()` every 32 ms, then waits 550 ms;
-    - joints still ring within the settle tolerance (1e-3), and a camera following an anchor
-      moves with them.
-    So the photo catches a different moment each time.
-  - The change: in print mode the deck gives its `FrameLoop` a `requestFrame` and a `now` whose
-    time advances 1/60 s per frame; it already accepts both, for its tests. Once `motion.settled()` holds, motion stops
-    stepping until the slide changes, joints and camera alike. A slide reaches the same state at
-    the same simulated time in every export, and stays in it however long the export waits. The
-    4 s fallback for a slide that never settles counts simulated time too.
-  - What it touches: src/engine/frame-loop.ts's caller in the deck, the motion step, and
-    export-pdf.mjs. The classroom deck is not changed.
-  - Its check: the PDFs made twice, compared page by page, are the same.
+on its own, then course scripts, whose answer 5 leans on the PDF's clock. Built (above): `lysark
+pdf` stopping on a widget's error, the 2048-a-side limit read only for the images three draws, and
+the PDF's own clock; course scripts are next.
 - From step 18: course scripts, step 18's other half, with each question answered as I'd
   pick it. How I'd build them: a script is `lysark/scripts/<name>.ts`, whose default export is a feature
   on the hook the camera, the labels, `idle:` and robotics' trajectories use (it starts as its
@@ -1613,7 +1681,7 @@ the fixed clock is next.
      `joints:`, the panel's sliders for them are off with a note saying so, and `moving()` says
      the script moves them, so the camera keeps following an anchor (features.md).
   5. The PDF. I'd give a script `printing`, as a feature has it, and hold it to one still state
-     there, as the trajectory does; the fixed clock proposed above would make that state the same
+     there, as the trajectory does; the PDF's clock (above) makes that state the same
      in every export.
   6. A script that throws. I'd treat it as a widget now is: the slide is shown, the script stops,
      and the error names it and its slide (course-widgets.md, "A widget that fails").
@@ -1936,8 +2004,8 @@ released as engine v2.24.0 (2026-12-04); its second part, `lysark check` saying 
 left behind, as engine v2.25.0 the same day. The author answered the questions course scripts
 waited for, and three smaller proposals, the same day (lysark-v2.md section 8): `lysark pdf`
 stopping on a widget's error is built and released as engine v2.26.0, and the 2048-a-side limit
-read only for the images three draws as engine v2.27.0; next are the PDF's fixed clock, then course
-scripts (above, "Answered, to build"). A media limit above 100 MB waits
+read only for the images three draws as engine v2.27.0, and the PDF's own clock is built; next
+are course scripts (above, "Answered, to build"). A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of

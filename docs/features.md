@@ -14,8 +14,8 @@ A feature (`src/engine/features.ts`) does its work at a few fixed points. Each p
 | --- | --- |
 | `start(entry)` | a slide is entered: `entry` has the slide, its scene (or none), whether a scene boundary was crossed, and the time |
 | `stop()` | that slide is left |
-| `frame(now, dt)` | each frame, before the motion is stepped: setpoints and playback set here are what the motion reads this frame |
-| `afterMotion(now, dt)` | after the motion, before the render: the camera follows joints that have moved |
+| `frame(now, dt)` | each frame, before the motion is stepped: setpoints and playback set here are what the motion reads this frame (in the PDF, only while the slide's motion steps: [pdf-clock.md](pdf-clock.md)) |
+| `afterMotion(now, dt)` | after the motion, before the render: the camera follows joints that have moved (in the PDF, as `frame`) |
 | `afterRender(now, still)` | after the render, so the scene's positions are fresh: the labels are placed here |
 | `moving()` | the feature moves channels on purpose (idle all the time, a trajectory as it plays), so the motion doesn't settle meanwhile |
 | `settling()` | the feature hasn't arrived yet (the camera in flight): the loop keeps going |
@@ -85,7 +85,8 @@ So the labels of a trajectory with a dwell show as before, as the motion settles
 dwell; only if the camera is still flying then do they show as it arrives, where before they
 waited for the next dwell. One with `dwell: 0` never rests: its labels show once the camera has
 arrived, where before they never showed. The PDF export waits for the motion to settle, or 4 s
-at most, and this doesn't change that: on screen `moving()` decides when the labels show and when
+of the PDF's own clock at most ([pdf-clock.md](pdf-clock.md)), and this doesn't change that: on
+screen `moving()` decides when the labels show and when
 the camera stops following an anchor, but in the PDF nothing moves on purpose (idle holds still, a
 trajectory doesn't play at all), so it is always false there (below, "In the PDF").
 

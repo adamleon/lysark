@@ -98,6 +98,12 @@ text is in, before the first frame. The frames stop only on a slide whose scene 
 (course-scenes.md, "A scene that fails"), where `scene()` is null; a widget that works without
 the scene and changes something there, from its own controls, calls `ctx.wake()`.
 
+In the PDF, `onFrame` runs only while the slide's motion steps, from its first step until it
+rests, and `t` is the PDF's own clock ([pdf-clock.md](pdf-clock.md)); the page shows what the
+widget drew last. One that draws from its channel, as the gauge does, shows where the motion came
+to rest, the same in every export. One that times itself (its own `requestAnimationFrame`, as the
+clock below does) shows wherever it is when the picture is taken.
+
 The hard rules hold for a course's widget as for the engine's: it never fetches anything and
 never imports anything while it runs, so the lecture file still opens from disk, and its colours
 are the theme's tokens, read with `themeColor()` when it draws, never as its module loads, or

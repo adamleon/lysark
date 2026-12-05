@@ -112,6 +112,16 @@ builder fails is left out of its slide, one whose `onFrame` or `dispose()` fails
 others run on, and the error names it. A minor tag: names added, a type and a method grown so
 that every use before still holds, and a widget that worked works as it did.
 
+From engine v2.28.0 the print theme (the PDF export, and `?theme=print` as its preview) runs the
+deck on a clock of its own ([pdf-clock.md](pdf-clock.md)): the `now` a feature is started and
+framed with, and the `t` a widget's `onFrame` gets, are that clock's time, not the wall clock's,
+and a feature's `frame` and `afterMotion` and a widget's `onFrame` run only while the slide's
+motion steps, from when its content is in place until it rests. A minor tag: the types are
+unchanged, and the classroom deck is as before. A course can't install a feature yet, and the
+engine's and robotics' each time themselves against that `now`; `t` never had a promised origin,
+and a widget that draws from its channel shows where the motion came to rest
+([course-widgets.md](course-widgets.md)).
+
 `THREE` is the engine's own three.js. Code that takes three.js from the API draws with the
 three.js the engine was tested with, and its objects are the ones the engine's renderer knows;
 a course doesn't install three.js itself. Robotics takes it from the API too.

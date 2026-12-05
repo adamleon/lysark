@@ -2,7 +2,8 @@
 // slide with Playwright, wait for each to settle (§5) with a generous fixed
 // fallback, screenshot canvas + overlay at full resolution, and composite one
 // page per slide. Loads the file over file:// — no server needed. The deck runs
-// in the light print theme (lysark-v2.md step 2), so the PDF prints on white.
+// in the light print theme (lysark-v2.md step 2), so the PDF prints on white, and
+// on the PDF's own clock (docs/pdf-clock.md), so every export makes the same pages.
 import { PDFDocument } from 'pdf-lib'
 import { pathToFileURL } from 'node:url'
 import { dirname, resolve } from 'node:path'
@@ -12,7 +13,10 @@ import { launchChromium } from './browser.mjs'
 // full-resolution capture: CSS viewport × deviceScaleFactor = screenshot pixels
 const VIEWPORT = { width: 1600, height: 900 }
 const SCALE = 2
-const MAX_SETTLE_MS = 4000 // §9c fallback: a slide whose motion never settles (unstable gains); idle and a playing trajectory hold still in the print theme
+const MAX_SETTLE_MS = 4000 // §9c fallback, for a file built before the deck had its own clock (below): a slide whose motion never settles
+// a slide's motion rests within 4 s of the deck's own time (PRINT_MAX_MS, src/engine/print-clock.ts),
+// which runs as fast as the browser asks for frames: this long in real time, it has stopped
+const MAX_REST_MS = 60000
 const REVEAL_MS = 550 // let the overlay fade-in + anchor reveal finish after settle
 
 export async function exportPdf(file, outFile, log = () => {}) {
@@ -64,17 +68,26 @@ export async function exportPdf(file, outFile, log = () => {}) {
         return L.engine.failure ? { at: L.engine.currentIndex + 1, why: L.engine.failure.message } : null
       })
       if (failed) throw new Error(`slide ${failed.at}: ${failed.why}`)
-      await page.evaluate(
-        (maxMs) =>
-          new Promise((res) => {
-            const L = window.__lysark
-            const t0 = Date.now()
-            const check = () =>
-              L.motion.settled() || Date.now() - t0 > maxMs ? res() : setTimeout(check, 32)
-            check()
-          }),
-        MAX_SETTLE_MS,
-      )
+      // the slide's motion at rest: the deck holds it once it has settled, or after 4 s of its
+      // own time, the same in every export (docs/pdf-clock.md). A file built before the deck had
+      // its own clock has no printClock, and is waited for as it was, on the wall clock
+      if (await page.evaluate(() => !!window.__lysark.printClock)) {
+        await page.waitForFunction(() => window.__lysark.printClock.held, null, { timeout: MAX_REST_MS }).catch(async () => {
+          const at = await page.evaluate(() => window.__lysark.engine.currentIndex + 1).catch(() => '?')
+          throw new Error(`slide ${at} didn't come to rest within ${MAX_REST_MS / 1000} s: the deck stopped drawing frames`)
+        })
+      } else {
+        await page.evaluate(
+          (maxMs) =>
+            new Promise((res) => {
+              const L = window.__lysark
+              const t0 = Date.now()
+              const check = () => (L.motion.settled() || Date.now() - t0 > maxMs ? res() : setTimeout(check, 32))
+              check()
+            }),
+          MAX_SETTLE_MS,
+        )
+      }
       // a video's frame, or audio's note (docs/media.md), before the picture is
       // taken: once the slide is in place with as many as it has (a scene's
       // crossfade can hold it back), each loaded
@@ -129,8 +142,9 @@ export async function exportPdf(file, outFile, log = () => {}) {
     await browser.close()
   }
 
-  // one page per slide, sized to the screenshot pixels (full-bleed)
-  const pdf = await PDFDocument.create()
+  // one page per slide, sized to the screenshot pixels (full-bleed); without the dates pdf-lib
+  // would stamp it with, so the same pages make the same file
+  const pdf = await PDFDocument.create({ updateMetadata: false })
   for (const png of shots) {
     const img = await pdf.embedPng(png)
     const pageDoc = pdf.addPage([img.width, img.height])

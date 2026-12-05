@@ -4,7 +4,10 @@ import type { CompiledSlide, WidgetSpec } from '../engine/slide-types'
 /** a live overlay widget: its DOM element plus optional per-frame + teardown */
 export interface WidgetHandle {
   el: HTMLElement
-  /** advance the widget one frame (t in seconds) — plots sample here */
+  /**
+   * advance the widget one frame (t in seconds, from no promised origin) — plots sample here. In
+   * the print theme only while the slide's motion steps, t the PDF's own clock (docs/pdf-clock.md)
+   */
   onFrame?(t: number): void
   /** free resources on slide swap (uPlot instances, listeners) */
   dispose?(): void
@@ -79,6 +82,14 @@ export class Overlay {
   private noted(error: WidgetError): WidgetError {
     this.firstFailure ??= error
     return error
+  }
+
+  /**
+   * whether a slide's content waits to take the place of the one before as it fades: the PDF
+   * export's clock lets the slide's motion step once it is in (src/engine/print-clock.ts)
+   */
+  get swapping(): boolean {
+    return this.pendingSwap !== null
   }
 
   /** full slide swap with a fade; visibleChunks counts fragments shown (≥1) */

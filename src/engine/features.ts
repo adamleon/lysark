@@ -22,7 +22,11 @@ export interface SlideEntry {
   scene: SceneInstance | null
   /** a scene boundary was crossed to get here: the camera cuts rather than flies */
   boundary: boolean
-  /** the clock's time as the slide is entered, in ms (performance.now in the page) */
+  /**
+   * the clock's time as the slide is entered, in ms: the frame loop's own, which the frame calls'
+   * `now` is too (performance.now in the classroom, the PDF's own clock in the print theme,
+   * docs/pdf-clock.md), so a feature times itself against those, never against performance.now
+   */
   now: number
 }
 
@@ -33,9 +37,9 @@ export interface Feature {
   start?(entry: SlideEntry): void
   /** the slide this feature last started on is left, before the next one's start */
   stop?(): void
-  /** every frame, before the motion is stepped */
+  /** every frame, before the motion is stepped (in the print theme, only while the slide's motion steps) */
   frame?(now: number, dt: number): void
-  /** every frame, after the motion is stepped, before the render */
+  /** every frame, after the motion is stepped, before the render (in the print theme, only while the slide's motion steps) */
   afterMotion?(now: number, dt: number): void
   /** every frame, after the render; `still` says whether the view has come to rest */
   afterRender?(now: number, still: boolean): void

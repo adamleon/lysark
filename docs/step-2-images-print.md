@@ -46,6 +46,8 @@ and what students download, keeps the dark theme.
 To see the print look in the preview, add `?theme=print` to the address, for example
 `http://localhost:5173/?theme=print`. A trajectory that plays holds the end of its leg there, and
 an `idle:` slide holds still instead of sweeping, as in the PDF (docs/features.md, "In the PDF").
+It runs on the PDF's own clock too ([pdf-clock.md](pdf-clock.md)): each slide's 3D view is drawn
+once its motion has come to rest, and from then on a slider changes nothing until another slide.
 
 ### How the colours work
 
