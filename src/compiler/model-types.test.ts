@@ -381,10 +381,172 @@ describe('material: file, a GLB in its own colours and textures (step 9, decisio
       "a texture may be at most 2048 pixels on a side. Scale the image down (in Blender's Image Editor, Image > Resize, then Image > Save) " +
       'and export again, or write a colour such as material: grey'
     expect(own(textureBox({ name: 'label', bytes: png(2049, 1) }))).toBe(`the model's image 'label' is 2049 x 1 pixels: ${smaller}`)
+    expect(own(textureBox({ name: 'label', bytes: png(1, 2049) }))).toBe(`the model's image 'label' is 1 x 2049 pixels: ${smaller}`)
+    // one past the 16384 a side an image the model loads may have, too, as it is drawn
+    expect(own(textureBox({ name: 'label', bytes: jpeg(20000, 16), mimeType: 'image/jpeg' }))).toBe(
+      `the model's image 'label' is 20000 x 16 pixels: ${smaller}`,
+    )
     // the size from a JPEG's frame header, a progressive one's too; an image without a name by its place
     expect(own(textureBox({ name: '', bytes: jpeg(4096, 3072, { frame: 0xc2 }), mimeType: 'image/jpeg' }))).toBe(
       `the model's image number 1 is 4096 x 3072 pixels: ${smaller}`,
     )
+  })
+
+  describe('the side limit, read for an image three draws only (the author, 2026-12-04)', () => {
+    /**
+     * A box showing a small image, and a box showing one 4096 pixels wide (each a JPEG of its own
+     * bytes); `edit` then
+     */
+    const wide = (edit?: GlbEdit, more: GlbTexture[] = []) =>
+      glb({
+        meshes: [0, 1].map((k): GlbMesh => ({ uvs: true, material: k, translation: [2 * k, 0, 0] })),
+        materials: ['small', 'wide'].map((name, k) => ({ name, pbrMetallicRoughness: { baseColorTexture: { index: k }, metallicFactor: 0 } })),
+        textures: [
+          { name: 'small', bytes: jpeg(16, 16, { mark: 0 }), mimeType: 'image/jpeg' },
+          { name: 'wide', bytes: jpeg(4096, 16, { mark: 1 }), mimeType: 'image/jpeg' },
+          ...more,
+        ],
+        edits: edit ? [edit] : [],
+      })
+    const refused = (name: string) =>
+      `the model's image '${name}' is 4096 x 16 pixels: a texture may be at most 2048 pixels on a side. Scale the image down ` +
+      "(in Blender's Image Editor, Image > Resize, then Image > Save) and export again, or write a colour such as material: grey"
+    /** the wide box's material shows the small image instead */
+    const small = (json: GlbJson) => (json.materials[1].pbrMetallicRoughness.baseColorTexture.index = 0)
+
+    it('refuses one a texture three draws reads, naming the image that texture names', () => {
+      expect(own(wide())).toBe(refused('wide'))
+      // also when a part three doesn't draw reads it too: the wide box on points as well
+      const twice = (json: GlbJson) => json.meshes[1].primitives.push({ ...json.meshes[1].primitives[0], mode: 0 })
+      expect(own(wide(twice))).toBe(refused('wide'))
+      // a third image of the second's bytes, which lysark's loader reads as one: the one the drawn
+      // texture names, though the second's texture comes first (no material uses it)
+      const again = (json: GlbJson) => (json.materials[1].pbrMetallicRoughness.baseColorTexture.index = 2)
+      const copy: GlbTexture[] = [{ name: 'wide again', bytes: jpeg(4096, 16, { mark: 1 }), mimeType: 'image/jpeg' }]
+      expect(own(wide(again, copy))).toBe(refused('wide again'))
+      // so too when a texture three doesn't draw reads the second first, so its picture is the one
+      // GLTFLoader keeps for both: the small box's clearcoat, at 0
+      const coatFirst = (json: GlbJson) => {
+        again(json)
+        json.materials[0].extensions = { KHR_materials_clearcoat: { clearcoatTexture: { index: 1 } } }
+      }
+      expect(own(wide(coatFirst, copy))).toBe(refused('wide again'))
+      // and so before an image of the same bytes that comes first and is only loaded, past the 16384
+      // a side such an image may have: the clearcoat's at 0 of a box whose colour shows the second
+      const twins = glb({
+        meshes: [{ uvs: true, material: 0 }],
+        materials: [
+          {
+            pbrMetallicRoughness: { baseColorTexture: { index: 1 }, metallicFactor: 0 },
+            extensions: { KHR_materials_clearcoat: { clearcoatTexture: { index: 0 } } },
+          },
+        ],
+        textures: ['coat', 'colour'].map((name): GlbTexture => ({ name, bytes: jpeg(20000, 16, { mark: 1 }), mimeType: 'image/jpeg' })),
+      })
+      expect(own(twins)).toBe(refused('colour').replace('4096', '20000'))
+      // with limits off, it is taken
+      expect(modelBytesProblem(wide(), 'glb', 'file', undefined, 'off')).toBeNull()
+    })
+
+    it('passes one three never uploads, as the total leaves it out', () => {
+      // a texture no material uses, and no texture at all
+      expect(own(wide(small))).toBeNull()
+      const bare = (json: GlbJson) => {
+        small(json)
+        json.textures.pop()
+      }
+      expect(own(wide(bare))).toBeNull()
+      // its box in another of the file's scenes, in no scene, or on points
+      expect(own(wide((json) => (json.scenes = [{ nodes: [0] }, { nodes: [1] }])))).toBeNull()
+      expect(own(wide((json) => (json.scenes[0].nodes = [0])))).toBeNull()
+      expect(own(wide((json) => (json.meshes[1].primitives[0].mode = 0)))).toBeNull()
+      // cut out, its alpha under the cutoff, which parseModel hides
+      const cut = (json: GlbJson) => {
+        json.materials[1].alphaMode = 'MASK'
+        json.materials[1].pbrMetallicRoughness.baseColorFactor = [1, 1, 1, 0.2]
+      }
+      expect(own(wide(cut))).toBeNull()
+      // a clearcoat's, with the clearcoat at 0; drawn at 1
+      const coat = (clearcoat: Record<string, unknown>) => (json: GlbJson) => {
+        small(json)
+        json.materials[1].extensions = { KHR_materials_clearcoat: { clearcoatTexture: { index: 1 }, ...clearcoat } }
+      }
+      expect(own(wide(coat({})))).toBeNull()
+      expect(own(wide(coat({ clearcoatFactor: 1 })))).toBe(refused('wide'))
+    })
+
+    it("holds one the model loads but doesn't show to 16384 pixels a side, so a browser can open it", () => {
+      /** a third image, `width` x `height`, which the small box's clearcoat at 0 reads; the wide box shows the small one */
+      const huge = (width: number, height: number, edit?: GlbEdit) =>
+        wide(
+          (json) => {
+            small(json)
+            json.materials[0].extensions = { KHR_materials_clearcoat: { clearcoatTexture: { index: 2 } } }
+            edit?.(json)
+          },
+          [{ name: 'huge', bytes: jpeg(width, height, { mark: 2 }), mimeType: 'image/jpeg' }],
+        )
+      const opens = (width: number, height: number) =>
+        `the model's image 'huge' is ${width} x ${height} pixels: the model doesn't show it, but loads it, and an image it ` +
+        "loads may be at most 16384 pixels on a side, so that a browser can open it. Scale the image down (in Blender's Image Editor, " +
+        'Image > Resize, then Image > Save) and export again, or write a colour such as material: grey'
+      expect(own(huge(16384, 16))).toBeNull()
+      expect(own(huge(16385, 16))).toBe(opens(16385, 16))
+      expect(own(huge(16, 16385))).toBe(opens(16, 16385))
+      // shown by a box in another of the file's scenes, which GLTFLoader loads too
+      const elsewhere = (json: GlbJson) => {
+        delete json.materials[0].extensions
+        json.materials[1].pbrMetallicRoughness.baseColorTexture.index = 2
+        json.scenes = [{ nodes: [0] }, { nodes: [1] }]
+      }
+      expect(own(huge(30000, 16, elsewhere))).toBe(opens(30000, 16))
+      // the file's first image too
+      const first = glb({
+        meshes: [{ uvs: true, material: 0 }],
+        materials: [
+          {
+            pbrMetallicRoughness: { baseColorTexture: { index: 1 }, metallicFactor: 0 },
+            extensions: { KHR_materials_clearcoat: { clearcoatTexture: { index: 0 } } },
+          },
+        ],
+        textures: [
+          { name: 'huge', bytes: jpeg(30000, 16, { mark: 2 }), mimeType: 'image/jpeg' },
+          { name: 'small', bytes: jpeg(16, 16, { mark: 0 }), mimeType: 'image/jpeg' },
+        ],
+      })
+      expect(own(first)).toBe(opens(30000, 16))
+      // of two images of the same bytes, both only loaded, the first in the file, though the
+      // second's texture is read first, so its picture is the one GLTFLoader keeps for both
+      const twice = wide(
+        (json) => {
+          small(json)
+          json.materials[0].extensions = { KHR_materials_clearcoat: { clearcoatTexture: { index: 3 } } }
+          json.materials[1].extensions = { KHR_materials_clearcoat: { clearcoatTexture: { index: 2 } } }
+        },
+        ['huge', 'huge again'].map((name): GlbTexture => ({ name, bytes: jpeg(30000, 16, { mark: 2 }), mimeType: 'image/jpeg' })),
+      )
+      expect(own(twice)).toBe(opens(30000, 16))
+      // one no loaded texture names is never opened
+      expect(own(huge(30000, 16, (json) => delete json.materials[0].extensions))).toBeNull()
+      // with limits off, as the side limit is
+      expect(modelBytesProblem(huge(30000, 16), 'glb', 'file', undefined, 'off')).toBeNull()
+      // a course scene's model is told the same, without the colour
+      expect(modelBytesProblem(huge(16385, 16), 'glb', 'brought')).toBe(opens(16385, 16).replace(', or write a colour such as material: grey', ''))
+    })
+
+    it('says a side over the limit before a total over it, which names no image to scale down', () => {
+      // four more boxes, each showing a 2048 x 2048 image of its own (texture k is image k)
+      const four = (json: GlbJson) => {
+        for (let k = 2; k < 6; k++) {
+          json.materials.push({ pbrMetallicRoughness: { baseColorTexture: { index: k }, metallicFactor: 0 } })
+          json.meshes.push({ ...json.meshes[0], primitives: [{ ...json.meshes[0].primitives[0], material: k }] })
+          json.nodes.push({ mesh: json.meshes.length - 1 })
+          json.scenes[0].nodes.push(json.nodes.length - 1)
+        }
+      }
+      const photos = [2, 3, 4, 5].map((k): GlbTexture => ({ name: `photo ${k}`, bytes: jpeg(2048, 2048, { mark: k }), mimeType: 'image/jpeg' }))
+      expect(own(wide(four, photos))).toBe(refused('wide'))
+    })
   })
 
   describe('a total of texture pixels per file (the author, 2026-11-26)', () => {
@@ -1098,7 +1260,7 @@ describe('material: file, a GLB in its own colours and textures (step 9, decisio
   })
 })
 
-describe('limits: off lifts the three size limits and nothing else (decision 11, the author, 2026-11-26)', () => {
+describe('limits: off lifts the three size limits, and the 16384 side read with them, and nothing else (decision 11, the author, 2026-11-26)', () => {
   const big = overLimitStl()
   const textured = (bytes: ArrayBuffer, mimeType = 'image/png') => textureBox({ name: 'label', bytes, mimeType })
   /** a box for each image, its material showing it: JPEGs, a few kB in the file at any size */

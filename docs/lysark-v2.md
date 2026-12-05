@@ -778,6 +778,12 @@ Released as engine v2.26.0 (2026-12-04), with what its two reviews found, on the
 and push as you feel". A minor tag: `lysark/api` doesn't change, and `lysark pdf` stops only on a
 lecture `lysark check` already fails; the extension stays 0.4.4.
 
+- The second (2026-12-04): the limit of 2048 pixels a side is read only for an image a texture
+  three draws names, as the total already counted only those ([scene-files.md](scene-files.md),
+  "Models"). From its review, mine: an image a loaded material names, drawn or not, may still be
+  at most 16384 a side, as the browser opens it and Chromium can't open one of 2^29 pixels or
+  more; it never refuses what the old limit passed, and `limits: off` lifts it with the side limit.
+
 ## 7. Postponed
 
 Each item waits until a real lecture needs it. Details are in the archived review notes, except
@@ -1110,7 +1116,7 @@ widget's error:
      error names it and its slide.
 - `lysark pdf` stops on a widget's error, naming the slide (built the same day).
 - The PDF export gets a fixed clock, so every export of a deck makes the same pages.
-- The limit of 2048 pixels a side is read only for the images three.js draws.
+- The limit of 2048 pixels a side is read only for the images three.js draws (built the same day).
 - The order is mine, not the author's: the three smaller ones first, each landed on its own,
   then course scripts, whose answer 5 leans on the fixed clock.
 

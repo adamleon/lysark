@@ -122,9 +122,13 @@ shadows. The scene's code can change any of it.
 
 The build checks the file as one the lecture file must hold and the graphics card load: at most
 5 MB; nothing it asks for outside itself, and no compression, bones or GPU instancing
-([scene-files.md](scene-files.md), "Models"); its textures PNG or JPEG, at most 2048 pixels on a
-side and 16,777,216 pixels in all, each on one of the four sets of texture coordinates three.js
-reads (`TEXCOORD_0` to `TEXCOORD_3`), or its shader wouldn't compile; and its points all numbers.
+([scene-files.md](scene-files.md), "Models"); its textures PNG or JPEG, those it draws at most 2048
+pixels on a side and 16,777,216 pixels in all, and every image a material it loads names at most
+16384 a side, so a browser can open it; each on one of the four sets of texture coordinates
+three.js reads (`TEXCOORD_0` to `TEXCOORD_3`), or its shader wouldn't compile; and its points all
+numbers. "Draws" is as the file has it: a texture the file leaves off (a clearcoat at 0, a cut-out
+material the loader hides) isn't held to the 2048 side, so a scene whose code turns one on draws
+an image the build didn't size.
 A problem stops the build, naming the scene's file and the model. How the model would look on the
 stage isn't checked, as it is for a scene file's: a blended (alpha), see-through
 (`KHR_materials_transmission`) or metallic material, or a texture on coordinates the mesh hasn't,

@@ -14,14 +14,17 @@ import { type ModelUnit } from '../engine/object-types.js';
  * src/scene/dispose.ts frees what any model holds on the GPU, one scene's
  * alive at a time (§4.1). With material: file, so would
  * a texture that isn't a PNG or JPEG inside the file, is larger than 2048
- * pixels on a side, or takes the file's textures past four such in all; and a
+ * pixels on a side where three draws it (MAX_LOADED_IMAGE_PIXELS where it
+ * doesn't but a material it loads names it), or takes the textures three
+ * draws past four such in all; and a
  * material the stage would draw wrong, black or not at all is refused too
  * (decision 10 in scene-files-proposal.md).
  *
  * Three of these are resource limits, not correctness: the bytes per file,
  * the pixels on a texture's side and the texture pixels per file. A scene
  * file that says `limits: off` lifts those three for its models (decision 11,
- * ModelLimits); every other check holds whatever it says.
+ * ModelLimits), and with the side limit MAX_LOADED_IMAGE_PIXELS, which is read
+ * with it; every other check holds whatever it says.
  */
 /** the model files, by extension (any case): STL, binary or text, and binary glTF */
 export declare const MODEL_FORMATS: {
@@ -66,11 +69,14 @@ export declare function ownLook(look: ModelLook): boolean;
  * scene-files-proposal.md, the author's of 2026-11-26): 'on', unless its
  * scene file says `limits: off`, which lifts MODEL_MAX_BYTES,
  * MAX_TEXTURE_PIXELS and MAX_TEXTURE_TOTAL_PIXELS for the models of that
- * file's objects, for presentations that aren't lectures, or testing. Only
- * those three: every check that the file can be shown, offline and with its
- * GPU memory freed, and the extent check (a unit mistake, not a size) hold
- * either way. The checks take it last, 'on' when not given, so a caller that
- * leaves it out keeps the limits.
+ * file's objects, for presentations that aren't lectures, or testing; and
+ * with the side, MAX_LOADED_IMAGE_PIXELS, which is read with it, so with
+ * limits off an image a browser can't open passes the build, as it did
+ * before that ceiling (a proposal for the author, docs/handover.md). Every
+ * other check that the file can be shown, offline and with its GPU memory
+ * freed, and the extent check (a unit mistake, not a size) hold either way.
+ * The checks take it last, 'on' when not given, so a caller that leaves it
+ * out keeps the limits.
  */
 export type ModelLimits = 'on' | 'off';
 /** a model a lecture uses, as a scene file writes it; the compiler reports them, and the build and the panel read them */
@@ -91,7 +97,11 @@ export interface ModelRef {
     /** the line of its `model:` value */
     line: number;
 }
-/** a texture's image may be at most this many pixels on a side: as RGBA with mipmaps, about 22 MB of GPU memory */
+/**
+ * An image three draws may be at most this many pixels on a side: as RGBA with mipmaps, about 22
+ * MB of GPU memory. One no drawn texture reads isn't uploaded, so isn't held to it (ownLookProblem;
+ * the author's answer of 2026-12-04)
+ */
 export declare const MAX_TEXTURE_PIXELS = 2048;
 /**
  * A model file's textures may have at most this many pixels in all: four
@@ -106,7 +116,10 @@ export declare const MAX_TEXTURE_PIXELS = 2048;
  * such image read a hundred ways.
  */
 export declare const MAX_TEXTURE_TOTAL_PIXELS: number;
-/** the three limits `limits: off` lifts, for the messages that name them */
+/**
+ * the three limits `limits: off` lifts, for the messages that name them; MAX_LOADED_IMAGE_PIXELS,
+ * lifted with the side, isn't named, as it is there for the browser and not for size
+ */
 export declare const MODEL_LIMITS_LISTED: string;
 /**
  * With material: file, a material without a metallic texture may be at most

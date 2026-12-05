@@ -13,14 +13,17 @@ import { MAX_METRES, type ModelUnit } from '../engine/object-types'
  * src/scene/dispose.ts frees what any model holds on the GPU, one scene's
  * alive at a time (§4.1). With material: file, so would
  * a texture that isn't a PNG or JPEG inside the file, is larger than 2048
- * pixels on a side, or takes the file's textures past four such in all; and a
+ * pixels on a side where three draws it (MAX_LOADED_IMAGE_PIXELS where it
+ * doesn't but a material it loads names it), or takes the textures three
+ * draws past four such in all; and a
  * material the stage would draw wrong, black or not at all is refused too
  * (decision 10 in scene-files-proposal.md).
  *
  * Three of these are resource limits, not correctness: the bytes per file,
  * the pixels on a texture's side and the texture pixels per file. A scene
  * file that says `limits: off` lifts those three for its models (decision 11,
- * ModelLimits); every other check holds whatever it says.
+ * ModelLimits), and with the side limit MAX_LOADED_IMAGE_PIXELS, which is read
+ * with it; every other check holds whatever it says.
  */
 
 /** the model files, by extension (any case): STL, binary or text, and binary glTF */
@@ -77,11 +80,14 @@ export function ownLook(look: ModelLook): boolean {
  * scene-files-proposal.md, the author's of 2026-11-26): 'on', unless its
  * scene file says `limits: off`, which lifts MODEL_MAX_BYTES,
  * MAX_TEXTURE_PIXELS and MAX_TEXTURE_TOTAL_PIXELS for the models of that
- * file's objects, for presentations that aren't lectures, or testing. Only
- * those three: every check that the file can be shown, offline and with its
- * GPU memory freed, and the extent check (a unit mistake, not a size) hold
- * either way. The checks take it last, 'on' when not given, so a caller that
- * leaves it out keeps the limits.
+ * file's objects, for presentations that aren't lectures, or testing; and
+ * with the side, MAX_LOADED_IMAGE_PIXELS, which is read with it, so with
+ * limits off an image a browser can't open passes the build, as it did
+ * before that ceiling (a proposal for the author, docs/handover.md). Every
+ * other check that the file can be shown, offline and with its GPU memory
+ * freed, and the extent check (a unit mistake, not a size) hold either way.
+ * The checks take it last, 'on' when not given, so a caller that leaves it
+ * out keeps the limits.
  */
 export type ModelLimits = 'on' | 'off'
 
@@ -104,8 +110,23 @@ export interface ModelRef {
   line: number
 }
 
-/** a texture's image may be at most this many pixels on a side: as RGBA with mipmaps, about 22 MB of GPU memory */
+/**
+ * An image three draws may be at most this many pixels on a side: as RGBA with mipmaps, about 22
+ * MB of GPU memory. One no drawn texture reads isn't uploaded, so isn't held to it (ownLookProblem;
+ * the author's answer of 2026-12-04)
+ */
 export const MAX_TEXTURE_PIXELS = 2048
+
+/**
+ * An image the model loads, drawn or not, may be at most this many pixels on a side, so that a
+ * browser can open it: GLTFLoader gives each image a loaded material's texture names to the
+ * browser to open, and Chromium can't open one of 2^29 pixels or more (its width x height x 4
+ * bytes overflow), which fails the model as the lecture loads it. The limit is on the pixels in
+ * all; a side of 16384 keeps them under it (16384 x 16384 is 2^28) and says which side to scale.
+ * Read with limits on only, as MAX_TEXTURE_PIXELS is; it never refuses an image the limit before
+ * it, 2048 a side for every image, passed (ownLookProblem)
+ */
+const MAX_LOADED_IMAGE_PIXELS = 16384
 
 /**
  * A model file's textures may have at most this many pixels in all: four
@@ -121,7 +142,10 @@ export const MAX_TEXTURE_PIXELS = 2048
  */
 export const MAX_TEXTURE_TOTAL_PIXELS = 4 * MAX_TEXTURE_PIXELS * MAX_TEXTURE_PIXELS
 
-/** the three limits `limits: off` lifts, for the messages that name them */
+/**
+ * the three limits `limits: off` lifts, for the messages that name them; MAX_LOADED_IMAGE_PIXELS,
+ * lifted with the side, isn't named, as it is there for the browser and not for size
+ */
 export const MODEL_LIMITS_LISTED =
   `${MODEL_MAX_BYTES / 1e6} MB per file, ${MAX_TEXTURE_PIXELS} pixels on a texture's side ` +
   `and ${grouped(MAX_TEXTURE_TOTAL_PIXELS)} pixels of textures per file`
@@ -797,9 +821,9 @@ export function jpegSize(data: Uint8Array): { width: number; height: number } | 
  * the file has passed modelBytesProblem's checks. `binary` is its binary
  * chunk, where its images are.
  *
- * Its textures must be PNG or JPEG images in the file, at most
- * MAX_TEXTURE_PIXELS on a side and MAX_TEXTURE_TOTAL_PIXELS in all, as many
- * copies as the graphics card holds, their sizes read from their headers here. The materials three draws (the
+ * Its textures must be PNG or JPEG images in the file, their sizes read from their headers here;
+ * those three draws at most MAX_TEXTURE_PIXELS on a side and MAX_TEXTURE_TOTAL_PIXELS in all, as
+ * many copies as the graphics card holds. The materials three draws (the
  * shown scene's triangles', but not a cut-out one parseModel hides) mustn't be what the stage draws
  * wrong, black or not at all: see-through (blended, or transmission; a
  * cut-out material, alpha mode MASK, is drawn in the opaque pass and
@@ -868,13 +892,6 @@ function ownLookProblem(
     const first = kept.findIndex((other) => other.type === address.type && sameBytes(other.data, data))
     same.push(first === -1 ? k : first)
     kept.push(address)
-    if (limits === 'on' && (size.width > MAX_TEXTURE_PIXELS || size.height > MAX_TEXTURE_PIXELS)) {
-      return (
-        `the model's image ${name} is ${size.width} x ${size.height} pixels: a texture may be at most ${MAX_TEXTURE_PIXELS} ` +
-        `pixels on a side. Scale the image down (in Blender's Image Editor, Image > Resize, then Image > Save) and export ` +
-        `again${orColour('grey')}`
-      )
-    }
     sizes.push(size)
   }
   for (const [k, texture] of textures.entries()) {
@@ -904,6 +921,8 @@ function ownLookProblem(
     texture: string
     /** the image whose picture that texture has */
     image: number
+    /** the image the texture names, which has the same bytes, so the same size */
+    source: number
     /** its filters and wraps */
     how: string
     colour: boolean
@@ -938,6 +957,7 @@ function ownLookProblem(
       reads.push({
         texture: cached,
         image: pictures.get(cached)!,
+        source: texture.source as number,
         how: samplerSettings(samplers, texture.sampler),
         colour,
         copied: channel !== 0 || moved,
@@ -956,6 +976,33 @@ function ownLookProblem(
     copies.set(`${read.image} ${read.how} ${sRGB ? 'colour' : 'data'}`, width * height)
   }
   const shown = new Set(reads.filter((read) => read.drawn).map((read) => read.image))
+  // a side over the limit, in the file's order, of an image a texture three draws names: one only
+  // another of the file's scenes, a part three never draws, or no texture reads is never uploaded
+  // (the author's answer of 2026-12-04). Then one a loaded texture names, drawn or not, as the
+  // browser still opens it (MAX_LOADED_IMAGE_PIXELS); one no loaded texture names is never opened.
+  // The drawn first, as of two images of the same bytes, one drawn and one only loaded, the drawn
+  // one is to be scaled to 2048, and a drawn image under the first limit is under the second. Before
+  // the total, which names no image to scale down
+  if (limits === 'on') {
+    const drawn = new Set(reads.filter((read) => read.drawn).map((read) => read.source))
+    const loaded = new Set(reads.map((read) => read.source))
+    const scale = `Scale the image down (in Blender's Image Editor, Image > Resize, then Image > Save) and export again${orColour('grey')}`
+    const over = (limit: number, among: Set<number>) =>
+      sizes.findIndex(({ width, height }, k) => among.has(k) && Math.max(width, height) > limit)
+    const big = over(MAX_TEXTURE_PIXELS, drawn)
+    if (big >= 0) {
+      const { width, height } = sizes[big]
+      return `the model's image ${itemName(images[big], big)} is ${width} x ${height} pixels: a texture may be at most ${MAX_TEXTURE_PIXELS} pixels on a side. ${scale}`
+    }
+    const huge = over(MAX_LOADED_IMAGE_PIXELS, loaded)
+    if (huge >= 0) {
+      const { width, height } = sizes[huge]
+      return (
+        `the model's image ${itemName(images[huge], huge)} is ${width} x ${height} pixels: the model doesn't show it, ` +
+        `but loads it, and an image it loads may be at most ${MAX_LOADED_IMAGE_PIXELS} pixels on a side, so that a browser can open it. ${scale}`
+      )
+    }
+  }
   let total = 0
   for (const pixels of copies.values()) total += pixels
   if (limits === 'on' && total > MAX_TEXTURE_TOTAL_PIXELS) {

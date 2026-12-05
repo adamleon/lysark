@@ -373,10 +373,15 @@ draws around the model, unless it is cut out or seen from both sides.
   once more for each other Interpolation or Extension its Image Texture nodes give it (glTF's
   filters and wraps), and when it is both a colour and other data, such as a normal map, through
   textures of their own, or the data through a copy (other texture coordinates, or an offset, scale
-  or turn) that GLTFLoader makes before it reads the colour. A texture the model never shows isn't
-  counted: one in another of the file's scenes (Blender exports every scene unless Limit to: Active
-  Scene is on), or a clearcoat's with the clearcoat at 0. To make one smaller in Blender, open it in
-  the Image Editor, Image > Resize, then Image > Save, and export again. The 5 MB limit per file
+  or turn) that GLTFLoader makes before it reads the colour. An image the model never shows is held
+  to neither limit, as the graphics card never gets it: one in another of the file's scenes
+  (Blender exports every scene unless Limit to: Active Scene is on), one no material uses, or a
+  clearcoat's with the clearcoat at 0 (the author's answer of 2026-12-04, for the side; the total
+  counted only those it shows before). But GLTFLoader still gives the browser each image a
+  material it loads names, shown or not, and a browser can't open a very large one, which would
+  fail the model as the lecture loads it: such an image may be at most 16384 pixels on a side, so
+  that a browser can open it. One no material names at all is never opened, and isn't limited. To make one smaller in
+  Blender, open it in the Image Editor, Image > Resize, then Image > Save, and export again. The 5 MB limit per file
   counts its textures, and a 2048-pixel photo as PNG uses all of it: export textures as JPEG (in
   Blender's glTF export, under Data > Material, Images: JPEG Format; an image that needs its
   transparency stays PNG). KTX2 (Basis), WebP and AVIF textures are refused: export them as PNG or
@@ -428,10 +433,13 @@ objects:
     material: file
 ```
 
-- **What it turns off:** the three size limits on the models of this file's objects, and only
-  those: 5 MB per file, 2048 pixels on a texture's side, and 16,777,216 pixels of textures per
-  file.
-- **What stays on:** every check that a model can be shown right and offline: PNG and JPEG
+- **What it turns off:** the three size limits on the models of this file's objects: 5 MB per
+  file, 2048 pixels on a texture's side, and 16,777,216 pixels of textures per file; and, read
+  with the side, the 16384 pixels a side of an image a model loads but doesn't show (see
+  "Models"). So with it, a model whose image has 2^29 pixels or more (23171 x 23171, say) passes
+  the build, and the lecture then can't load it: a browser can't open such an image. The ceiling
+  could stay on with `limits: off`; that is a proposal for the author (docs/handover.md).
+- **What stays on:** every other check that a model can be shown right and offline: PNG and JPEG
   textures inside the file, their headers read (a broken or crafted image is still refused);
   nothing fetched; no see-through material, nothing more metallic than the `metal` preset
   without a metallic texture; no compression, bones or GPU instancing; `unit` and the model's

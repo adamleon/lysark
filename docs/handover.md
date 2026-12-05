@@ -853,6 +853,68 @@ Released as engine v2.26.0 (2026-12-04), on the author's "Tag and push as you fe
 nothing a lecture without a failing widget shows. The extension stays 0.4.4. AIS2105 has no
 widgets of its own, so moving it changes nothing it shows, and its PDFs are made as before.
 
+**The side limit for drawn images only (2026-12-04)**, the second built of the author's answers
+given after engine v2.25.0 (lysark-v2.md section 8): the limit of 2048 pixels a side is read only
+for an image a texture three draws names, as the total already counted only those
+([scene-files.md](scene-files.md), "Models"). Before, an image that only another of the file's
+scenes, a part three never draws (points or lines, a cut-out material parseModel hides, a
+clearcoat at 0) or no material used was refused, though the graphics card never gets it.
+`ownLookProblem` (src/compiler/model-types.ts) still reads every image's header, so a broken or
+mislabelled image is still refused, and now holds the side to the limit once it knows which
+textures three draws, before the total, which names no image to scale down. It names the image
+the drawn texture names: of two images with the same bytes, which lysark's loader reads as one,
+the one the material uses. The build, the panel and a course scene's brought model all go through
+it.
+The review (two readers, each finding checked by two more) found that this let a file through
+which the lecture then can't load: GLTFLoader gives the browser every image a loaded material's
+texture names, drawn or not, and Chromium can't open one of 2^29 pixels or more (width x height x
+4 bytes overflow an int32), so `parseModel` fails with "couldn't be read". The old limit kept those
+out. So, mine and not the author's, an image a loaded material names, drawn or not, may be at most
+16384 pixels on a side (2^28 pixels), with limits on, as the side limit is; it never refuses what
+the old limit passed. One no loaded material names is never opened, and stays free. It also found
+the module's first comment still saying every texture was held to 2048, and the order's reason
+wrong (the image isn't always the total's cause). A texture a course scene's code turns on (a
+clearcoat at 0) draws an image the build didn't size, as the total already allowed; course-scenes.md
+says so.
+A second review (the same shape) found:
+- an image only loaded, earlier in the file than a drawn one of the same bytes, was refused for the
+  ceiling, telling the author the model doesn't show it, when its pixels are drawn and the drawn
+  one is to be scaled to 2048. The two limits are now read in two passes, every drawn image against
+  2048 first, then every loaded one against 16384;
+- the message said such an image is "more than a browser opens", false for a thin one (Chromium's
+  limit is on the pixels in all, not a side; 30000 x 16 opens). 16384 a side is a bound that keeps
+  under it and says which side to scale; the message now says the limit is "so that a browser can
+  open it";
+- `limits: off` lifts the ceiling with the side limit, which scene-files.md, the module's comment
+  and a test's name didn't say. They do now; keeping the ceiling on with limits off is a proposal
+  below;
+- nothing held the order of the two checks, nor the ceiling for the file's first image, nor which
+  of two images of the same bytes, both only loaded, is named (the first in the file, as for the
+  side).
+Unit tests (model-types.test.ts): a drawn image refused, also read by a part not drawn, and named
+by its texture, also when one of its bytes comes first and is only loaded; each way of not being
+drawn passed; limits off; the side said before the total; a tall image, and a drawn one past
+16384; and the ceiling, at 16384 and one more, wide and tall, through a clearcoat at 0 and another
+scene, for the file's first image, naming the first of two of the same bytes, not for an image no
+texture loads, nor with limits off, and for a course scene's model. Seventeen mutants, all caught:
+every image's side, the image whose picture GLTFLoader keeps named instead of the texture's, any
+read and not only a drawn one, limits off ignored, the width alone, the height alone, 2048 itself
+refused, the first image skipped, no ceiling, the ceiling skipping the first image, read for drawn
+images only or for every image, refusing 16384 itself, or naming the image whose picture
+GLTFLoader keeps, the two checks swapped, one pass over both (as before the second review), and the total said
+first.
+A third review (two readers, each finding checked by another) of the second's fixes found three
+comments still saying what the second had taken out of the docs: two test comments calling a
+20000 x 16 image one a browser can't open; the ceiling's own comment saying it never refuses more
+than the side limit (it refuses only what the side limit, now for drawn images, passes; what it
+never refuses more than is the limit before, 2048 for every image); and `ModelLimits`' comment
+saying limits off lifts only the three and every check that a file can be shown holds. All three
+are corrected.
+Gate: every unit test, the type checks and the API types; the demo and Baneplanlegging built and
+`lysark check`ed; every test-course lecture built and checked with the engine packed and
+installed, with check-trajectories, check-looks and check-test-course; check-editor (Chromium),
+check-failed-scene, check-failed-widget, check-left-behind, the course type check.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
@@ -1499,13 +1561,10 @@ on the swinging parts, left moving by the script's quick pass through the slides
 course lecture uses the pendulum (the demo does), so it goes out with the next engine release.
 
 Answered, to build (the author, 2026-12-04: "yes to all six, and yes to the pdf stop, lysark pdf
-and 2048 px limit"; lysark-v2.md section 8). The order, mine: the two smaller ones first, each
-landed on its own, then course scripts, whose answer 5 leans on the fixed clock. A fourth answer,
-`lysark pdf` stopping on a widget's error, is built (above).
-- From step 17's last review: the limit of 2048 pixels a side is read for every image in a model,
-  so an image that only another scene, or a part three never draws, reads is refused, though
-  three never uploads it; the total already counts only what three draws. The side limit is to
-  be read for the images three draws only.
+and 2048 px limit"; lysark-v2.md section 8). The order, mine: the smaller ones first, each landed
+on its own, then course scripts, whose answer 5 leans on the fixed clock. Built (above): `lysark
+pdf` stopping on a widget's error, and the 2048-a-side limit read only for the images three draws;
+the fixed clock is next.
 - From step 17's answers (2026-12-04): a fixed clock for the PDF export, so that every export
   of a deck makes the same pages.
   - Why: the demo's pages differ between exports. Four exports differed on pages 4 and 5 by 0.07
@@ -1575,6 +1634,12 @@ Proposals (not built):
   brought with `?inline` (each scene decodes the `data:` URL, course-scenes.md, "Other formats"),
   and urdf-loader, which robotics has and a course adds to its own `package.json` to read a URDF.
   Each is a minor tag. Waits for a course scene that needs it.
+- From the 2048 side limit's review (2026-12-04): with `limits: off`, an image of any size passes
+  the build, though a browser can't open one of 2^29 pixels or more, so the lecture then fails to
+  load the model ("couldn't be read"). As before this change: limits off lifts the ceiling of
+  16384 a side for an image the model loads (scene-files.md, "Models"; "limits: off") with the
+  side limit. The ceiling could apply with limits off too, as it keeps what a browser can open,
+  not a resource; it would refuse what limits off passes today, so it waits for a yes.
 - From step 17: GPU instancing in a model a course's scene brings. It is refused as in a scene
   file, though the sweep frees an instanced mesh's buffers now, the first reason; what stays is
   that the outline look leaves it out (looks/outline.ts). Waits for a model that needs it.
@@ -1863,9 +1928,9 @@ released as engine v2.22.0, which the course pins since 2026-12-04. The author a
 released as engine v2.24.0 (2026-12-04); its second part, `lysark check` saying what a widget
 left behind, as engine v2.25.0 the same day. The author answered the questions course scripts
 waited for, and three smaller proposals, the same day (lysark-v2.md section 8): `lysark pdf`
-stopping on a widget's error is built and released as engine v2.26.0; next are the 2048-a-side limit read for the
-images three draws only, the PDF's fixed clock, then course scripts (above, "Answered, to
-build"). A media limit above 100 MB waits
+stopping on a widget's error is built and released as engine v2.26.0, and the 2048-a-side limit
+read only for the images three draws is built; next are the PDF's fixed clock, then course
+scripts (above, "Answered, to build"). A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of
