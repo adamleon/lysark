@@ -852,6 +852,7 @@ Released as engine v2.26.0 (2026-12-04), on the author's "Tag and push as you fe
 `lysark/api` unchanged. Every lecture's file changes (the overlay and the slide engine), in
 nothing a lecture without a failing widget shows. The extension stays 0.4.4. AIS2105 has no
 widgets of its own, so moving it changes nothing it shows, and its PDFs are made as before.
+Engine CI passed on the release commit f7aa7cd (run 47438876988).
 
 **The side limit for drawn images only (2026-12-04)**, the second built of the author's answers
 given after engine v2.25.0 (lysark-v2.md section 8): the limit of 2048 pixels a side is read only
@@ -914,6 +915,12 @@ Gate: every unit test, the type checks and the API types; the demo and Baneplanl
 `lysark check`ed; every test-course lecture built and checked with the engine packed and
 installed, with check-trajectories, check-looks and check-test-course; check-editor (Chromium),
 check-failed-scene, check-failed-widget, check-left-behind, the course type check.
+
+Released as engine v2.27.0 (2026-12-05), on the author's "Tag and push as you feel": a minor tag,
+`lysark/api` unchanged, and the build passes every model it passed before. No lecture's file
+changes, as the check runs in the build and the panel: the demo's and Baneplanlegging's are byte
+for byte as before. The extension stays 0.4.4. AIS2105 can move to it without a change of its
+own.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -1929,7 +1936,7 @@ released as engine v2.24.0 (2026-12-04); its second part, `lysark check` saying 
 left behind, as engine v2.25.0 the same day. The author answered the questions course scripts
 waited for, and three smaller proposals, the same day (lysark-v2.md section 8): `lysark pdf`
 stopping on a widget's error is built and released as engine v2.26.0, and the 2048-a-side limit
-read only for the images three draws is built; next are the PDF's fixed clock, then course
+read only for the images three draws as engine v2.27.0; next are the PDF's fixed clock, then course
 scripts (above, "Answered, to build"). A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now

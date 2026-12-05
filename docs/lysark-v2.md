@@ -784,6 +784,10 @@ lecture `lysark check` already fails; the extension stays 0.4.4.
   at most 16384 a side, as the browser opens it and Chromium can't open one of 2^29 pixels or
   more; it never refuses what the old limit passed, and `limits: off` lifts it with the side limit.
 
+Released as engine v2.27.0 (2026-12-05), with what its three reviews found, on the author's "Tag
+and push as you feel". A minor tag: `lysark/api` doesn't change, and the build passes every model
+it passed before; the extension stays 0.4.4.
+
 ## 7. Postponed
 
 Each item waits until a real lecture needs it. Details are in the archived review notes, except
