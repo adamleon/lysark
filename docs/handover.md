@@ -1213,10 +1213,13 @@ Engine CI failed on the release commit 1d1b010 (run 47803639170), in check-left-
 `lysark check` failed `left-nothing` on CI's machine for "4 textures, 3 framebuffers" of WebGL
 objects left, where here it passes (six runs). Those are what three.js makes as it sets up a WebGL
 context, the 3 framebuffers of WebGLRenderer's initGLContext and WebGLState's 4 empty textures:
-the page's WebGL context was most likely lost and restored as the check ran, which three only
-logs, and the check took what the restore made for something the scenes left. A loss forced here
-gives the same kind of line, textures and 3 framebuffers and nothing else. The two other lectures
-with the fan and a script passed in the same run. This commit's CI says whether it comes again.
+the page's WebGL context was lost and restored as the check ran, which three only logs, and the
+check took what the restore made for something the scenes left. A loss forced here gives the same
+kind of line, textures and 3 framebuffers and nothing else. The count puts the loss before the
+first scene was drawn, the start-up loss of the gotchas' headless Chromium on Windows. Engine CI
+passed on the next commit, 6ff98bb (run 47807109734), whose code is the release's: a loss on the
+runner, once in the last sixty runs. What would keep it from failing a lecture again is a
+proposal ([context-loss-proposal.md](context-loss-proposal.md)).
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -1928,6 +1931,11 @@ Proposals (not built):
 - From step 17: GPU instancing in a model a course's scene brings. It is refused as in a scene
   file, though the sweep frees an instanced mesh's buffers now, the first reason; what stays is
   that the outline look leaves it out (looks/outline.ts). Waits for a model that needs it.
+- From engine CI on v2.30.0 (2026-12-07): a WebGL context the browser loses as `lysark check`
+  runs fails the lecture for what three.js makes as it restores it
+  ([context-loss-proposal.md](context-loss-proposal.md)). Two small changes: the flag that
+  avoids the start-up loss on Windows passed on Linux too, and the check noticing a loss, saying
+  when, and checking the lecture once more.
 
 The **framework** (M1–M7 + theme + Agilus mesh) is complete. On top of it, the
 **first real lecture** — *Baneplanlegging* (trajectory planning, AIS2105, Norwegian)
@@ -2150,7 +2158,9 @@ See [step-1-split.md](step-1-split.md) for the full `lysark` command.
   each program linked meanwhile, so a check fails or not by timing. scripts/browser.mjs passes
   `--use-angle=swiftshader` on Windows, the same renderer without the loss (approved by the
   author on 2026-11-26). To see it, load a student file with `chromium.launch()` alone and listen
-  for `webglcontextlost`.
+  for `webglcontextlost`. On engine CI's Linux, without the flag, it came once in sixty runs
+  (2026-12-07), and `lysark check` failed a lecture for what three.js made as it restored the
+  context: "4 textures, 3 framebuffers" ([context-loss-proposal.md](context-loss-proposal.md)).
 
 - **Preview tab rAF pause**: the Claude preview tab is backgrounded → `rAF` paused,
   render loop looks frozen, `preview_screenshot` times out. NOT a bug. Verify via
