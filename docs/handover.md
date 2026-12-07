@@ -1209,6 +1209,14 @@ as `lysark/api` doesn't change; nothing under src/ does either, so no lecture's 
 from its first step too, so a lecture whose script fails, or leaves something, only there now
 fails the check; one without a script passes or fails as before. The extension stays 0.4.4.
 AIS2105 has no scripts, so it can move to it without a change of its own.
+Engine CI failed on the release commit 1d1b010 (run 47803639170), in check-left-behind alone:
+`lysark check` failed `left-nothing` on CI's machine for "4 textures, 3 framebuffers" of WebGL
+objects left, where here it passes (six runs). Those are what three.js makes as it sets up a WebGL
+context, the 3 framebuffers of WebGLRenderer's initGLContext and WebGLState's 4 empty textures:
+the page's WebGL context was most likely lost and restored as the check ran, which three only
+logs, and the check took what the restore made for something the scenes left. A loss forced here
+gives the same kind of line, textures and 3 framebuffers and nothing else. The two other lectures
+with the fan and a script passed in the same run. This commit's CI says whether it comes again.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
