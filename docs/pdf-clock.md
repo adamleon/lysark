@@ -53,6 +53,25 @@ plots until another slide is entered. Orbiting still turns the view, unless the 
 its camera still in flight. The scene-build indicator doesn't show there: it counts the clock's
 time, which stands still while a scene builds (the export never caught it anyway).
 
+## The page's own pixels
+
+From engine v2.29.0 the export has Chromium draw the page itself (its text, the CSS floor grid
+behind a slide without a scene) on the CPU (`--disable-gpu-rasterization`, scripts/export-pdf.mjs).
+On the GPU, which for the export is SwiftShader's, the floor grid's gradients came out a colour
+level apart now and then: in a slide shown again and again, the grid took one of four pictures,
+each for a while, with what had been drawn before, and once changed between two pictures of one
+showing. Each export takes its pictures at the same moments, so mostly both drew it alike, but
+not always: in course scripts' gate (2026-12-07), Baneplanlegging's two exports differed on page
+9, a slide without a scene, by 771 pixels, each one level of one colour apart, all in the floor
+grid. The demo's page 13, a slide without a scene too, differed by the same 771 pixels in
+v2.28.0's tests, which I put down to the mutant then running; most likely it was this (those PDFs
+weren't kept). Drawn on the CPU, the grid came out the same in all of 30
+showings, where on the GPU it took three or four pictures in as many. The 3D scene is drawn by
+WebGL on SwiftShader as before, whose pictures were the same in every export. An export takes as
+long as before. Its pages differ from one drawn on the GPU in the antialiasing of edges: up to
+1 % of a page's pixels, nearly all by one level of 255, a line's end or a root sign's bar by up
+to 74; side by side, nothing shows.
+
 ## What the pages show now
 
 - A slide that never settles is taken after 4 s of its own time, the same moment in every

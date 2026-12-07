@@ -996,7 +996,9 @@ frame (the same pages, by 5,304 to 5,520) are caught. Stepping while the slide w
 content was caught once, on page 13 by 771 pixels, when the clock stepped 1/64 s, and not in the
 five runs since; its frames step the motion by 0 s, which the motion's fixed step makes no step
 at all, and the overlay doesn't tick while it swaps, so I found nothing it changes. What page 13
-showed is lost: the next mutant's PDFs were written over it. The code as it is made the same file
+showed is lost: the next mutant's PDFs were written over it. (Most likely the floor grid as the
+GPU drew it, a level apart: page 13 has no scene, and Baneplanlegging's page 9 differed by the
+same 771 pixels in course scripts' gate; below, "The page's own pixels in the PDF".) The code as it is made the same file
 in all nine of its runs here; should engine CI ever see two differ, it now keeps both PDFs
 (`demo-pdfs-that-differ`). Widgets ticking in held frames too isn't caught: the demo's widgets
 draw from the motion or from `t`, which a held frame doesn't change, so it matters only for a
@@ -1108,6 +1110,27 @@ and exported twice the same; check-editor (Chromium), check-failed-scene, check-
 check-failed-script, check-left-behind, `lysark dev` for the demo and course-files, the course
 type check (4 files); and the demo's PDF, exported from v2.28.0's lecture file and from this
 one, the same file, so a lecture without a script exports as before.
+
+**The page's own pixels in the PDF (2026-12-07)**, mine, a fix that keeps v2.28.0's promise that
+every export makes the same pages ([pdf-clock.md](pdf-clock.md), "The page's own pixels"). In
+course scripts' gate, Baneplanlegging's two exports differed on page 9, a slide without a scene,
+by 771 pixels, each one colour level apart, all in the CSS floor grid; most likely v2.28.0 had it
+too (the demo's page 13 in its mutant run, a slide without a scene, the same 771 pixels, which I
+had put down to the mutant; those PDFs weren't kept).
+Chromium drew the page itself on the GPU, SwiftShader's for the export, where the grid's
+gradients came out in one of up to four pictures, depending on what had been drawn before. The
+export now launches Chromium with `--disable-gpu-rasterization` (`launchChromium` takes the
+browser's switches); the 3D scene is drawn by WebGL as before. Measured with a loop that enters
+the same slide from the one before, again and again: three or four pictures in 20 to 40 showings
+on the GPU, one picture in all of 30 on the CPU, through the same launcher.
+An export takes as long as before. Its pages differ from one drawn on the GPU in the antialiasing
+of edges: up to 1 % of a page's pixels, nearly all by one level of 255, a line's end or a root
+sign's bar by up to 74; side by side (the demo's most different spots), nothing shows.
+Gate: every lecture exported twice the same with it, each in about the time it took before (the
+demo 155 s against 157, Baneplanlegging 120 against 122, every-scene 154 against 157, looks 156
+against 159, trajectories 116 against 116, course-files 77 against 72); check-failed-script,
+check-failed-widget, check-failed-scene and check-left-behind, which launch through the changed
+launcher; the type checks.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**

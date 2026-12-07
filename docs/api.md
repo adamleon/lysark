@@ -128,7 +128,8 @@ From engine v2.29.0 a course has scripts of its own ([course-scripts.md](course-
 called with, and `ScriptSpec` a slide's `script:` as the build checked it, which `CompiledSlide`
 has as `script`. A minor tag: names added, and a field added to a type the engine hands out. A
 lecture without a script runs as before: its lecture file carries none of it but the runner, and
-the demo's PDF is the same file as v2.28.0's.
+the demo's PDF, exported from v2.28.0's lecture file and from v2.29.0's by one exporter, is the
+same file.
 
 `THREE` is the engine's own three.js. Code that takes three.js from the API draws with the
 three.js the engine was tested with, and its objects are the ones the engine's renderer knows;

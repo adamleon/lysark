@@ -24,7 +24,12 @@ export async function exportPdf(file, outFile, log = () => {}) {
   if (!existsSync(htmlPath)) throw new Error(`${htmlPath} not found`)
   const fileUrl = pathToFileURL(htmlPath).href
 
-  const browser = await launchChromium()
+  // The page's own pixels (its text, the CSS floor grid behind a slide without a scene) drawn by
+  // the CPU, not the GPU: drawn by the GPU, which here is SwiftShader's, the floor grid's gradients
+  // came out a colour level apart now and then, with what was drawn before, so two exports of
+  // one deck could differ (docs/pdf-clock.md, "The page's own pixels"). The 3D scene is drawn by
+  // WebGL as before
+  const browser = await launchChromium({ args: ['--disable-gpu-rasterization'] })
   const shots = []
   try {
     const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: SCALE })

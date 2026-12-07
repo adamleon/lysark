@@ -2,12 +2,13 @@
 // `npx playwright-core install --with-deps chromium`, laptops normally never do.
 import { chromium, firefox } from 'playwright-core'
 
-export function launchChromium() {
-  return launchBrowser('chromium')
+/** `args`: Chromium's own switches besides the engine's (the PDF export's, scripts/export-pdf.mjs) */
+export function launchChromium({ args = [] } = {}) {
+  return launchBrowser('chromium', { args })
 }
 
-/** 'chromium' or 'firefox' (the editor check runs in both) */
-export async function launchBrowser(name, { headed = false } = {}) {
+/** 'chromium' or 'firefox' (the editor check runs in both); `args` are the browser's own switches */
+export async function launchBrowser(name, { headed = false, args = [] } = {}) {
   const browserType = { chromium, firefox }[name]
   if (!browserType) throw new Error(`unknown browser '${name}' (chromium or firefox)`)
   try {
@@ -24,7 +25,7 @@ export async function launchBrowser(name, { headed = false } = {}) {
       // links meanwhile, which fails the checks at random (Playwright's
       // Chromium 1228, an AMD Radeon 890M laptop, 2026-11-25). Naming that
       // backend gives the same renderer without the loss
-      ...(name === 'chromium' && process.platform === 'win32' ? { args: ['--use-angle=swiftshader'] } : {}),
+      args: [...(name === 'chromium' && process.platform === 'win32' ? ['--use-angle=swiftshader'] : []), ...args],
     })
   } catch (err) {
     // only the missing-browser case gets the friendly hint; any other launch
