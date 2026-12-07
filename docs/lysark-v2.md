@@ -828,6 +828,13 @@ still differ ([pdf-clock.md](pdf-clock.md), "The page's own pixels").
   saying one may have left it, as the scenes' lines do. Not built, a proposal: naming the objects
   a script leaves in its own scene.
 
+Released as engine v2.30.0 (2026-12-07), with what its review found, on the author's "Tag and push
+as you feel". A minor tag: `lysark/api` doesn't change, and no lecture's file does, only `lysark
+check`. What a script leaves is said on a line of its own, and a script is left from its first
+step too, so a lecture whose script fails, or leaves something, only there now fails the check, as
+it would in class; one without a script passes or fails as before. The extension stays 0.4.4.
+Step 18 is done.
+
 ## 7. Postponed
 
 Each item waits until a real lecture needs it. Details are in the archived review notes, except

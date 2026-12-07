@@ -1203,6 +1203,13 @@ its four lectures built and checked, with trajectories' and looks' own checks; c
 check-failed-widget, check-failed-script and check-left-behind; and the failing course's own code,
 `beacon`, `metronome` and `faulty` among it, type-checked as a course does it.
 
+Released as engine v2.30.0 (2026-12-07), on the author's "Tag and push as you feel": a minor tag,
+as `lysark/api` doesn't change; nothing under src/ does either, so no lecture's file changes, only
+`lysark check`. What a course's script leaves is said on a line of its own, and a script is left
+from its first step too, so a lecture whose script fails, or leaves something, only there now
+fails the check; one without a script passes or fails as before. The extension stays 0.4.4.
+AIS2105 has no scripts, so it can move to it without a change of its own.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
@@ -2200,8 +2207,10 @@ left behind, as engine v2.25.0 the same day. The author answered the questions c
 waited for, and three smaller proposals, the same day (lysark-v2.md section 8): `lysark pdf`
 stopping on a widget's error is built and released as engine v2.26.0, the 2048-a-side limit
 read only for the images three draws as engine v2.27.0, the PDF's own clock as engine v2.28.0,
-and course scripts' first part ([course-scripts.md](course-scripts.md)) as engine v2.29.0; next is
-their second part, `lysark check` naming what a script leaves behind. A media limit above 100 MB waits
+and course scripts' first part ([course-scripts.md](course-scripts.md)) as engine v2.29.0, their
+second part, `lysark check` naming what a script leaves behind, as engine v2.30.0 the same day.
+Step 18 is done; step 19, a template repo and API docs, waits for a second course
+([lysark-for-others-proposal.md](lysark-for-others-proposal.md)). A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of
