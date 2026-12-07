@@ -1132,6 +1132,12 @@ against 159, trajectories 116 against 116, course-files 77 against 72); check-fa
 check-failed-widget, check-failed-scene and check-left-behind, which launch through the changed
 launcher; the type checks.
 
+Released as engine v2.29.0 (2026-12-07), on the author's "Tag and push as you feel": a minor tag,
+as `lysark/api` adds `Script`, `ScriptEntry` and `ScriptSpec`, and `CompiledSlide` has the
+slide's `script` (api.md). A lecture without a script runs as before; the PDF export's pixels
+change once, by the fix above. The extension stays 0.4.4. AIS2105 can move to it without a change
+of its own.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`

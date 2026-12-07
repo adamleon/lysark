@@ -811,6 +811,14 @@ deck is as before; the extension stays 0.4.4.
   fails. Where it goes past the six answers, mine, is listed in handover.md. Its second part,
   `lysark check` naming what a script leaves behind, is next.
 
+Released as engine v2.29.0 (2026-12-07), with what its review found, on the author's "Tag and push
+as you feel". A minor tag: `lysark/api` adds `Script`, `ScriptEntry` and `ScriptSpec`, and
+`CompiledSlide` has the slide's `script` (api.md); a lecture without a script makes the same PDF
+as before, from the same exporter; the extension stays 0.4.4. With it, mine, a fix of the third:
+the PDF export has Chromium draw the page itself on the CPU, where on the GPU the floor grid
+behind a slide without a scene came out a colour level apart now and then, so two exports could
+still differ ([pdf-clock.md](pdf-clock.md), "The page's own pixels").
+
 ## 7. Postponed
 
 Each item waits until a real lecture needs it. Details are in the archived review notes, except
