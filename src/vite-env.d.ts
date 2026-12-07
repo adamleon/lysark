@@ -34,6 +34,15 @@ declare module 'virtual:lysark-widget-descriptions' {
 declare module 'virtual:lysark-widgets' {
   export const widgets: Record<string, import('./overlay/widgets').WidgetBuilder>
 }
+// The course's scripts (docs/course-scripts.md, vite-plugin-scenes.ts): their descriptions, for
+// the editor runtime and the tests, and every script by name with the joints it drives, for the
+// editor runtime.
+declare module 'virtual:lysark-script-descriptions' {
+  export const descriptions: import('./compiler/script-descriptions').ScriptDescription[]
+}
+declare module 'virtual:lysark-scripts' {
+  export const scripts: Record<string, import('./engine/deck').DeckScript>
+}
 // The engine's modules' page halves (docs/features.md, vite-plugin-scenes.ts), for the editor runtime.
 declare module 'virtual:lysark-modules/runtime' {
   export const modules: import('./engine/modules').EngineModule[]

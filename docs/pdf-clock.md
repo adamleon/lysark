@@ -66,9 +66,11 @@ time, which stands still while a scene builds (the export never caught it anyway
 
 ## What it doesn't reach
 
-- What a course's scene or widget times itself, with its own `requestAnimationFrame`,
+- What a course's scene, widget or script times itself, with its own `requestAnimationFrame`,
   `setInterval` or `Date.now`: it runs on the wall clock, and the PDF shows it wherever it is
-  ([course-scenes.md](course-scenes.md)).
+  ([course-scenes.md](course-scenes.md)). A script's calls get the clock's `now`, and its
+  `frame` runs only while the slide's motion steps, as a feature's does
+  ([course-scripts.md](course-scripts.md), "In the PDF").
 - Other computers: the pixels differ between computers and Chromium versions, so two exports are
   the same on one computer, not against a PDF made on another.
 

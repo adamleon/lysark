@@ -802,6 +802,15 @@ as you feel". A minor tag: `lysark/api`'s types don't change, only what their co
 print theme (api.md); every lecture's file changes in the print theme only, and the classroom
 deck is as before; the extension stays 0.4.4.
 
+- The fourth (2026-12-07): course scripts' first part, step 18's other half
+  ([course-scripts.md](course-scripts.md)). A script is `lysark/scripts/<name>.ts`, a `Script`
+  from `lysark/api`, with `<name>.yaml` beside it naming the joints it drives and its settings; a
+  slide runs one with `script:`, checked against it. One engine feature runs it: started as its
+  slide is entered, given each reveal step and frame, stopped as the slide is left, with the
+  joints and gains the next slide set put back after its `stop()`; held as a widget is when it
+  fails. Where it goes past the six answers, mine, is listed in handover.md. Its second part,
+  `lysark check` naming what a script leaves behind, is next.
+
 ## 7. Postponed
 
 Each item waits until a real lecture needs it. Details are in the archived review notes, except

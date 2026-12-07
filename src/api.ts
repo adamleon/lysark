@@ -5,7 +5,7 @@
  * and course code (steps 17 and 18) imports this file alone.
  *
  * It holds what robotics needed when it moved, what the test course's own
- * scene and widget needed since (steps 17 and 18), and the types of what those
+ * scene, widget and script needed since (steps 17 and 18), and the types of what those
  * take and give, so code can name them; nothing designed ahead of a user. The
  * engine's tags version it (docs/api.md): removing or renaming an export, or
  * changing what one takes or gives in a way that can break code using it, is a
@@ -46,3 +46,6 @@ export type { Slider, SliderOptions } from './overlay/widgets/slider'
 
 // a compiled slide, as a feature and a widget get it
 export type { CompiledSlide, SlideTargets, WidgetSpec, WidgetSpecs } from './engine/slide-types'
+
+// a course's script (docs/course-scripts.md): what it is, what it is started with, and the settings a slide gives it
+export type { Script, ScriptEntry, ScriptSpec } from './engine/script-types'

@@ -10,6 +10,9 @@ lysark/
   theme.yaml    colours and fonts by name (the easy level)
   custom.css    any CSS, at your own risk (the advanced level), and the files it names
   logo.svg      the course's logo, in the lower right corner of every slide (or .png, .webp, .jpg)
+  scenes/       the course's own 3D scenes (step 17, course-scenes.md)
+  widgets/      its own widgets (step 18, course-widgets.md)
+  scripts/      its own scripts, which slides run (step 18, course-scripts.md)
 ```
 
 Every file is optional: without it, the engine's defaults. A course with none looks as before,

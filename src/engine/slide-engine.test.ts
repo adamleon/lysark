@@ -295,3 +295,100 @@ describe("SlideEngine: a slide whose scene can't be put in place", () => {
     expect((rejected[0] as SlideSceneError).message).toBe("scene 'crane' couldn't be built: no rope")
   })
 })
+
+describe("SlideEngine: the reveal step, for a course's script (src/features/scripts.ts)", () => {
+  /** a deck of slides with these numbers of reveal steps, on one scene; what the overlay and onReveal heard, in order */
+  function deck(...pieces: number[]) {
+    vi.stubGlobal('window', { location: { hash: '' } })
+    const scene = arm()
+    const pending: Array<() => void> = []
+    const heard: string[] = []
+    const slides = pieces.map((n, i) => ({ ...slide({}), id: `s${i + 1}`, fragments: Array.from({ length: n }, () => 'x') }))
+    const engine: SlideEngine = new SlideEngine({
+      slides,
+      scenes: {
+        transitionTo: () => new Promise((resolve) => pending.push(() => resolve({ binding: scene, boundary: false }))),
+      } as unknown as SceneManager,
+      overlay: { show: (s: CompiledSlide, n: number) => heard.push(`show ${s.id} ${n}`), setVisibleChunks: (n: number) => heard.push(`chunks ${n}`) } as unknown as Overlay,
+      overlayCtx: { createWidget: () => null },
+      enterSlide: (s) => heard.push(`enter ${s.id} at ${engine.step}`),
+      onReveal: (step) => heard.push(`reveal ${step}`),
+    })
+    const settle = async () => {
+      while (pending.length > 0) pending.shift()!()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    }
+    return { engine, heard, settle }
+  }
+
+  it('says each new step after its text is shown, from 0, and the step a slide is entered at as engine.step', async () => {
+    const { engine, heard, settle } = deck(3, 2)
+    engine.start(0)
+    await settle()
+    engine.next()
+    engine.next()
+    engine.prev()
+    expect(engine.step).toBe(1)
+    engine.next()
+    engine.next() // to the next slide, entered forward at 0
+    await settle()
+    engine.prev() // back to the first, entered at its last step
+    await settle()
+    expect(heard).toEqual([
+      'enter s1 at 0',
+      'show s1 1',
+      'chunks 2',
+      'reveal 1',
+      'chunks 3',
+      'reveal 2',
+      'chunks 2',
+      'reveal 1',
+      'chunks 3',
+      'reveal 2',
+      'enter s2 at 0',
+      'show s2 1',
+      'enter s1 at 2',
+      'show s1 3',
+    ])
+  })
+
+  it('says nothing while a slide is entered: its entry carries the step, also one showAllFragments set meanwhile', async () => {
+    const { engine, heard, settle } = deck(1, 3)
+    engine.start(0)
+    await settle()
+    heard.length = 0
+    engine.goTo(1)
+    engine.next() // before it is shown: counted, not said
+    expect(heard).toEqual([])
+    await settle()
+    expect(heard).toEqual(['enter s2 at 1', 'show s2 2'])
+    heard.length = 0
+    engine.goTo(0, 'forward')
+    await settle()
+    heard.length = 0
+    // as the PDF export does: goTo, then showAllFragments, before the slide is entered
+    engine.goTo(1)
+    engine.showAllFragments()
+    await settle()
+    expect(heard).toEqual(['enter s2 at 2', 'show s2 3'])
+  })
+
+  it('showAllFragments says the last step only when it is a new one: none at the last step, nor on a slide without a pause', async () => {
+    const { engine, heard, settle } = deck(3, 1)
+    engine.start(0)
+    await settle()
+    heard.length = 0
+    engine.showAllFragments()
+    expect(heard).toEqual(['chunks 3', 'reveal 2'])
+    heard.length = 0
+    engine.showAllFragments() // the export asks every slide so; slide 1 isn't entered again (export-pdf.mjs)
+    expect(heard).toEqual(['chunks 3'])
+    engine.next() // to the slide without a pause
+    await settle()
+    heard.length = 0
+    engine.showAllFragments()
+    engine.next() // the last slide's last step: nowhere to go
+    engine.prev() // back to the slide before, entered at its last step: not a reveal
+    expect(heard).toEqual(['chunks 1'])
+  })
+})

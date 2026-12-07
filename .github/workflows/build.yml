@@ -171,6 +171,13 @@ jobs:
       - name: Check a widget that fails
         run: node scripts/check-failed-widget.mjs
 
+      # a course script that fails as it starts, at a reveal step, in a frame, or as its slide
+      # goes: it is stopped, its slide stays shown, the deck goes on, lysark check fails it, and
+      # the PDF export stops on the first, naming its slide (scripts/check-failed-script.mjs,
+      # docs/course-scripts.md, "A script that fails")
+      - name: Check a script that fails
+        run: node scripts/check-failed-script.mjs
+
       # course scenes that keep running, leave things on the page, or draw text into a
       # texture, and a course widget that leaves things behind: lysark check fails each on
       # that alone, naming what, as the scenes' or the widget's; and a scene and a widget

@@ -49,7 +49,7 @@ describe("the renderer's settings (docs/render-settings.md)", () => {
     expect(() => lecture('base: arm\nrender:\n  look: tooon\n')).toThrow("scenes/lit.yaml, line 3: look is 'tooon': 'tooon' isn't one of the engine's looks.")
     expect(() => compileLecture('---\nscene: arm\nlook: none\n---\n# A\n', {})).toThrow(
       "slides.md, line 3: slide 1 has the key 'look', which a slide doesn't have. " +
-        "A slide's keys are: id, scene, layout, joints, camera, widgets, anchored, idle, trajectory. " +
+        "A slide's keys are: id, scene, layout, joints, camera, widgets, anchored, idle, script, trajectory. " +
         "A slide's look comes from its scene: give the slide a scene file with the look under render: (docs/looks.md).",
     )
     expect(() => compileLecture('---\nscene: arm\nrender: { shadows: off }\n---\n# A\n', {})).toThrow(

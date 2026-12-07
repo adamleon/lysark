@@ -13,6 +13,7 @@ import { slideRanges, splitLines } from './slide-ranges'
 import { allSlideKeys, BUILT_IN_KEYS, SCENE_ONLY_BUILT_INS, type SlideKey, type SlideKeyContext } from './slide-keys'
 import { allWidgetCheckers, type WidgetChecker } from './widget-checkers'
 import { describedWidgetCheckers, widgetDescriptions } from './widget-descriptions'
+import { SCRIPT_KEY } from './script-descriptions'
 import { isFiniteNumber, isMapping, isVec2, isVec3 } from './checks'
 import type {
   AnchoredSpec,
@@ -518,7 +519,8 @@ const ELSEWHERE: Record<string, string> = {
 
 /**
  * The engine's slide keys after the built-in ones (slide-keys.ts): `idle:`
- * sweeps channels around the slide's pose. The modules' come after it
+ * sweeps channels around the slide's pose, and `script:` runs a course's script
+ * (script-descriptions.ts, docs/course-scripts.md). The modules' come after them
  * (robotics' `trajectory:`, src/robotics/compile.ts)
  */
 const ENGINE_KEYS: SlideKey[] = [
@@ -533,6 +535,7 @@ const ENGINE_KEYS: SlideKey[] = [
     },
     moves: () => 'this slide moves the robot itself (idle:)',
   },
+  SCRIPT_KEY,
 ]
 
 /** every slide key after the built-in ones: the engine's, then the modules' (slide-keys.ts), as the compiler and the editor ask them */
@@ -886,6 +889,8 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
 
     let effective: SlideTargets = {}
     let anchored: AnchoredSpec[] = []
+    /** the joints the slide sets itself, for the keys after the built-in ones (a script's are its own) */
+    let ownJoints: SlideKeyContext['ownJoints'] = { names: [] }
     /** what the keys after the built-in ones give, by name, in their order */
     const given: Record<string, unknown> = {}
     if (scene === undefined) {
@@ -907,14 +912,14 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
       if (typeof frontmatter.joints === 'string') {
         // a named pose sets the joints it lists, as a `joints:` block does (docs/scene-files.md);
         // its scene file checked them against the scene's joints
-        Object.assign(
-          joints,
-          named<Record<string, number>>('pose', frontmatter.joints, frontmatter.scene as string, sceneFile, scenes, slideNo, lineOf('joints')),
-        )
+        const pose = named<Record<string, number>>('pose', frontmatter.joints, frontmatter.scene as string, sceneFile, scenes, slideNo, lineOf('joints'))
+        ownJoints = { names: Object.keys(pose), pose: frontmatter.joints }
+        Object.assign(joints, pose)
       } else {
         // a block's names before they are copied: `__proto__` is an own key of it, which copying drops
         const block = validateJoints(frontmatter.joints, slideNo)
         for (const name of Object.keys(block)) isChannel(name, `joints.${name}`)
+        ownJoints = { names: Object.keys(block) }
         Object.assign(joints, block)
       }
       if (typeof frontmatter.camera === 'string') {
@@ -941,8 +946,9 @@ export function compileLecture(source: string, sceneFiles: Record<string, string
       slideNo,
       lineOf,
       pose: (name, line) => named<Record<string, number>>('pose', name, frontmatter.scene as string, sceneFile, scenes, slideNo, line),
-      channel: (name, key) => isChannel(name, key),
+      channel: (name, key, where) => isChannel(name, key, where),
       hasChannel: (name) => !channels || channels.includes(name),
+      ownJoints,
     }
     for (const key of keys) {
       if (frontmatter[key.name] === undefined || (key.sceneOnly && scene === undefined)) continue

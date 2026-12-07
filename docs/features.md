@@ -17,7 +17,7 @@ A feature (`src/engine/features.ts`) does its work at a few fixed points. Each p
 | `frame(now, dt)` | each frame, before the motion is stepped: setpoints and playback set here are what the motion reads this frame (in the PDF, only while the slide's motion steps: [pdf-clock.md](pdf-clock.md)) |
 | `afterMotion(now, dt)` | after the motion, before the render: the camera follows joints that have moved (in the PDF, as `frame`) |
 | `afterRender(now, still)` | after the render, so the scene's positions are fresh: the labels are placed here |
-| `moving()` | the feature moves channels on purpose (idle all the time, a trajectory as it plays), so the motion doesn't settle meanwhile |
+| `moving()` | the feature moves channels on purpose (idle all the time, a trajectory as it plays, a course's script that drives joints), so the motion doesn't settle meanwhile |
 | `settling()` | the feature hasn't arrived yet (the camera in flight): the loop keeps going |
 
 The engine's three features:
@@ -43,10 +43,20 @@ The engine's three features:
   again. (Until engine v2.21.0 a joint no slide named kept its last setpoint, and idle put its
   sweeps back itself, at the next slide's start.)
 
+A course's scripts run through one more feature, **scripts** (`src/features/scripts.ts`, from
+engine v2.29.0): it starts the slide's `script:` as the slide is entered, hands it each reveal
+step and each frame, and stops it as the slide is left, putting back after its `stop()` the
+setpoints and gains as they were before it. It holds a script that fails, as the overlay holds a
+widget. It is moving while a script that drives joints runs, but not in the PDF
+([course-scripts.md](course-scripts.md)).
+
 ## The order
 
 The features are added once, before the first slide: the engine's own first, in the order above,
-then each module's. Adding one later, or adding one twice, is an error.
+then each module's, then the scripts'. So a script's `frame` comes after idle's and a
+trajectory's: a setpoint it sets wins over idle's, but a joint a trajectory plays back follows its
+playback (`PidChannel.playback`), not any setpoint. Adding one later, or adding one twice, is an
+error.
 
 When a slide is entered (`SlideEngine`, `enterSlide`), every feature stops for the slide before
 it, in reverse order, and then every feature starts for this one, in order. This happens once
@@ -54,7 +64,9 @@ the slide's scene is in place and its joints are set, and before its text and wi
 shown. Idle therefore sweeps around this slide's pose, and a trajectory's widgets find the
 trajectory already running. It happens on every slide, with a scene or without, so nothing the
 slide before left behind stays. A slide shown again, a reveal step, or a navigation that a
-faster one overtook doesn't enter anything.
+faster one overtook doesn't enter anything. A reveal step goes to the scripts' feature alone: the
+slide engine says it (`onReveal`) only when the step changed and no slide is coming in, and
+never in the PDF.
 
 So a feature's `stop` runs after the next slide's joints are set, and, when the next slide is in
 another scene or none, after the scene was put away (its state saved for when it comes back). A
@@ -78,7 +90,9 @@ entered (`src/engine/frame-loop.ts`), says only this slide's.
 The labels wait until the view is still. Normally that is once the motion has settled. While a
 feature moves channels on purpose, the motion doesn't settle, so the view counts as still once
 no feature is settling, which means once the camera has arrived (`Features.moving()` says
-whether one does; the camera asks it too, above). Idle moves its channels all the time. A
+whether one does; the camera asks it too, above). Idle moves its channels all the time, and so
+does a course's script that drives joints, for its whole slide (the feature reads it from the
+script's `drives`, not from what the script happens to do). A
 trajectory moves its joints while it plays (`auto`, or `time` while the transport runs), and
 rests in its dwells, on the path widget (`slider`) and while the transport is paused.
 So the labels of a trajectory with a dwell show as before, as the motion settles in its first
@@ -88,7 +102,8 @@ arrived, where before they never showed. The PDF export waits for the motion to 
 of the PDF's own clock at most ([pdf-clock.md](pdf-clock.md)), and this doesn't change that: on
 screen `moving()` decides when the labels show and when
 the camera stops following an anchor, but in the PDF nothing moves on purpose (idle holds still, a
-trajectory doesn't play at all), so it is always false there (below, "In the PDF").
+trajectory doesn't play at all, a script holds one still state), so it is always false there
+(below, "In the PDF").
 
 ## Widgets by type
 
@@ -199,6 +214,11 @@ its sweep was, so two exports of one file differed there; and so could the slide
 robot set off from wherever the sweep had left it. main.ts gives idle `printing` as it creates
 it.
 
+A course's script is started at its slide's last reveal step in the PDF, with `printing` true,
+and gets no reveal steps; it must hold one still state, which the PDF's clock waits for as for
+any motion (engine v2.29.0, the author's answer 5, 2026-12-04;
+[course-scripts.md](course-scripts.md), "In the PDF").
+
 ## Checks
 
 - Unit tests: the hook's order and the still rule (`features.test.ts`), idle on its own and in a
@@ -227,6 +247,10 @@ it.
   marker at the end (`no-dwell` has none), and stay there (unit tests: `trajectory.test.ts`, "holds the end of the
   leg in the PDF"), and that `idle` holds the slide's pose, settled, its label shown (unit test:
   `idle.test.ts`, "in the PDF").
+- The scripts' feature: `src/features/scripts.test.ts` (its calls, its reveal steps, what it puts
+  back, moving, the PDF, every failure), and the test course's `sway` slide on screen and in the
+  PDF (`scripts/check-test-course.mjs`); the checks are listed in
+  [course-scripts.md](course-scripts.md).
 
 ## What comes later
 

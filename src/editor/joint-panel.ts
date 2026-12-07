@@ -16,6 +16,8 @@ export interface PanelJoint {
   set(value: number): void
   /** P writes this joint (marked) */
   moved(): boolean
+  /** its slider is off, while the others aren't: the slide's script drives it (PanelState.driven says so) */
+  off?: boolean
 }
 
 /**
@@ -27,6 +29,11 @@ export interface PanelState {
   key: string
   joints: PanelJoint[]
   note?: string
+  /**
+   * why some joints' sliders are off while the others stay posable, a line of its own: "The
+   * script 'sway' drives x, so it can't be posed here." (docs/course-scripts.md)
+   */
+  driven?: string
   /** a line under the title where the robot can be posed (dragging its tool, say) */
   tip?: string
 }
@@ -71,10 +78,12 @@ export function createJointPanel(read: () => PanelState, top: () => number, onTo
   head.append(title, close)
   const note = document.createElement('div')
   note.style.cssText = 'color:var(--text-dim);font-size:12px;margin:2px 0 6px'
+  const driven = document.createElement('div')
+  driven.style.cssText = 'color:var(--text-dim);font-size:12px;margin:2px 0 6px'
   const list = document.createElement('div')
   const footer = document.createElement('div')
   footer.style.cssText = 'color:var(--text-dim);font-size:12px;margin-top:6px'
-  box.append(head, note, list, footer)
+  box.append(head, note, driven, list, footer)
   // a tap here isn't a tap on the slide (src/main.ts goes to the next slide on one)
   for (const type of ['pointerdown', 'pointerup'] as const) box.addEventListener(type, (e) => e.stopPropagation())
   document.addEventListener('DOMContentLoaded', () => document.body.append(box))
@@ -92,6 +101,8 @@ export function createJointPanel(read: () => PanelState, top: () => number, onTo
     key = state.key
     note.textContent = state.note ?? state.tip ?? ''
     note.style.display = state.note || state.tip ? 'block' : 'none'
+    driven.textContent = state.driven ?? ''
+    driven.style.display = state.driven ? 'block' : 'none'
     // where P writes, only where it can
     posable = state.note === undefined
     footer.style.display = posable ? 'block' : 'none'
@@ -107,7 +118,8 @@ export function createJointPanel(read: () => PanelState, top: () => number, onTo
       input.min = String(joint.min)
       input.max = String(joint.max)
       input.step = '0.01'
-      input.disabled = state.note !== undefined
+      input.disabled = state.note !== undefined || joint.off === true
+      if (joint.off) name.title = state.driven ?? ''
       input.setAttribute('aria-label', joint.name)
       input.style.cssText = 'width:100%;margin:0;accent-color:var(--accent)'
       const value = document.createElement('span')
@@ -136,7 +148,8 @@ export function createJointPanel(read: () => PanelState, top: () => number, onTo
       // the joints P writes are marked
       const moved = posable && joint.moved()
       name.style.color = moved ? 'var(--accent)' : ''
-      name.title = moved ? 'P saves this joint' : ''
+      // a joint the slide's script drives keeps its note (build): it is never moved
+      if (!joint.off) name.title = moved ? 'P saves this joint' : ''
       if (input === held) continue
       const v = joint.get()
       input.value = String(Math.min(Math.max(v, joint.min), joint.max))

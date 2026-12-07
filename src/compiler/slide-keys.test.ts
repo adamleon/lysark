@@ -35,10 +35,10 @@ describe('slide keys', () => {
     withModules(note, { name: 'pin', sceneOnly: true, parse: () => true })
     expect(() => compileLecture('---\nid: a\nnots: 1\n---\n# A\n', {})).toThrow(
       "slides.md, line 3: slide 1 has the key 'nots', which a slide doesn't have. Did you mean 'note'? " +
-        "A slide's keys are: id, scene, layout, joints, camera, widgets, anchored, idle, trajectory, note, pin.",
+        "A slide's keys are: id, scene, layout, joints, camera, widgets, anchored, idle, script, trajectory, note, pin.",
     )
     expect(() => compileLecture('---\nid: a\npin: yes\n---\n# A\n', {})).toThrow(
-      'slides: scene-less slide 1 cannot declare joints, camera, widgets, anchored, idle, trajectory, or pin (spec §3)',
+      'slides: scene-less slide 1 cannot declare joints, camera, widgets, anchored, idle, script, trajectory, or pin (spec §3)',
     )
     const { slides } = compileLecture('---\nscene: arm\npin: yes\n---\n# A\n', {})
     expect(given(slides[0]).pin).toBe(true)

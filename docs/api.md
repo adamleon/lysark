@@ -36,6 +36,7 @@ and naming it lets code write it down:
 | three.js | `THREE` | |
 | a scene | `PID`, `PidChannel`, `buildStage`, `disposeSceneGraph`, `channelNamed`, `loadModel` | `SceneModule`, `SceneInstance`, `GainDefaults`, `PidParams`, `PidChannelOptions` |
 | a course's widget | `parseBinding`, `readField` | `ParsedBinding`, `ChannelField` |
+| a course's script | | `Script`, `ScriptEntry`, `ScriptSpec` |
 | colours and words | `themeColor`, `themeFont`, `sceneColor`, `inLanguage` | |
 | a module's page half | `createSlider` | `EngineModule`, `EngineHost`, `Feature`, `Features`, `SlideEntry`, `WidgetBuilder`, `WidgetBuilders`, `WidgetContext`, `WidgetHandle`, `Slider`, `SliderOptions` |
 | a compiled slide | | `CompiledSlide`, `SlideTargets`, `WidgetSpec`, `WidgetSpecs` |
@@ -121,6 +122,13 @@ unchanged, and the classroom deck is as before. A course can't install a feature
 engine's and robotics' each time themselves against that `now`; `t` never had a promised origin,
 and a widget that draws from its channel shows where the motion came to rest
 ([course-widgets.md](course-widgets.md)).
+
+From engine v2.29.0 a course has scripts of its own ([course-scripts.md](course-scripts.md)):
+`Script` is what a script's code gives as its default export, `ScriptEntry` what its `start` is
+called with, and `ScriptSpec` a slide's `script:` as the build checked it, which `CompiledSlide`
+has as `script`. A minor tag: names added, and a field added to a type the engine hands out. A
+lecture without a script runs as before: its lecture file carries none of it but the runner, and
+the demo's PDF is the same file as v2.28.0's.
 
 `THREE` is the engine's own three.js. Code that takes three.js from the API draws with the
 three.js the engine was tested with, and its objects are the ones the engine's renderer knows;
@@ -259,7 +267,8 @@ It says what `tsc` says, in its order, and fails:
 syntax mistake holds back the rest until it is fixed, so one typo isn't buried under what follows
 from it. It writes in colour when `tsc` would: in a terminal, with `FORCE_COLOR` and not
 `NO_COLOR`, or as the `tsconfig.json`'s `pretty` says. When the code is right it says
-`no mistakes found in 3 files` (the test course's three: its two scenes and its widget).
+`no mistakes found in 4 files` (the test course's four: its two scenes, its widget and its
+script).
 
 It runs only in a course's folder, the one with its `package.json` and its `lectures/` or
 `lysark/` (with a `tsconfig.json`, the `package.json` is enough), and anywhere else it fails
@@ -340,9 +349,14 @@ course can't do yet; `src/robotics/boundary.test.ts` holds the list, so it only 
   widgets get their checks from the `.yaml` beside them, as `plot` does (step 18,
   [course-widgets.md](course-widgets.md)); robotics' six could move onto that form once a
   description has a parameter that is one of a few words and one that is a list
-  ([course-widgets.md](course-widgets.md), "Not yet"). A slide key of a course's own has no plan yet: step 18's
-  course scripts, with their settings described in `.yaml`, are the likely way, and how a
-  trajectory would look as one is for step 18 to show.
+  ([course-widgets.md](course-widgets.md), "Not yet"). A slide key of a course's own has no plan
+  yet. A course's script (engine v2.29.0, [course-scripts.md](course-scripts.md)) is a slide's
+  code with settings described in `.yaml`, but `trajectory:` can't become one yet: its ends are
+  maps of joints or names of poses, and it has a setting of a few words, which a description
+  can't say (a setting is text, a number, a range or a channel); its six widgets read and drive
+  its state, which a script has no way to share with widgets; and the panel changes its ends in
+  place as a pose is saved (`inPlace`, `src/compiler/slide-keys.ts`), which a script's settings
+  don't.
 - `src/robotics/editor.ts`, the editor half: the drag of the robot's tool in the panel, by IK.
   A course's code reaches the panel with the course's editor build (step 7), but it has no
   editor hook. Not scheduled; it is a proposal for when a course scene needs it.

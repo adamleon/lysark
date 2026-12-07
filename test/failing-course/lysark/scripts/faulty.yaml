@@ -1,0 +1,5 @@
+# faulty.ts beside it (docs/course-scripts.md, "A script that fails"; scripts/check-failed-script.mjs).
+# It drives the engine's pendulum's swing; fails: start, reveal, frame or stop, where it throws.
+drives: [swing]
+params:
+  fails: { type: text, required: true }

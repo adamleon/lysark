@@ -10,6 +10,7 @@ import { useScenes } from './src/scenes/catalogue'
 import { useModules, type CompileModule } from './src/compiler/modules'
 import { readWidgetDescriptions, useWidgetDescriptions, widgetDescriptions, type WidgetDescription } from './src/compiler/widget-descriptions'
 import { ENGINE_CODE_WIDGET_TYPES } from './src/compiler/compile-slides'
+import { readScriptDescriptions, useScriptDescriptions, type ScriptDescription } from './src/compiler/script-descriptions'
 import type { CompiledSlide } from './src/engine/slide-types'
 import robotics from './src/robotics/compile'
 
@@ -51,6 +52,14 @@ import robotics from './src/robotics/compile'
  * editor runtime and the tests, and `virtual:lysark-widgets`, every builder by
  * type, for the editor runtime. A lecture's own file imports only the builders
  * of the widgets its slides have (vite-plugin-lecture.ts).
+ *
+ * And a course's scripts (docs/course-scripts.md), `lysark/scripts/`, each its
+ * code with its description beside it: this tells the build's compiler how to
+ * check a slide's `script:`, and gives `virtual:lysark-script-descriptions`,
+ * the descriptions, for the editor runtime and the tests, and
+ * `virtual:lysark-scripts`, every script by name with the joints it drives, for
+ * the editor runtime. A lecture's own file imports only the scripts its slides
+ * run. The engine has no scripts of its own.
  */
 
 /** the folders of the engine's scenes, from its folder */
@@ -64,6 +73,9 @@ export const ENGINE_WIDGET_FOLDERS = ['src/overlay/widgets']
 
 export const WIDGET_DESCRIPTIONS_MODULE = 'virtual:lysark-widget-descriptions'
 export const WIDGETS_MODULE = 'virtual:lysark-widgets'
+
+export const SCRIPT_DESCRIPTIONS_MODULE = 'virtual:lysark-script-descriptions'
+export const SCRIPTS_MODULE = 'virtual:lysark-scripts'
 
 /**
  * the engine's modules (docs/features.md): robotics. Each has its folder, from
@@ -150,18 +162,30 @@ export function engineScenes(engineRoot: string): SceneDescription[] {
 /** a course's own widgets, from its folder: each `<name>.ts` there with its `<name>.yaml` (docs/course-widgets.md) */
 export const COURSE_WIDGET_FOLDER = 'lysark/widgets'
 
-/** a folder of a course's code: what each `.ts` directly in it is, and what its description says */
+/** a course's own scripts, from its folder: each `<name>.ts` there with its `<name>.yaml` (docs/course-scripts.md) */
+export const COURSE_SCRIPT_FOLDER = 'lysark/scripts'
+
+/**
+ * the folders of a course's code: what each `.ts` directly in it is, which is
+ * also whose code it is (CodeKind), what its description says, and its doc.
+ * Everything that knows the folders reads them here (courseFolderDescriptions,
+ * the dev server's restart, coursePlaces), so a folder can't be half there
+ */
 const COURSE_FOLDERS = {
   [COURSE_SCENE_FOLDER]: { what: 'scene', says: 'what slides can name in it', doc: 'docs/course-scenes.md' },
   [COURSE_WIDGET_FOLDER]: { what: 'widget', says: 'what slides may write in it', doc: 'docs/course-widgets.md' },
+  [COURSE_SCRIPT_FOLDER]: { what: 'script', says: 'the joints it drives and the settings slides may give it', doc: 'docs/course-scripts.md' },
 } as const
+
+/** the course's code folders, from its folder: lysark/scenes, lysark/widgets, lysark/scripts */
+const COURSE_FOLDER_NAMES = Object.keys(COURSE_FOLDERS) as (keyof typeof COURSE_FOLDERS)[]
 
 /**
  * the descriptions' text in one of a course's code folders (lysark/scenes,
- * lysark/widgets), by path from the course's folder; none without the folder.
- * Every `.ts` directly in it is one (a scene, a widget), and has its
- * description beside it, as each description has its code: code they share
- * goes in a folder of its own inside it
+ * lysark/widgets, lysark/scripts), by path from the course's folder; none
+ * without the folder. Every `.ts` directly in it is one (a scene, a widget, a
+ * script), and has its description beside it, as each description has its
+ * code: code they share goes in a folder of its own inside it
  */
 function courseFolderDescriptions(courseRoot: string, folder: keyof typeof COURSE_FOLDERS): Record<string, string> {
   const { what, says, doc } = COURSE_FOLDERS[folder]
@@ -182,7 +206,7 @@ function courseFolderDescriptions(courseRoot: string, folder: keyof typeof COURS
     .sort()
   const stem = (name: string) => name.replace(/\.(ya?ml|ts)$/i, '')
   const yaml = files.filter((name) => /\.ya?ml$/i.test(name))
-  // its code is imported as `<name>.ts` (sceneCodePath, widgetCodePath), which on Linux isn't cart.TS
+  // its code is imported as `<name>.ts` (sceneCodePath, widgetCodePath, scriptCodePath), which on Linux isn't cart.TS
   const upper = files.find((name) => /\.ts$/i.test(name) && !/\.ts$/.test(name))
   if (upper) {
     throw new Error(`${folder}/${upper}: a ${what}'s code ends in .ts, in lower case (${doc})`)
@@ -223,6 +247,35 @@ export function courseScenes(courseRoot: string): SceneDescription[] {
  */
 export function courseWidgets(courseRoot: string): WidgetDescription[] {
   return readWidgetDescriptions(courseFolderDescriptions(courseRoot, COURSE_WIDGET_FOLDER)).map((description) => ({ ...description, course: true }))
+}
+
+/**
+ * a course's scripts, from their descriptions in `lysark/scripts/`, checked;
+ * none without the folder. As a course's scenes: every `.ts` directly in it is
+ * a script, with its description beside it. Every script is a course's: the
+ * engine has none, so none takes another's place
+ */
+export function courseScripts(courseRoot: string): ScriptDescription[] {
+  return readScriptDescriptions(courseFolderDescriptions(courseRoot, COURSE_SCRIPT_FOLDER))
+}
+
+/** where a course's script's code is, a path from the disk's root, for an import: beside its description */
+export function scriptCodePath(description: ScriptDescription, courseRoot: string): string {
+  return normalizePath(join(courseRoot, description.path.replace(/\.ya?ml$/i, '.ts')))
+}
+
+/**
+ * imports of these scripts' code, as script0, script1, …, and the object that gives them by name,
+ * each with the joints it drives: `{ "sway": { script: script0, drives: ["x"] } }`.
+ * `virtual:lysark-scripts` has every script, a lecture's file the ones its slides run
+ * (vite-plugin-lecture.ts). The joints come as data, as the page never reads a description: the
+ * compiler's YAML reader stays out of it (src/compiler/stays-out.test.ts)
+ */
+export function scriptImports(scripts: readonly ScriptDescription[], courseRoot: string): { imports: string[]; entries: string } {
+  return {
+    imports: scripts.map((d, i) => `import script${i} from ${JSON.stringify(scriptCodePath(d, courseRoot))}`),
+    entries: `{ ${scripts.map((d, i) => `${JSON.stringify(d.name)}: { script: script${i}, drives: ${JSON.stringify(d.drives)} }`).join(', ')} }`,
+  }
 }
 
 /**
@@ -290,13 +343,17 @@ const CODE = /\.[mc]?[jt]sx?$/i
 /** an import from an address on the network (`https://…`, `//…`) */
 const NETWORK = /^([a-z][a-z\d+.-]*:)?\/\//i
 
-const SEE = '(docs/course-scenes.md, "Files a scene brings")'
+/**
+ * whose code a course's file is: a scene's (lysark/scenes), a widget's
+ * (lysark/widgets) or a script's (lysark/scripts), and the code each imports
+ */
+export type CodeKind = (typeof COURSE_FOLDERS)[keyof typeof COURSE_FOLDERS]['what']
 
-/** whose code a course's file is: a scene's (lysark/scenes) or a widget's (lysark/widgets), and the code either imports */
-export type CodeKind = 'scene' | 'widget'
-
-/** where a message about a file a course's code brings points */
-const see = (kind: CodeKind) => (kind === 'widget' ? '(docs/course-widgets.md, "Files a widget brings")' : SEE)
+/** where a message about a file a course's code brings points: "(docs/course-widgets.md, "Files a widget brings")" */
+const see = (kind: CodeKind) => {
+  const { doc } = Object.values(COURSE_FOLDERS).find(({ what }) => what === kind)!
+  return `(${doc}, "Files a ${kind} brings")`
+}
 
 /**
  * What is wrong with a file a course's scene imports, or null
@@ -311,8 +368,9 @@ const see = (kind: CodeKind) => (kind === 'widget' ? '(docs/course-widgets.md, "
  * not as a worker, which a lecture file opened from disk can't start; and not
  * as a stylesheet, whose rules would hold on every slide. `resolved` is the import as Vite resolved it, a path with its
  * query; `importer` the scene's file that imports it, both absolute; `shown`
- * names a file as the course has it, from its folder. A widget's code brings
- * files the same way (`kind`, docs/course-widgets.md).
+ * names a file as the course has it, from its folder. A widget's code and a
+ * script's bring files the same way (`kind`, docs/course-widgets.md,
+ * docs/course-scripts.md).
  */
 export function sceneImportProblem(resolved: string, importer: string, shown: (file: string) => string, kind: CodeKind = 'scene'): string | null {
   // a module of Vite's own, or of a plugin's
@@ -492,10 +550,13 @@ export function scenesPlugin({ engineRoot, courseRoot = engineRoot }: { engineRo
   const roots = { engineRoot, courseRoot }
   // the engine's described widgets and the course's own (docs/course-widgets.md)
   const { widgets, replaced: replacedWidgets } = mergeWidgets(engineWidgets(engineRoot), courseWidgets(courseRoot))
+  // the course's scripts (docs/course-scripts.md)
+  const scripts = courseScripts(courseRoot)
   // the build's own compiles ask the catalogue from now on (vite-plugin-slides.ts, vite-plugin-lecture.ts),
-  // and know the described widgets and the modules' slide keys and widgets
+  // and know the described widgets, the course's scripts and the modules' slide keys and widgets
   useScenes(descriptions)
   useWidgetDescriptions(widgets)
+  useScriptDescriptions(scripts)
   useModules(ENGINE_MODULES.map(({ compile }) => compile))
   const resolved = (id: string) => `\0${id}`
 
@@ -521,7 +582,17 @@ export function scenesPlugin({ engineRoot, courseRoot = engineRoot }: { engineRo
     },
 
     resolveId(id) {
-      const ids = [DESCRIPTIONS_MODULE, SCENES_MODULE, WIDGET_DESCRIPTIONS_MODULE, WIDGETS_MODULE, MODULES_RUNTIME, MODULES_COMPILE, MODULES_EDITOR]
+      const ids = [
+        DESCRIPTIONS_MODULE,
+        SCENES_MODULE,
+        WIDGET_DESCRIPTIONS_MODULE,
+        WIDGETS_MODULE,
+        SCRIPT_DESCRIPTIONS_MODULE,
+        SCRIPTS_MODULE,
+        MODULES_RUNTIME,
+        MODULES_COMPILE,
+        MODULES_EDITOR,
+      ]
       return ids.includes(id) ? resolved(id) : null
     },
 
@@ -534,6 +605,11 @@ export function scenesPlugin({ engineRoot, courseRoot = engineRoot }: { engineRo
           ...widgets.map((d, i) => `import widget${i} from ${builder(d)}`),
           `export const widgets = { ${widgets.map((d, i) => `${JSON.stringify(d.type)}: widget${i}`).join(', ')} }`,
         ].join('\n')
+      }
+      if (id === resolved(SCRIPT_DESCRIPTIONS_MODULE)) return `export const descriptions = ${JSON.stringify(scripts)}`
+      if (id === resolved(SCRIPTS_MODULE)) {
+        const { imports, entries } = scriptImports(scripts, courseRoot)
+        return [...imports, `export const scripts = ${entries}`].join('\n')
       }
       const halves: Record<string, () => string[]> = {
         [resolved(MODULES_RUNTIME)]: engineModuleRuntimes,
@@ -558,7 +634,7 @@ export function scenesPlugin({ engineRoot, courseRoot = engineRoot }: { engineRo
       // once, so start the dev server afresh. A change in a scene's code is Vite's
       // own: the page loads again
       const folders = [...ENGINE_SCENE_FOLDERS, ...ENGINE_WIDGET_FOLDERS].map((folder) => join(engineRoot, folder))
-      const courseFolders = [COURSE_SCENE_FOLDER, COURSE_WIDGET_FOLDER].map((folder) => join(courseRoot, folder))
+      const courseFolders = COURSE_FOLDER_NAMES.map((folder) => join(courseRoot, folder))
       for (const folder of [...folders, ...courseFolders]) server.watcher.add(normalizePath(folder))
       const inside = (path: string, folder: string) => path.startsWith(`${comparable(folder)}/`)
       const changed = (event: string, file: string) => {
@@ -567,8 +643,8 @@ export function scenesPlugin({ engineRoot, courseRoot = engineRoot }: { engineRo
         const path = comparable(file)
         const yaml = /\.ya?ml$/i.test(path)
         const engine = yaml && folders.some((folder) => inside(path, folder))
-        // directly in lysark/scenes or lysark/widgets: a description, or a scene's or widget's code
-        // coming or going (a cart.TS too, which courseScenes then says must be cart.ts)
+        // directly in lysark/scenes, lysark/widgets or lysark/scripts: a description, or a scene's,
+        // widget's or script's code coming or going (a cart.TS too, which courseScenes then says must be cart.ts)
         const own = courseFolders.some((course) => inside(path, course) && !path.slice(comparable(course).length + 1).includes('/'))
         const code = /\.ts$/i.test(path) && !/\.d\.ts$/i.test(path)
         const ours = own && (yaml || (event !== 'change' && code))
@@ -583,15 +659,15 @@ export function scenesPlugin({ engineRoot, courseRoot = engineRoot }: { engineRo
 interface Place {
   id: string
   path: string
-  /** in lysark/scenes, whose code is a scene's, or lysark/widgets, a widget's */
+  /** in lysark/scenes, whose code is a scene's, lysark/widgets, a widget's, or lysark/scripts, a script's */
   kind?: CodeKind
   /** a file, not a folder */
   file: boolean
 }
 
 /**
- * Where a course's code is: its folder, `lysark/scenes/` and
- * `lysark/widgets/`, and each link in the course at any depth (but in
+ * Where a course's code is: its folder, `lysark/scenes/`, `lysark/widgets/`
+ * and `lysark/scripts/`, and each link in the course at any depth (but in
  * node_modules or a folder whose name starts with a dot), each as given and
  * as it really is. Vite's ids are real paths, so a course reached through a
  * link (a Windows junction, a short 8.3 name) or a link in it, which counts as
@@ -599,10 +675,7 @@ interface Place {
  * first, so a file is in the place nearest it.
  */
 function coursePlaces(courseRoot: string): Place[] {
-  const folders: [string, CodeKind][] = [
-    [comparable(join(courseRoot, COURSE_SCENE_FOLDER)), 'scene'],
-    [comparable(join(courseRoot, COURSE_WIDGET_FOLDER)), 'widget'],
-  ]
+  const folders: [string, CodeKind][] = COURSE_FOLDER_NAMES.map((folder) => [comparable(join(courseRoot, folder)), COURSE_FOLDERS[folder].what])
   const places: Place[] = []
   const real = (path: string) => {
     try {
@@ -626,8 +699,7 @@ function coursePlaces(courseRoot: string): Place[] {
     for (const id of new Set([comparable(path), comparable(real(path))])) places.push({ id, path: normalizePath(path), kind, file })
   }
   add(courseRoot, false)
-  add(join(courseRoot, COURSE_SCENE_FOLDER), false)
-  add(join(courseRoot, COURSE_WIDGET_FOLDER), false)
+  for (const folder of COURSE_FOLDER_NAMES) add(join(courseRoot, folder), false)
   // each folder once, by what it really is: a link back into the course, or a loop, ends
   const seen = new Set<string>()
   const walk = (dir: string) => {

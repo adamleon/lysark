@@ -107,23 +107,28 @@ export async function exportPdf(file, outFile, log = () => {}) {
     }
 
     /**
-     * Stops on a widget that failed (docs/course-widgets.md, "A widget that fails"): its page
-     * would be made without it, or with it stopped, and one that failed as it was put away may
-     * leave what it didn't stop running on the pages after. Asked after each slide's picture, so
-     * for every slide, the last one too, an error up to its picture is found: the deck keeps the
-     * first one with its widget's slide, which is the slide before when its widget failed as it
-     * was put away. A file built before the engine kept the error has no overlay.failure, and
-     * isn't stopped
+     * Stops on a widget that failed (docs/course-widgets.md, "A widget that fails"), or a
+     * course's script (docs/course-scripts.md, "A script that fails"): its page would be made
+     * without it, or with it stopped, and one that failed as it was put away may leave what it
+     * didn't stop running on the pages after. Asked after each slide's picture, so for every
+     * slide, the last one too, an error up to its picture is found: the deck keeps the first
+     * widget's and the first script's, each with its slide, which is the slide before when it
+     * failed as it was put away; both are named when both failed, in the slides' order. A file
+     * built before the engine kept the error has no overlay.failure (or scripts), and isn't stopped
      */
     const stopOnWidget = async () => {
-      const widget = await page.evaluate(() => {
+      const failed = await page.evaluate(() => {
         const L = window.__lysark
-        const failure = L.overlay.failure
-        if (!failure) return null
-        const at = L.engine.indexOf(failure.slide)
-        return { at: (at >= 0 ? at : L.engine.currentIndex) + 1, why: failure.message }
+        return [L.overlay.failure, L.scripts?.failure]
+          .filter((failure) => !!failure)
+          .map((failure) => {
+            const at = L.engine.indexOf(failure.slide)
+            return { at: (at >= 0 ? at : L.engine.currentIndex) + 1, why: failure.message }
+          })
       })
-      if (widget) throw new Error(`slide ${widget.at}: ${widget.why}`)
+      if (failed.length > 0) {
+        throw new Error(failed.sort((a, b) => a.at - b.at).map(({ at, why }) => `slide ${at}: ${why}`).join('\n'))
+      }
     }
 
     for (let i = 0; i < slideCount; i++) {

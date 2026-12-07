@@ -26,6 +26,13 @@ export interface SlideEngineOptions {
    * Not on a navigation a faster one overtook, nor on reshow or a reveal step.
    */
   enterSlide?(slide: CompiledSlide, binding: SceneInstance | null, boundary: boolean): void
+  /**
+   * the slide shown has a reveal step more or fewer (next, prev,
+   * showAllFragments), `step` from 0 (`step`): only when the step changed, after
+   * its text is shown, and not while a slide is being entered, whose entry
+   * carries its step. A course's script gets it (src/features/scripts.ts)
+   */
+  onReveal?(step: number): void
   /** fired for every destination slide (not just boundaries) — drives the
       presenter position indicator and overview highlight (§11) */
   onSlideChange?(index: number, slide: CompiledSlide): void
@@ -89,6 +96,15 @@ export class SlideEngine {
     return this.opts.slides[this.index]
   }
 
+  /**
+   * the reveal step of the slide shown, from 0: its text up to the first `<!-- pause -->` is 0.
+   * While a slide is being entered it is the step it will be shown at: entered forward, 0;
+   * backward, its last (a course's script is started with it, src/features/scripts.ts)
+   */
+  get step(): number {
+    return this.visibleChunks - 1
+  }
+
   /** where a slide is in the deck, from 0, or -1: the PDF export names a widget's slide by it (scripts/export-pdf.mjs) */
   indexOf(slide: CompiledSlide): number {
     return this.opts.slides.indexOf(slide)
@@ -123,7 +139,7 @@ export class SlideEngine {
       this.visibleChunks++
       // mid-transition the on-screen DOM is still the outgoing slide's;
       // show() reads visibleChunks when it fires, so the count arrives intact
-      if (!this.pendingShow) this.opts.overlay.setVisibleChunks(this.visibleChunks)
+      if (!this.pendingShow) this.revealed()
       return
     }
     if (this.index + 1 < this.slideCount) this.goTo(this.index + 1, 'forward')
@@ -133,7 +149,7 @@ export class SlideEngine {
     if (this.index < 0) return this.start()
     if (this.visibleChunks > 1) {
       this.visibleChunks--
-      if (!this.pendingShow) this.opts.overlay.setVisibleChunks(this.visibleChunks)
+      if (!this.pendingShow) this.revealed()
       return
     }
     if (this.index > 0) this.goTo(this.index - 1, 'backward')
@@ -153,10 +169,20 @@ export class SlideEngine {
       wants each slide's complete end state, not its first reveal step */
   showAllFragments(): void {
     if (this.index < 0) return
+    const before = this.visibleChunks
     this.visibleChunks = this.current.fragments.length
     // during a pending transition the queued overlay.show reads visibleChunks
-    // when it fires, so we only push the count directly when already shown
-    if (!this.pendingShow) this.opts.overlay.setVisibleChunks(this.visibleChunks)
+    // when it fires, so we only push the count directly when already shown;
+    // a slide already at its last step has no new one (the PDF export asks so of every slide)
+    if (this.pendingShow) return
+    if (this.visibleChunks === before) this.opts.overlay.setVisibleChunks(this.visibleChunks)
+    else this.revealed()
+  }
+
+  /** the slide shown has a new reveal step: its text first, so nothing after can keep it from showing, then onReveal */
+  private revealed(): void {
+    this.opts.overlay.setVisibleChunks(this.visibleChunks)
+    this.opts.onReveal?.(this.step)
   }
 
   /**

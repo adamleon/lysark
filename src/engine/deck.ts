@@ -4,6 +4,7 @@ import type { CompiledSlide } from './slide-types'
 import type { SceneModule } from './scene-types'
 import type { EngineModule } from './modules'
 import type { WidgetBuilder } from '../overlay/widgets'
+import type { Script } from './script-types'
 
 export interface Deck {
   scenes: Record<string, SceneModule>
@@ -36,6 +37,19 @@ export interface Deck {
    * (docs/features.md): robotics' trajectories and their widgets
    */
   modules?: EngineModule[]
+  /**
+   * the course's scripts the slides run, by name, each with the joints its
+   * description says it drives (docs/course-scripts.md); only a deck whose
+   * slides run one has them (vite-plugin-lecture.ts)
+   */
+  scripts?: Record<string, DeckScript>
+}
+
+/** a course's script as a deck has it: its code, and the joints it drives, from its description */
+export interface DeckScript {
+  /** its settings are its own, checked by the build: a Script<SwaySettings> is one of these, as its hooks are methods */
+  script: Script<{ name: string }>
+  drives: readonly string[]
 }
 
 /** deck manifest (spec §7): static imports only — no dynamic import() (§9b) */
@@ -48,6 +62,9 @@ export function defineDeck(deck: Deck): Deck {
   for (const slide of deck.slides) {
     if (slide.scene && !deck.scenes[slide.scene]) {
       throw new Error(`deck: slide '${slide.id}' references unknown scene '${slide.scene}'`)
+    }
+    if (slide.script && !Object.hasOwn(deck.scripts ?? {}, slide.script.name)) {
+      throw new Error(`deck: slide '${slide.id}' runs the script '${slide.script.name}', which the deck doesn't have`)
     }
   }
   for (const [scene, objects] of Object.entries(deck.objects ?? {})) {

@@ -4,10 +4,11 @@ import { defineDeck } from '../engine/deck'
 import { modelLoader } from '../scene/models'
 // every scene by name, the engine's and the course's own, found by their descriptions (vite-plugin-scenes.ts)
 import { modules as ALL_SCENES } from 'virtual:lysark-scenes'
-// and every engine module, as the panel can show any lecture (docs/features.md), and every
-// described widget's builder (docs/widgets.md)
+// and every engine module, as the panel can show any lecture (docs/features.md), every
+// described widget's builder (docs/widgets.md), and every course script (docs/course-scripts.md)
 import { modules as ENGINE_MODULES } from 'virtual:lysark-modules/runtime'
 import { widgets as ENGINE_WIDGETS } from 'virtual:lysark-widgets'
+import { scripts as COURSE_SCRIPTS } from 'virtual:lysark-scripts'
 import { compileForEditor, scenesRun } from './editor-compile'
 
 /**
@@ -59,4 +60,5 @@ export default defineDeck({
   models: modelLoader(window.__LYSARK_MODELS__ ?? {}, leftOut),
   widgets: ENGINE_WIDGETS,
   modules: ENGINE_MODULES,
+  scripts: COURSE_SCRIPTS,
 })

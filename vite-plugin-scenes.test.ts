@@ -7,17 +7,22 @@ import { binaryStl, glb, jpeg, UNIT_CUBE } from './src/scene/model-test-files.js
 import { compileLecture } from './src/compiler/compile-slides'
 import { sceneDescription, sceneNames, useScenes } from './src/scenes/catalogue'
 import { useWidgetDescriptions } from './src/compiler/widget-descriptions'
+import { useScriptDescriptions } from './src/compiler/script-descriptions'
 import {
   COURSE_SCENE_FOLDER,
+  COURSE_SCRIPT_FOLDER,
   COURSE_WIDGET_FOLDER,
   ENGINE_MODULES,
   MODULES_COMPILE,
   MODULES_EDITOR,
   MODULES_RUNTIME,
+  SCRIPT_DESCRIPTIONS_MODULE,
+  SCRIPTS_MODULE,
   WIDGET_DESCRIPTIONS_MODULE,
   SCENES_MODULE,
   WIDGETS_MODULE,
   courseScenes,
+  courseScripts,
   courseWidgets,
   engineCodeWidgetTypes,
   engineModuleCompiles,
@@ -33,6 +38,7 @@ import {
   sceneFilesPlugin,
   sceneImportProblem,
   scenesPlugin,
+  scriptCodePath,
 } from './vite-plugin-scenes'
 import type { CompiledSlide } from './src/engine/slide-types'
 import robotics from './src/robotics/compile'
@@ -908,6 +914,152 @@ describe("a course's own widgets (docs/course-widgets.md)", () => {
     symlinkSync(join(root, COURSE_SCENE_FOLDER, 'cart.ts'), join(root, 'lectures', 'cart.ts'), 'file')
     expect(await buildError(root, join(root, COURSE_WIDGET_FOLDER, 'meter.ts'))).toMatch(/meter\.ts starts a worker \(new Worker\).*: a widget's code runs in the page/)
     expect(await buildError(root, join(root, COURSE_SCENE_FOLDER, 'cart.ts'))).toMatch(/cart\.ts starts a worker \(new Worker\).*: a scene's code runs in the page/)
+  }, 30_000)
+})
+
+describe("a course's own scripts (docs/course-scripts.md)", () => {
+  const temp: string[] = []
+  afterAll(() => temp.forEach((dir) => rmSync(dir, { recursive: true, force: true })))
+  /** a course whose lysark/scripts has these files */
+  const course = (files: Record<string, string>) => {
+    const root = mkdtempSync(join(tmpdir(), 'lysark-course-'))
+    temp.push(root)
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(join(root, COURSE_SCRIPT_FOLDER, path, '..'), { recursive: true })
+      writeFileSync(join(root, COURSE_SCRIPT_FOLDER, path), text)
+    }
+    return root
+  }
+  /** the build's compiles, the scenes, widgets and scripts as before the plugin made in the test */
+  const reset = () => {
+    useScenes(engineScenes(ENGINE))
+    useWidgetDescriptions(engineWidgets(ENGINE))
+    useScriptDescriptions([])
+  }
+
+  it("are read from the course's lysark/scripts, by path from the course; the engine has none", () => {
+    expect(courseScripts(TEST_COURSE)).toEqual([
+      {
+        name: 'sway',
+        path: 'lysark/scripts/sway.yaml',
+        drives: ['x'],
+        params: [
+          { name: 'amplitude', type: 'number', default: 0.2, atLeast: 0, unit: 'm' },
+          { name: 'period', type: 'number', default: 2, above: 0, unit: 'seconds' },
+        ],
+      },
+    ])
+    expect(courseScripts(join(TEST_COURSE, 'lectures'))).toEqual([])
+    expect(courseScripts(ENGINE)).toEqual([])
+    expect(scriptCodePath(courseScripts(TEST_COURSE)[0], '/course')).toBe('/course/lysark/scripts/sway.ts')
+  })
+
+  it("hold to the rules of the course's scenes: each .ts a script, its description beside it", () => {
+    expect(() => courseScripts(course({ 'wave.ts': '' }))).toThrow(
+      'lysark/scripts/wave.ts has no wave.yaml beside it: each .ts in lysark/scripts is a script, and its description says the joints ' +
+        'it drives and the settings slides may give it (docs/course-scripts.md). Code the scripts share goes in a folder inside lysark/scripts.',
+    )
+    expect(() => courseScripts(course({ 'wave.yaml': '' }))).toThrow(
+      "lysark/scripts/wave.yaml has no wave.ts beside it: a script's code is beside its description (docs/course-scripts.md)",
+    )
+    expect(() => courseScripts(course({ 'wave.TS': '', 'wave.yaml': '' }))).toThrow("lysark/scripts/wave.TS: a script's code ends in .ts, in lower case (docs/course-scripts.md)")
+    // code they share in a folder, and a .d.ts, aren't scripts
+    expect(courseScripts(course({ 'wave.ts': '', 'wave.yaml': '', 'shared/maths.ts': '', 'files.d.ts': '' })).map((d) => d.name)).toEqual(['wave'])
+    // a description's own mistake, with its line, by its path from the course
+    expect(() => courseScripts(course({ 'wave.ts': '', 'wave.yaml': 'drive: [x]\n' }))).toThrow(
+      "lysark/scripts/wave.yaml, line 1: 'drive' isn't part of a script's description. Did you mean 'drives'? It has: drives, params",
+    )
+  })
+
+  it("are what the build checks a slide's script: by, and give the editor runtime every script with the joints it drives", () => {
+    const root = course({ 'wave.ts': '', 'wave.yaml': 'drives: [joint1]\nparams:\n  height: { type: number, default: 0.1 }\n', 'still.ts': '', 'still.yaml': '' })
+    const plugin = scenesPlugin({ engineRoot: ENGINE, courseRoot: root })
+    try {
+      const load = plugin.load as (id: string) => string
+      const resolve = plugin.resolveId as (id: string) => string | null
+      expect(resolve(SCRIPTS_MODULE)).toBe(`\0${SCRIPTS_MODULE}`)
+      expect(resolve(SCRIPT_DESCRIPTIONS_MODULE)).toBe(`\0${SCRIPT_DESCRIPTIONS_MODULE}`)
+      const at = (name: string) => JSON.stringify(slash(join(root, 'lysark', 'scripts', name)))
+      expect(load(`\0${SCRIPTS_MODULE}`)).toBe(
+        `import script0 from ${at('still.ts')}\nimport script1 from ${at('wave.ts')}\n` +
+          'export const scripts = { "still": { script: script0, drives: [] }, "wave": { script: script1, drives: ["joint1"] } }',
+      )
+      expect(JSON.parse(load(`\0${SCRIPT_DESCRIPTIONS_MODULE}`).replace('export const descriptions = ', '')).map((d: { name: string }) => d.name)).toEqual([
+        'still',
+        'wave',
+      ])
+      const { slides } = compileLecture('---\nscene: arm\nscript: wave\n---\n')
+      expect(slides[0].script).toEqual({ name: 'wave', height: 0.1 })
+      expect(() => compileLecture('---\nscene: arm\njoints: { joint1: 0.2 }\nscript: wave\n---\n')).toThrow(
+        /^slides\.md, line 3: slide 1 sets the joint 'joint1' in joints:, which its script 'wave' drives \(lysark\/scripts\/wave\.yaml\)/,
+      )
+      // a script uses no engine module
+      expect(modulesUsedBy(slides)).toEqual([])
+    } finally {
+      reset()
+    }
+    // without the folder, the course has none, and the editor runtime's module gives none
+    const none = scenesPlugin({ engineRoot: ENGINE, courseRoot: course({}) })
+    try {
+      expect((none.load as (id: string) => string)(`\0${SCRIPTS_MODULE}`)).toBe('export const scripts = {  }')
+      expect(() => compileLecture('---\nscene: arm\nscript: wave\n---\n')).toThrow(/but the course has no scripts: a script is lysark\/scripts\/wave\.ts/)
+    } finally {
+      reset()
+    }
+  })
+
+  it('start lysark dev afresh when a description changes, comes or goes, or a script comes or goes', () => {
+    const plugin = scenesPlugin({ engineRoot: ENGINE, courseRoot: TEST_COURSE })
+    try {
+      let changed: (event: string, file: string) => void = () => undefined
+      const added: string[] = []
+      const restart = vi.fn(async () => undefined)
+      const server = { watcher: { add: (folder: string) => added.push(folder), on: (_: string, handler: typeof changed) => (changed = handler) }, restart }
+      ;(plugin.configureServer as (server: unknown) => void)(server)
+      const scripts = join(TEST_COURSE, 'lysark', 'scripts')
+      expect(added).toContain(slash(scripts))
+      const restarts = (event: string, file: string) => {
+        restart.mockClear()
+        changed(event, file)
+        return restart.mock.calls.length
+      }
+      expect(restarts('change', join(scripts, 'sway.yaml'))).toBe(1)
+      expect(restarts('add', join(scripts, 'wave.ts'))).toBe(1)
+      expect(restarts('unlink', join(scripts, 'sway.ts'))).toBe(1)
+      // a change in a script's code is Vite's own, and code the scripts share isn't a script
+      expect(restarts('change', join(scripts, 'sway.ts'))).toBe(0)
+      expect(restarts('add', join(scripts, 'shared', 'maths.ts'))).toBe(0)
+    } finally {
+      reset()
+    }
+  })
+
+  it('bring files, and are refused what a scene is, said of a script', async () => {
+    const root = course({ 'wave.yaml': '', 'wave.ts': "import worker from './count.ts?worker'\nexport default worker\n", 'count.ts': '' })
+    const scripts = join(root, COURSE_SCRIPT_FOLDER)
+    const shown = (file: string) => slash(relative(root, file))
+    expect(sceneImportProblem(`${slash(join(scripts, 'count.ts'))}?url`, join(scripts, 'wave.ts'), shown, 'script')).toMatch(
+      /^lysark\/scripts\/wave\.ts imports lysark\/scripts\/count\.ts as an address \(\?url\).*so the script would run one way in dev.*\(docs\/course-scripts\.md, "Files a script brings"\)$/,
+    )
+    expect(sceneCodeProblem(parseAst('new Worker("x.js")') as never, 'script')).toBe(
+      "starts a worker (new Worker), which loads its code from a file of its own, and a lecture file opened from disk can't start one: a script's code runs in the page",
+    )
+    // and in a build, the script's file as the lecture imports it
+    const { build } = await import('vite')
+    const out = await build({
+      configFile: false,
+      root,
+      cacheDir: join(root, '.vite'),
+      logLevel: 'silent',
+      plugins: [sceneFilesPlugin({ courseRoot: root })],
+      build: { write: false, minify: false, lib: { entry: join(scripts, 'wave.ts'), formats: ['es'], fileName: 'out' } },
+    }).then(
+      () => null,
+      (thrown: Error) => thrown.message,
+    )
+    expect(out).toContain(
+      "lysark/scripts/wave.ts imports lysark/scripts/count.ts as a worker, which a lecture file opened from disk can't start: a script's code runs in the page (docs/course-scripts.md, \"Files a script brings\")",
+    )
   }, 30_000)
 })
 

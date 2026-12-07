@@ -126,6 +126,12 @@ export interface CompiledSlide {
    * pose. Undefined = none. Scene slides only.
    */
   idle?: Record<string, IdleOsc>
+  /**
+   * The course's script the slide runs (`script:`, docs/course-scripts.md): its name and its
+   * settings, as checked against its description, defaults filled in. Undefined = none. Scene
+   * slides only.
+   */
+  script?: import('./script-types').ScriptSpec
   /** rendered HTML chunks; chunk 0 is always visible, the rest are fragments */
   fragments: string[]
   /**

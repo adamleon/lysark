@@ -5,16 +5,19 @@ import type { Deck } from '../engine/deck'
 import { messageOf } from '../engine/frame-loop'
 import { SlideSceneError } from '../engine/slide-engine'
 import { WidgetError } from '../overlay/overlay'
+import { ScriptError } from '../features/scripts'
 import type { SceneObject } from '../engine/object-types'
 import type { CameraTargetSpec } from '../engine/slide-types'
 import { placeNode } from '../scene/objects'
 import { sceneNames, useScenes } from '../scenes/catalogue'
 import { descriptions } from 'virtual:lysark-scene-descriptions'
 import { descriptions as widgetDescriptions } from 'virtual:lysark-widget-descriptions'
+import { descriptions as scriptDescriptions } from 'virtual:lysark-script-descriptions'
 import { modules as compileModules } from 'virtual:lysark-modules/compile'
 import { modules as editorModules } from 'virtual:lysark-modules/editor'
 import { useModules } from '../compiler/modules'
 import { useWidgetDescriptions } from '../compiler/widget-descriptions'
+import { useScriptDescriptions } from '../compiler/script-descriptions'
 import { viewNameProblem, type CameraView } from './camera-edit'
 import { compileForEditor, updateTargets } from './editor-compile'
 import { createHost, type HostChange } from './host'
@@ -26,7 +29,7 @@ import { createObjectHandles, type ObjectsState } from './object-handles'
 import { loadImages } from './panel-images'
 import { limitsChanged, loadModels } from './panel-models'
 import { createToolHandle } from './tool-handle'
-import { inPlaceDiffers, movesItself, robotShown } from './slide-motion'
+import { drivenJoints, inPlaceDiffers, movesItself, robotShown } from './slide-motion'
 import { toolDragOf, type ToolDrag } from './modules'
 import { EDITOR_PROTOCOL } from './panel-page.js'
 import { panelAids, type AidsState } from './panel-aids'
@@ -38,6 +41,7 @@ import {
   poseAsChanges,
   poseJointValue,
   poseAsChoices,
+  posesBesides,
   poseEdit,
   poseNameProblem,
   poseTarget,
@@ -61,10 +65,11 @@ import {
 } from './save-view'
 
 // the scenes, the engine's and the course's own, from their descriptions (docs/scene-catalogue.md), the engine's described
-// widgets (docs/widgets.md), and its modules' slide keys and widgets (docs/registries.md):
-// the compiler asks them, so they are given before any lecture text is compiled
+// widgets (docs/widgets.md), the course's scripts (docs/course-scripts.md), and its modules' slide keys and widgets
+// (docs/registries.md): the compiler asks them, so they are given before any lecture text is compiled
 useScenes(descriptions)
 useWidgetDescriptions(widgetDescriptions)
+useScriptDescriptions(scriptDescriptions)
 useModules(compileModules)
 
 /**
@@ -320,6 +325,10 @@ async function updateInPlace(files: Record<string, string>): Promise<boolean> {
     // own keys: a joint name a slide wrote may be one every JavaScript object has (constructor)
     changed.every((joint) => !!nextJoints && Object.hasOwn(nextJoints, joint) && Object.hasOwn(pose.values, joint) && nextJoints[joint] === pose.values[joint])
   if (posesSlideShown && !fromSavedPose) return false
+  // the slide shown's script started from its joints as they were (docs/course-scripts.md): one it
+  // drives that a save moved loads the panel afresh, so the script starts again from the new place
+  const driven = drivenJoints(deck.slides[i] ?? {})?.names ?? []
+  if (changed.some((joint) => driven.includes(joint))) return false
   // the slide shown runs its trajectory from the ends it had when it was entered
   if (inPlaceDiffers(fresh[i], deck.slides[i])) return false
   if (updateTargets(deck.slides, fresh) === null) return false
@@ -695,8 +704,9 @@ async function sceneActions(): Promise<void> {
     }
     items.push({ label: 'Save view as: a new view…', description: choices.exists ? `in ${choices.path}` : `creates ${choices.path}`, value: 'new' })
   }
-  const poses = engine?.current.scene && !movesItself(engine.current) ? await poseChoicesHere() : null
-  if (engine && poses) {
+  const offers = engine?.current.scene && !movesItself(engine.current) ? await poseOffersHere() : null
+  const poses = offers?.choices ?? null
+  if (engine && offers && poses) {
     const pose = poseTarget(shownFiles, engine.currentIndex)
     const posers = pose ? await posedBy(pose) : []
     items.push({
@@ -715,7 +725,9 @@ async function sceneActions(): Promise<void> {
         value: `pose:${p.name}`,
       })
     }
-    items.push({ label: 'Save pose as: a new pose…', description: poses.exists ? `in ${poses.path}` : `creates ${poses.path}`, value: 'pose-new' })
+    if (offers.newPose) {
+      items.push({ label: 'Save pose as: a new pose…', description: poses.exists ? `in ${poses.path}` : `creates ${poses.path}`, value: 'pose-new' })
+    }
   }
   items.push(
     { label: aids.state.textHidden ? 'Show the slide text' : 'Hide the slide text', description: 'H, in the panel only', value: 'aid-text' },
@@ -949,9 +961,12 @@ function showSaved(text: string): void {
 /**
  * Whether P writes this joint on the slide shown: it is away from where the
  * slide puts it (its own joints, carried ones, a pose, the scene's; every joint
- * has a default, src/engine/scene-manager.ts).
+ * has a default, src/engine/scene-manager.ts). Never one the slide's script
+ * drives (docs/course-scripts.md): the script moves it, and the build refuses a
+ * slide that sets it.
  */
 function jointMoved(slide: LysarkHandle['engine']['current'], active: NonNullable<LysarkHandle['sceneManager']['active']>, name: string): boolean {
+  if (drivenJoints(slide)?.names.includes(name)) return false
   const channel = channelNamed(active.channels, name)
   if (!channel) return false
   const target = slide.effective.joints?.[name] ?? active.defaults.joints?.[name]
@@ -990,6 +1005,8 @@ const jointPanel = createJointPanel((): PanelState => {
   if (at.state === 'loading') return { key: `${index}:loading`, joints: [], note: 'The scene is loading…' }
   const active = at.active
   const why = movesItself(slide)
+  // the joints the slide's script drives: their sliders are off, the others posable (docs/course-scripts.md)
+  const driven = why ? null : drivenJoints(slide)
   const joints = sceneJoints(slide.scene)
     .filter((j) => channelNamed(active.channels, j.name))
     .map((j) => {
@@ -1005,6 +1022,7 @@ const jointPanel = createJointPanel((): PanelState => {
           L.ensureTicking()
         },
         moved: () => jointMoved(slide, active, j.name),
+        off: driven?.names.includes(j.name) ?? false,
       }
     })
   // (text put in place changes no row: what would reloads the panel)
@@ -1012,7 +1030,9 @@ const jointPanel = createJointPanel((): PanelState => {
     key: `${index}:${slide.scene}`,
     joints,
     ...(why ? { note: `${why[0].toUpperCase()}${why.slice(1)}, so it can't be posed here.` } : {}),
-    ...(toolDrag(active) ? { tip: "Or drag the ring at the robot's tool." } : {}),
+    ...(driven ? { driven: driven.note } : {}),
+    // the ring moves every joint, so not on a slide whose script drives some (toolHandle)
+    ...(toolDrag(active) && !driven ? { tip: "Or drag the ring at the robot's tool." } : {}),
   }
 }, panelTop, (open) => toolHandle.setActive(open))
 
@@ -1054,6 +1074,8 @@ const toolHandle = createToolHandle(() => {
   const slide = L?.engine.current
   const active = L?.sceneManager.active
   if (!L || !slide?.scene || !active || L.sceneManager.busy || L.sceneManager.activeSceneId !== slide.scene || movesItself(slide)) return null
+  // the ring moves every joint the tool needs, so not where a script drives some (docs/course-scripts.md)
+  if (drivenJoints(slide)) return null
   // not under the slides' overview or the keys' card
   if (L.presenter.modalOpen) return null
   const drag = toolDrag(active)
@@ -1315,8 +1337,17 @@ async function saveNamedPose(target: PoseTarget, now: NonNullable<ReturnType<typ
 
 /** the Save pose as… choices for the slide shown; null without a scene */
 async function poseChoicesHere(): Promise<PoseAsChoices | null> {
+  return (await poseOffersHere())?.choices ?? null
+}
+
+/**
+ * the Save pose as… choices for the slide shown, and whether a new pose is one: not on a slide
+ * whose script drives joints, nor a pose that sets one (pose-edit.ts posesBesides); null without a scene
+ */
+async function poseOffersHere(): Promise<{ choices: PoseAsChoices; newPose: boolean } | null> {
   const engine = lysark()?.engine
-  return engine ? poseAsChoices(shownFiles, engine.currentIndex, posersWith(await shownMotions())) : null
+  const choices = engine ? poseAsChoices(shownFiles, engine.currentIndex, posersWith(await shownMotions())) : null
+  return engine && choices ? posesBesides(choices, drivenJoints(engine.current)?.names ?? []) : null
 }
 
 /**
@@ -1733,6 +1764,9 @@ function openChoiceDialog<C>(spec: {
 }): void {
   const rows = spec.rows
   let selected = spec.selected
+  // the row of a new one, which the name field belongs to; none on a slide whose script drives
+  // joints, where Save pose as offers no new pose (pose-edit.ts posesBesides)
+  const newRow = rows.findIndex((row) => row.choice === 'new')
   // the focus goes back where it was when the dialog closes (a joint slider, say)
   const opener = document.activeElement
   const box = document.createElement('div')
@@ -1760,7 +1794,7 @@ function openChoiceDialog<C>(spec: {
   input.spellcheck = false
   // typing a name is choosing the new one
   input.addEventListener('focus', () => {
-    if (rows[selected].choice !== 'new') select(rows.length - 1)
+    if (rows[selected].choice !== 'new') select(newRow)
   })
   input.style.cssText =
     'display:block;width:100%;box-sizing:border-box;margin-top:4px;padding:3px 6px;border-radius:4px;font:inherit;' +
@@ -1791,9 +1825,12 @@ function openChoiceDialog<C>(spec: {
     list.append(el)
     return el
   })
-  // the name field is under the list (an option's contents aren't fields to a screen reader)
-  input.setAttribute('aria-describedby', rowEls[rowEls.length - 1].id)
-  box.append(title, keys, list, input, problem)
+  // the name field is under the list (an option's contents aren't fields to a screen reader), when
+  // there is a new one to name
+  if (newRow >= 0) {
+    input.setAttribute('aria-describedby', rowEls[newRow].id)
+    box.append(title, keys, list, input, problem)
+  } else box.append(title, keys, list, problem)
   // a tap here isn't a tap on the slide (src/main.ts goes to the next slide on one)
   for (const type of ['pointerdown', 'pointerup'] as const) box.addEventListener(type, (e) => e.stopPropagation())
   document.body.append(box)
@@ -1902,8 +1939,9 @@ async function openSaveAs(): Promise<void> {
 async function openSavePoseAs(): Promise<void> {
   if (!(await afterObjectSaves('pose'))) return
   if (dialog || posePending() || saveInFlight() || !robotPose()) return
-  const choices = await poseChoicesHere()
-  if (!choices || dialog) return
+  const offers = await poseOffersHere()
+  if (!offers || dialog) return
+  const { choices, newPose } = offers
   const rows: DialogRow<SavePoseAs>[] = [
     {
       label: 'Only this slide',
@@ -1917,11 +1955,16 @@ async function openSavePoseAs(): Promise<void> {
         (p.users.length > 0 ? ` · slides ${listSlides(p.users)}` : ''),
       choice: { kind: 'pose', name: p.name } as SavePoseAs,
     })),
-    {
-      label: 'A new pose',
-      detail: (choices.exists ? `in ${choices.path}` : `in a new file, ${choices.path}`) + ', every joint',
-      choice: 'new',
-    },
+    // every joint: not on a slide whose script drives some (pose-edit.ts posesBesides)
+    ...(newPose
+      ? [
+          {
+            label: 'A new pose',
+            detail: (choices.exists ? `in ${choices.path}` : `in a new file, ${choices.path}`) + ', every joint',
+            choice: 'new' as const,
+          },
+        ]
+      : []),
   ]
   openChoiceDialog<SavePoseAs>({
     title: "Save the robot's pose",
@@ -1929,12 +1972,15 @@ async function openSavePoseAs(): Promise<void> {
     inputLabel: 'Name of the new pose',
     placeholder: 'name, such as q0',
     rows,
-    // what P doesn't do: the slide alone for a slide that names a pose, otherwise a new pose
-    selected: choices.current ? 0 : rows.length - 1,
+    // what P doesn't do: the slide alone for a slide that names a pose, otherwise a new pose; the
+    // slide alone where there is no new pose (a script's slide), not a pose others use
+    selected: choices.current || !newPose ? 0 : rows.length - 1,
     async apply(choice, name, close) {
       const now = await poseChoicesHere()
       if (!now) return close()
       if (choice === 'new') {
+        // the slide's script, which drives joints, may have come since the dialog opened
+        if (!(await poseOffersHere())?.newPose) return "this slide's script drives joints, which a new pose would set; press Esc"
         const wrong = poseNameProblem(name, now.poses.map((p) => p.name))
         if (wrong) return wrong
         close()
@@ -1998,9 +2044,11 @@ window.addEventListener('error', (e) => {
   post({ type: 'lysark:error', message: String(e.message) })
   if (e.error === null || e.error === undefined) return
   // a widget's error says whose slide it is (src/overlay/overlay.ts): one put away as the next slide
-  // comes in, or ticked as the deck enters it, is the slide's left, which the banner no longer says
+  // comes in, or ticked as the deck enters it, is the slide's left, which the banner no longer says.
+  // So does a script's (src/features/scripts.ts): one stopped as the next slide comes in
   const engine = lysark()?.engine
-  const of = e.error instanceof WidgetError && engine ? (e.error.slide === engine.current ? engine.currentIndex : -1) : undefined
+  const owned = e.error instanceof WidgetError || e.error instanceof ScriptError
+  const of = owned && engine ? (e.error.slide === engine.current ? engine.currentIndex : -1) : undefined
   runError(messageOf(e.error), 'thrown', of)
 })
 // as is a promise no one waited for that failed, such as entering a slide whose feature throws as it starts

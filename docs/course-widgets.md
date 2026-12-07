@@ -7,8 +7,7 @@ slides may write in it, which the build checks slides against. It follows a cour
 ([course-scenes.md](course-scenes.md)) in where it is, the rules the build holds it to and the
 files it may bring, and `lysark check` says what a widget leaves behind when its slide goes, as
 it says a scene's (below, "What a widget leaves"; the step's second part). Course scripts, step
-18's other half, are answered (lysark-v2.md section 8, 2026-12-04) and come after two smaller
-changes ([handover.md](handover.md), "Answered, to build").
+18's other half, came with engine v2.29.0 ([course-scripts.md](course-scripts.md)).
 
 ## Where they are
 

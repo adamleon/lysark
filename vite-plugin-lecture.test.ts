@@ -7,6 +7,7 @@ import { lecturesIn } from './scripts/lectures.mjs'
 import { useScenes } from './src/scenes/catalogue'
 import { engineScenes } from './vite-plugin-scenes'
 import { useWidgetDescriptions, widgetDescriptions } from './src/compiler/widget-descriptions'
+import { scriptDescriptions, useScriptDescriptions } from './src/compiler/script-descriptions'
 
 describe('deckModuleCode', () => {
   let lecture: string
@@ -99,6 +100,28 @@ describe('deckModuleCode', () => {
       expect(code).toContain(', widgets: { "plot": widget0 }, modules: [], described: ')
     } finally {
       useWidgetDescriptions(before)
+    }
+  })
+
+  it("carries the course's scripts its slides run, from the course's folder, with the joints each drives, and no other (docs/course-scripts.md)", () => {
+    const before = scriptDescriptions()
+    useScriptDescriptions([
+      { name: 'other', path: 'lysark/scripts/other.yaml', drives: [], params: [] },
+      { name: 'wave', path: 'lysark/scripts/wave.yaml', drives: ['joint1'], params: [] },
+    ])
+    try {
+      writeFileSync(join(lecture, 'slides.md'), '---\nscene: arm\nscript: wave\n---\n# x\n---\nscene: arm\nscript: { name: wave }\n---\n# y\n')
+      const code = deckModuleCode(ENGINE, lecture, '/course')
+      expect(code).toContain('import script0 from "/course/lysark/scripts/wave.ts"')
+      expect(code).not.toContain('other')
+      expect(code).toMatch(/\}, scripts: \{ "wave": \{ script: script0, drives: \["joint1"\] \} \}, modules: \[\], described: /)
+      // a lecture without one carries none, and its file is as it was
+      for (const without of [deck('arm', '  table:\n    box: [0.4, 0.3, 0.4]\n'), deck(null, '')]) {
+        expect(without).not.toContain('scripts')
+        expect(without).not.toContain('import script')
+      }
+    } finally {
+      useScriptDescriptions(before)
     }
   })
 

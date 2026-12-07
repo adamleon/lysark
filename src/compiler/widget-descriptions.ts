@@ -63,20 +63,7 @@ export function readWidgetDescription(path: string, text: string): WidgetDescrip
   if (!NAME.test(type)) {
     throw new Error(`${path}: a widget's type, its file's name, is lower-case letters, digits and dashes, starting with a letter`)
   }
-  const lines = new LineCounter()
-  const doc = parseDocument(text.replace(/^﻿/, ''), { lineCounter: lines })
-  const lineOf = (node: unknown): number => {
-    const range = (node as { range?: [number, number, number] } | null)?.range
-    return range ? lines.linePos(range[0]).line : 1
-  }
-  const fail = (node: unknown, message: string): never => {
-    throw new Error(`${path}, line ${lineOf(node)}: ${message}`)
-  }
-  if (doc.errors.length > 0) {
-    const error = doc.errors[0]
-    throw new Error(`${path}, line ${error.linePos?.[0].line ?? 1}: ${error.message.split('\n')[0].replace(/ at line \d+, column \d+:?$/, '')}`)
-  }
-  const root = doc.contents
+  const { root, fail } = parseDescription(path, text)
   if (!isMap(root)) return fail(root, "a widget's description is a YAML mapping with 'params'")
   let paramsNode: Node | null = null
   for (const pair of (root as YAMLMap<Node, Node>).items) {
@@ -88,20 +75,62 @@ export function readWidgetDescription(path: string, text: string): WidgetDescrip
     paramsNode = pair.value
   }
 
-  const params: WidgetParam[] = []
-  if (paramsNode && !(isScalar(paramsNode) && paramsNode.value === null)) {
-    if (!isMap(paramsNode)) fail(paramsNode, "'params' is the widget's parameters by name, each with its type: bind: { type: channel }")
-    for (const pair of (paramsNode as YAMLMap<Node, Node>).items) {
-      const name = isScalar(pair.key) ? pair.key.value : undefined
-      if (typeof name !== 'string' || !PART.test(name)) fail(pair.key, `a parameter's name is a word of letters, digits and _ (got '${String(name)}')`)
-      if (name === 'type') fail(pair.key, "'type' is the widget's type, which every widget has: a parameter can't be named so")
-      // the one name a widget's spec can't hold as its own: setting it would set the object's prototype
-      if (name === '__proto__') fail(pair.key, "a parameter can't be named '__proto__', a name JavaScript keeps for itself")
-      if (params.some((p) => p.name === name)) fail(pair.key, `the parameter '${name as string}' is named twice`)
-      params.push(readParam(name as string, pair, fail))
-    }
-  }
+  const params = readParams(paramsNode, fail, {
+    shape: "'params' is the widget's parameters by name, each with its type: bind: { type: channel }",
+    reserved: 'type',
+    why: "'type' is the widget's type, which every widget has: a parameter can't be named so",
+  })
   return { type, path, params }
+}
+
+/**
+ * A description's YAML, parsed: its root node, and `fail`, which throws `<path>, line N: …` at a
+ * node's line; a YAML error is thrown at its own line. Shared with script-descriptions.ts
+ */
+export function parseDescription(path: string, text: string): { root: unknown; fail: (node: unknown, message: string) => never } {
+  const lines = new LineCounter()
+  const doc = parseDocument(text.replace(/^﻿/, ''), { lineCounter: lines })
+  const lineOf = (node: unknown): number => {
+    const range = (node as { range?: [number, number, number] } | null)?.range
+    return range ? lines.linePos(range[0]).line : 1
+  }
+  if (doc.errors.length > 0) {
+    const error = doc.errors[0]
+    throw new Error(`${path}, line ${error.linePos?.[0].line ?? 1}: ${error.message.split('\n')[0].replace(/ at line \d+, column \d+:?$/, '')}`)
+  }
+  return {
+    root: doc.contents,
+    fail: (node, message) => {
+      throw new Error(`${path}, line ${lineOf(node)}: ${message}`)
+    },
+  }
+}
+
+/**
+ * A description's `params`, checked: each parameter's name, then its options. `reserved` is the
+ * name the spec gives the thing itself (a widget's `type`, a script's `name`), which no parameter
+ * may take; `shape` and `why` are the messages for a `params` that isn't a mapping and for a
+ * parameter given that name. Shared by the widgets' descriptions and the scripts'
+ * (script-descriptions.ts)
+ */
+export function readParams(
+  paramsNode: Node | null,
+  fail: (node: unknown, message: string) => never,
+  words: { shape: string; reserved: string; why: string },
+): WidgetParam[] {
+  const params: WidgetParam[] = []
+  if (!paramsNode || (isScalar(paramsNode) && paramsNode.value === null)) return params
+  if (!isMap(paramsNode)) fail(paramsNode, words.shape)
+  for (const pair of (paramsNode as YAMLMap<Node, Node>).items) {
+    const name = isScalar(pair.key) ? pair.key.value : undefined
+    if (typeof name !== 'string' || !PART.test(name)) fail(pair.key, `a parameter's name is a word of letters, digits and _ (got '${String(name)}')`)
+    if (name === words.reserved) fail(pair.key, words.why)
+    // the one name a spec can't hold as its own: setting it would set the object's prototype
+    if (name === '__proto__') fail(pair.key, "a parameter can't be named '__proto__', a name JavaScript keeps for itself")
+    if (params.some((p) => p.name === name)) fail(pair.key, `the parameter '${name as string}' is named twice`)
+    params.push(readParam(name as string, pair, fail))
+  }
+  return params
 }
 
 /** one parameter's options, checked */
@@ -186,7 +215,7 @@ function numberWords(param: WidgetParam): string {
 }
 
 /** what is wrong with `value` as this parameter, as the end of a message ("must be text"), or null */
-function problem(param: WidgetParam, value: unknown): string | null {
+export function problem(param: WidgetParam, value: unknown): string | null {
   switch (param.type) {
     case 'text':
       return typeof value === 'string' ? null : 'must be text'

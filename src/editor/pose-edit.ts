@@ -359,6 +359,18 @@ export interface PoseAsChoices {
 }
 
 /**
+ * What Save pose as… offers on a slide whose script drives `driven` (docs/course-scripts.md): the
+ * slide alone, as P writes only the joints moved, never a driven one (runtime.ts jointMoved); not
+ * a pose that sets a driven joint, nor a new pose, which sets every joint, as the build refuses a
+ * slide that names such a pose
+ */
+export function posesBesides(choices: PoseAsChoices, driven: readonly string[]): { choices: PoseAsChoices; newPose: boolean } {
+  if (driven.length === 0) return { choices, newPose: true }
+  const poses = choices.poses.filter((pose) => !pose.joints.some((joint) => driven.includes(joint)))
+  return { choices: { ...choices, poses }, newPose: false }
+}
+
+/**
  * The choices for slide `index` of `files['slides.md']` (the files the panel
  * shows); `users` gives the slides whose robot a pose moves (poseUsers, which
  * the runtime keeps per text). null if the slide has no scene.

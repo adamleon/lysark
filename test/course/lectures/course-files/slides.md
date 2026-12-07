@@ -86,3 +86,22 @@ widgets:
 ## The course's own widget
 
 A gauge, `lysark/widgets/gauge.ts`, shows where the cart is on its rail (docs/course-widgets.md).
+
+---
+id: sway
+scene: cart
+script: { name: sway, period: 1.5 }
+widgets:
+  - type: gauge
+    bind: x
+    range: [-0.6, 0.6]
+    label: The cart
+---
+## The course's own script
+
+A script, `lysark/scripts/sway.ts`, keeps the cart where the slide before left it…
+
+<!-- pause -->
+
+…and sways it from this step on, 0.2 m each way (docs/course-scripts.md). In the PDF it holds the
+cart still at the end of its sway.

@@ -14,6 +14,7 @@ import { layoutNamed } from './engine/layouts'
 import { createCamera } from './features/camera'
 import { createAnchoredLabels } from './features/anchored'
 import { createIdle } from './features/idle'
+import { createScripts } from './features/scripts'
 import { FrameLoop } from './engine/frame-loop'
 import { PrintClock } from './engine/print-clock'
 import type { SceneInstance } from './engine/scene-types'
@@ -127,6 +128,14 @@ for (const feature of [cameraFeature, anchoredFeature, createIdle({ printing })]
 // and their widgets (docs/features.md)
 for (const module of deck.modules ?? []) module.install({ features, widgets, world: sceneLayer.scene, wake: () => ensureTicking(), printing })
 for (const [type, build] of Object.entries(deck.widgets ?? {})) widgets.add(type as WidgetSpec['type'], build, true)
+// and last the course's scripts the slides run, which come with the deck (docs/course-scripts.md):
+// one feature, after the modules', so a script's setpoints are written after idle's. Started with
+// the slide's reveal step as it is entered, and given each new one (onReveal, below); in the PDF
+// at the slide's last step, with none after
+const scripts = createScripts({ scripts: deck.scripts ?? {}, printing, step: () => engine.step, active: () => sceneManager.active })
+features.add(scripts.feature)
+/** the frames' clock, as the features have it: the PDF export's in the print theme */
+const clock = printClock?.now ?? (() => performance.now())
 
 const engine = new SlideEngine({
   slides: deck.slides,
@@ -166,6 +175,14 @@ const engine = new SlideEngine({
   // entered without its scene, just now: say so on the slide, with why (the error
   // goes on to the console, and to the editor panel's banner)
   onSceneFailed: (_slide, error) => sceneNote.show(error),
+  // a new reveal step for the slide's script, and the frames to show what it does with it. The PDF
+  // has none: its pages show every step, and its script is started at the last
+  onReveal: printing
+    ? undefined
+    : (step) => {
+        scripts.reveal(step, clock())
+        ensureTicking()
+      },
 })
 
 // presenter niceties: overview, help, position indicator, shortcuts (§11)
@@ -374,6 +391,8 @@ document.getElementById('overlay-layer')!.appendChild(panel)
   anchorLayer,
   overlay,
   media,
+  // the course's scripts (docs/course-scripts.md): the one running, and the first that failed, which the PDF export stops on
+  scripts,
   // what each scene's description says, which lysark check compares with the scene as it runs
   described: deck.described ?? {},
   // the lecture's objects by scene (docs/scene-files.md): each is one of its scene's anchors too

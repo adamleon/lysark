@@ -9,6 +9,7 @@ import {
   newPoseSceneFile,
   poseAsChanges,
   poseAsChoices,
+  posesBesides,
   poseEdit,
   poseJointValue,
   poseTarget,
@@ -231,6 +232,16 @@ describe('save pose as (Shift+P)', () => {
     ])
     // no scene file: a new pose makes one
     expect(poseAsChoices({ 'slides.md': '---\nscene: arm\n---\n# A\n' }, 0, none)).toMatchObject({ exists: false, path: 'scenes/arm.yaml', poses: [] })
+  })
+
+  it("on a slide whose script drives joints: not a pose that sets one, nor a new pose, which sets every joint (docs/course-scripts.md)", () => {
+    const choices = poseAsChoices(files, 2, none)!
+    expect(posesBesides(choices, [])).toEqual({ choices, newPose: true })
+    const { choices: left, newPose } = posesBesides(choices, ['joint1'])
+    expect(newPose).toBe(false)
+    expect(left.poses.map((p) => p.name)).toEqual(['low'])
+    expect(left).toMatchObject({ scene: 'arm', path: 'scenes/arm.yaml', own: [] })
+    expect(posesBesides(choices, ['joint2']).choices.poses).toEqual([])
   })
 
   // the robot on slide 1 shows joint1 0, joint2 0.3, joint3 -1; joint1 moved to 0.5

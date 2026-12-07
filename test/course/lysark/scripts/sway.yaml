@@ -1,0 +1,6 @@
+# The test course's own script (sway.ts beside it, docs/course-scripts.md): the joint it drives,
+# which a slide that runs it can't set in joints:, and the settings a slide may give it.
+drives: [x]
+params:
+  amplitude: { type: number, default: 0.2, atLeast: 0, unit: m }
+  period: { type: number, default: 2, above: 0, unit: seconds }

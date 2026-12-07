@@ -667,6 +667,18 @@ export async function checkOffline(file) {
         await compareScene()
       }
       await waitForMedia(i)
+      // a course's script is given each reveal step as it changes (docs/course-scripts.md): step
+      // through a script slide's to its last, back to its first, and to its last again, so it is
+      // given every step both ways and its slide is left from its last step, as in class, and one
+      // that fails at a reveal step, or as it is stopped after one, fails the check here, not in
+      // class (the PDF never steps: its pages show every step)
+      const steps = await page.evaluate(() => (window.__lysark.engine.current.script ? window.__lysark.engine.current.fragments.length - 1 : 0))
+      for (const way of ['next', 'prev', 'next']) {
+        for (let step = 0; step < steps; step++) {
+          await page.evaluate((way) => window.__lysark.engine[way](), way)
+          await page.waitForTimeout(150)
+        }
+      }
     }
     // and back across every boundary (suspend/restore paths)
     for (let i = slideCount - 2; i >= 0; i--) {

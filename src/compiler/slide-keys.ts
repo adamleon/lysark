@@ -19,11 +19,17 @@ export interface SlideKeyContext {
   /**
    * checks a channel the value names against the slide's scene (docs/scene-catalogue.md): one
    * the scene doesn't have is an error at the line of `key` ('idle.joint_1', as lineOf takes
-   * it), naming the key it is under. A scene without a description has nothing to check against
+   * it), naming the key it is under, or `where` ("slide N's <where> names the channel …"). A
+   * scene without a description has nothing to check against
    */
-  channel(name: string, key: string): void
+  channel(name: string, key: string, where?: string): void
   /** whether the slide's scene has this channel; true for a scene without a description, as channel passes it */
   hasChannel(name: string): boolean
+  /**
+   * the joints the slide sets itself in `joints:`, by a block or a named pose (`pose`, its
+   * name); not those the slides before set, which it carries
+   */
+  ownJoints: { names: readonly string[]; pose?: string }
 }
 
 export interface SlideKey {
@@ -45,6 +51,14 @@ export interface SlideKey {
    */
   moves?(value: unknown): string
   drives?(value: unknown): string[]
+  /**
+   * For a key whose `drives` are its own while the slide runs (a script, docs/course-scripts.md),
+   * and not `moves`: the note those joints' sliders show, which are off while the others stay
+   * posable ("The script 'sway' drives x, so it can't be posed here."). `joints` are those of its
+   * `drives` the panel has sliders for, the scene's joints. Such a key starts from the joints the
+   * slides before set, so they still count in what the slide shows (robotShown)
+   */
+  drivesNote?(value: unknown, joints: readonly string[]): string
   inPlace?: string[]
 }
 

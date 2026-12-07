@@ -250,6 +250,53 @@ try {
     `the course's widget draws in the theme's accent, and custom.css gives its look (${JSON.stringify(gauge)})`,
   )
 
+  // the course's own script (lysark/scripts/sway.ts, docs/course-scripts.md), after the gauge's
+  // slide put the cart at 0.3: at the first step it keeps the cart there, from the second it
+  // sways it 0.2 each way, back at the first it rests again, and leaving the slide as it sways
+  // stops it, where the slide before puts the cart
+  await goToScene('sway')
+  /**
+   * the script running, the cart's setpoint now and 250 ms later, its playback, and whether the
+   * scripts' feature says it moves the robot on purpose (docs/features.md, "Still")
+   */
+  const cart = () =>
+    page.evaluate(async () => {
+      const L = window.__lysark
+      const x = L.sceneManager.active?.channels.x
+      const first = x?.setpoint
+      const moving = L.scripts.feature.moving()
+      await new Promise((resolve) => setTimeout(resolve, 250))
+      return { running: L.scripts.running, step: L.engine.step, setpoints: [first, x?.setpoint], playback: x?.playback ?? null, moving }
+    })
+  const rests = await cart()
+  expect(
+    rests.running === 'sway' && rests.step === 0 && rests.setpoints.every((v) => Math.abs(v - 0.3) < 1e-9),
+    `the course's script runs on its slide, and at its first step keeps the cart where the slide before put it, 0.3 (${JSON.stringify(rests)})`,
+  )
+  expect(rests.moving === true, `a script that drives joints moves the robot on purpose for its whole slide, as it rests too (${JSON.stringify(rests)})`)
+  await page.evaluate(() => window.__lysark.engine.next())
+  const sways = await cart()
+  expect(
+    sways.step === 1 && sways.setpoints[0] !== sways.setpoints[1] && sways.setpoints.every((v) => v >= 0.1 - 1e-9 && v <= 0.5 + 1e-9),
+    `at the second step it sways the cart, within 0.2 of 0.3 (${JSON.stringify(sways)})`,
+  )
+  await page.evaluate(() => window.__lysark.engine.prev())
+  const back = await cart()
+  expect(
+    back.step === 0 && back.setpoints.every((v) => Math.abs(v - 0.3) < 1e-9),
+    `back at the first step the cart rests where it began (${JSON.stringify(back)})`,
+  )
+  // to the second step again, and away as the cart sways, off 0.3
+  await page.evaluate(() => window.__lysark.engine.next())
+  await page.waitForFunction(() => Math.abs(window.__lysark.sceneManager.active.channels.x.setpoint - 0.3) > 0.02, null, { timeout: 10_000 })
+  await page.evaluate(() => window.__lysark.engine.goTo(window.__lysark.engine.currentIndex - 1, 'backward'))
+  await page.waitForFunction(() => window.__lysark.engine.current.id === 'gauge' && !window.__lysark.engine.entering, null, { timeout: 30_000 })
+  const left = await cart()
+  expect(
+    left.running === null && left.setpoints.every((v) => Math.abs(v - 0.3) < 1e-9) && left.playback === null && left.moving === false,
+    `leaving the slide as the cart sways stops the script, and the slide before puts the cart back at 0.3 (${JSON.stringify(left)})`,
+  )
+
   await goToScene('bright')
   const bright = await renderer()
   await goToScene('dim')
@@ -361,6 +408,27 @@ try {
     printedGauge === 'rgb(10, 79, 150)',
     `in the PDF the course's widget draws in the theme's print accent, #0a4f96 (got ${printedGauge})`,
   )
+  // and the course's script holds one still state in the PDF (the author's answer 5): started at its
+  // slide's last step, the cart at the end of its sway, 0.5, at rest, as the page is taken
+  await print.evaluate(() => window.__lysark.engine.next())
+  await print.waitForFunction(() => window.__lysark.engine.current.id === 'sway' && !window.__lysark.engine.entering && window.__lysark.printClock.held, null, {
+    timeout: 30_000,
+  })
+  const still = await print.evaluate(() => {
+    const L = window.__lysark
+    const x = L.sceneManager.active?.channels.x
+    return {
+      step: L.engine.step,
+      setpoint: x?.setpoint,
+      at: x?.x,
+      settled: L.motion.settled(),
+      gauge: document.querySelector('.slide-content.shown .gauge-value')?.textContent,
+    }
+  })
+  expect(
+    Math.abs(still.setpoint - 0.5) < 1e-9 && Math.abs(still.at - 0.5) < 0.005 && still.settled && still.gauge === '0.50',
+    `in the PDF the course's script holds the cart still at the end of its sway, 0.50 on the gauge (${JSON.stringify(still)})`,
+  )
 } finally {
   await browser.close()
 }
@@ -380,6 +448,12 @@ expect(code.includes('scene:cart') && code.includes('lysark/scenes/cart.yaml'), 
 // and its own widget (lysark/widgets/gauge.ts, docs/course-widgets.md): its builder, which names
 // its elements gauge-…, and its description, by its path from the course
 expect(code.includes('gauge-track') && code.includes('lysark/widgets/gauge.yaml'), "the editor runtime has the course's own widget, gauge, and its description")
+// and its own script (lysark/scripts/sway.ts, docs/course-scripts.md): its code, which says so if the
+// scene has no joint x, and its description, by its path from the course
+expect(
+  code.includes("the scene has no joint 'x'") && code.includes('lysark/scripts/sway.yaml'),
+  "the editor runtime has the course's own script, sway, and its description",
+)
 const styles = readdirSync(join(editorDir, 'assets'))
   .filter((f) => f.endsWith('.css'))
   .map((f) => readFileSync(join(editorDir, 'assets', f), 'utf8'))

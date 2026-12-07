@@ -4,8 +4,9 @@ import { basename, join } from 'node:path'
 import { compileLecture } from './src/compiler/compile-slides'
 import { sceneDescription, sceneNames } from './src/scenes/catalogue'
 import { lectureSceneFiles } from './vite-plugin-slides'
-import { moduleImports, modulesUsedBy, sceneCodePath, widgetCodePath } from './vite-plugin-scenes'
+import { moduleImports, modulesUsedBy, sceneCodePath, scriptImports, widgetCodePath } from './vite-plugin-scenes'
 import { widgetDescriptions } from './src/compiler/widget-descriptions'
+import { scriptDescriptions } from './src/compiler/script-descriptions'
 
 /**
  * Turns a lecture folder into the deck the runtime imports (lysark-v2.md §3).
@@ -136,16 +137,22 @@ export function deckModuleCode(engineRoot: string, lectureDir: string, courseRoo
   // the engine's modules the slides use (docs/features.md): robotics' only in a lecture with a
   // trajectory or one of its widgets, so another carries none of its code
   const modules = moduleImports(engineRoot, modulesUsedBy(slides))
+  // the course's scripts the slides run (docs/course-scripts.md), with the joints each drives: a
+  // lecture without one carries none
+  const run = new Set(slides.flatMap((slide) => (slide.script ? [slide.script.name] : [])))
+  const scripts = scriptImports(scriptDescriptions().filter((d) => run.has(d.name)), courseRoot)
   return [
     `import { defineDeck } from ${engine('src/engine/deck.ts')}`,
     ...imports,
     ...widgetImports,
+    ...scripts.imports,
     ...modules.imports,
     named.length > 0 ? `import slides, { ${named.join(', ')} } from ${slidesModule}` : `import slides from ${slidesModule}`,
     ...(loader ? [`import { modelLoader } from ${engine('src/scene/models.ts')}`] : []),
     `export default defineDeck({ scenes: { ${entries.join(', ')} }, slides, objects: ${JSON.stringify(placed)}` +
       `${loader ? ', models: modelLoader(models)' : ''}${hasMedia ? ', media' : ''}` +
-      `${builders.length > 0 ? `, widgets: { ${widgetEntries.join(', ')} }` : ''}, modules: [${modules.names.join(', ')}]` +
+      `${builders.length > 0 ? `, widgets: { ${widgetEntries.join(', ')} }` : ''}${run.size > 0 ? `, scripts: ${scripts.entries}` : ''}` +
+      `, modules: [${modules.names.join(', ')}]` +
       `, described: ${JSON.stringify(described)} })`,
   ].join('\n')
 }

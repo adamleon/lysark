@@ -771,7 +771,8 @@ file on the other objects.
 **Slide keys are checked too** (from v2.5.0). A misspelled key used to be ignored without a word;
 now `camrea:` stops the build: `slides.md, line 9: slide 3 has the key 'camrea', which a slide
 doesn't have. Did you mean 'camera'?` A slide's keys are `id`, `scene`, `layout`, `joints`,
-`camera`, `widgets`, `anchored`, `idle` and `trajectory`. Both existing lectures use only these.
+`camera`, `widgets`, `anchored`, `idle`, `script` (from v2.29.0, [course-scripts.md](course-scripts.md))
+and `trajectory`. Both existing lectures use only these.
 
 ### Anchor names are checked too
 

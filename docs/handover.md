@@ -1013,7 +1013,101 @@ Released as engine v2.28.0 (2026-12-05), on the author's "Tag and push as you fe
 as `lysark/api`'s types are unchanged and only their comments say what the print theme does now
 (api.md). Every lecture's file changes, in what it does in the print theme only: the classroom
 deck is as before. The extension stays 0.4.4. AIS2105 can move to it without a change of its own,
-and its PDFs are then the same in every export.
+and its PDFs are then the same in every export. Engine CI passed on the release commit 585ad8c
+(run 47516637966).
+
+**Course scripts, the first part (2026-12-07)**, the last built of the author's answers given
+after engine v2.25.0 (lysark-v2.md section 8, the six answers): a course's script is
+`lysark/scripts/<name>.ts` with `<name>.yaml` beside it, and a slide runs one with `script:`
+([course-scripts.md](course-scripts.md)). The description says the joints the script drives and
+the settings a slide may give it, read as a widget's (`src/compiler/script-descriptions.ts`); the
+build checks the slide against it, and refuses one that sets a driven joint in `joints:`. One
+engine feature, `scripts` (`src/features/scripts.ts`), added after the modules', runs the
+slide's script: it starts it with its settings, its reveal step and `printing`, hands it each
+reveal step (the slide engine's new `onReveal`, said only when the step changed) and each frame,
+and stops it as the slide is left. A lecture's file carries only the scripts its slides run; the
+VS Code panel has every one, turns the driven joints' sliders off with a note, and leaves them
+out of P and Save pose as. The test course's `sway` (on `course-files`' last slide) is checked on
+screen at each step, in the PDF and in the panel's runtime (`scripts/check-test-course.mjs`), and
+the failing course's `faulty` fails at each call (`scripts/check-failed-script.mjs`, a new
+engine CI step).
+Where it goes past the six answers, or differs from how I put them, mine:
+- A script's default export is a `Script` (`start`, `reveal`, `frame`, `stop`, each optional),
+  run by the one feature, not a feature of its own as I first put it: a feature is installed
+  once for the whole deck, while a script runs on its slide only and needs what a feature's
+  `start` doesn't have (its settings, the reveal step, `printing`); and `moving()` is the engine's
+  to say from `drives` (answer 4). Nothing needs `afterMotion`, `afterRender` or `settling` in a
+  script yet; adding one later is a minor tag.
+- Answer 4 as I put it said `moving()` keeps the camera following an anchor. Since engine v2.22.0
+  it does the opposite: with `moving()` true the camera follows an anchor for 2 s at most, then
+  hands the view back, and the labels show once it has arrived (features.md). Built as the
+  answer says, `moving()` true while a script that drives joints runs, so it does what idle's
+  does: the view comes to rest, and the labels show.
+- `moving()` holds for the script's whole slide, read from `drives`, not from what the script
+  does in a frame; never in the PDF.
+- The engine keeps the scene's setpoints and gains as they are before a script's `stop()`, and
+  puts them back after it, since the next slide's are set by then; and it ends every playback on
+  the scene's joints, which nothing else clears and a scene keeps when it is put away. A failed
+  script gets the same.
+- A slide that names a pose setting a driven joint is refused as `joints:` is. Every pose the
+  panel saves sets every joint, so a script's slide can't name one; the message says to name it
+  on the slide before.
+- The panel: P never writes a driven joint, Save pose as offers no pose that sets one and no new
+  pose, and the tool's ring is off on a script's slide (it moves every joint the tool needs).
+- `reveal` doesn't come as the slide is entered (`start` has the step: 0 forward, the last
+  backward), nor in the PDF, where `start` gets the last step. `reveal` and `frame` go to the
+  script only while its scene is the one shown.
+- A failure is also: a call that gives back a promise, a hook that is `async` or a generator, and
+  a default export that isn't an object of functions, each before any of it is called. TypeScript
+  lets an `async` hook through (a promise fits `void`). The first error is kept; one from the
+  `stop()` that follows a failure is added to it.
+- `lysark check` steps through each reveal step of a script's slide and back one, so a script
+  that fails at a step fails the check; `lysark pdf` names a script's error and a widget's in the
+  slides' order when both came before one picture.
+- A setting can't be called `name`, which is the script's in `script:`; and a script gets a copy
+  of the slide's settings, so one that changes them can't change the slide.
+Not built, proposals (course-scripts.md, "Not yet"): refusing `idle:`, a slider widget bound to
+a driven joint and a `trajectory:` that moves one, which fight the script as `joints:` does; and
+scripts of the engine's own, a folder merged as widgets' is. Until the second part, `lysark
+check` names what a script's code leaves behind on the scenes' line, not the script's.
+Its review: five readers (the runner, the build, the panel, the checks and the export, the docs),
+each finding then checked by one trying to refute it. All twelve findings stood, and each is
+fixed:
+- the runner read a script's hooks, and looked at what a hook gave back, outside its guard: a
+  hook that is a getter that throws (a class's, a Proxy's) escaped the slide's entry, so the slide
+  never came in. It now reads the four once, as the script is started, under the guard, and calls
+  them on the script; a `then` that throws is the script's failure;
+- the panel: a save on a slide before that moves a joint a script drives wasn't counted among the
+  slides that change with it, though the script starts from it (`robotShown` left a script's
+  joints out, as it does a trajectory's); a channel a script drives that isn't a joint
+  (agilus-duo's ghost joints) withheld the new pose and showed a note for a slider that isn't
+  there; Save pose as on a script's slide started on an existing pose, with a name field no row
+  was for; a pose carried onto the script's slide shown was put in place under the script, which
+  went on from the old one (it now loads the panel afresh); and a driven joint's tooltip was
+  wiped as soon as it was set;
+- `lysark check` stepped a script's slide back only once, and left it before its last step: it
+  now steps to the last, back to the first, and to the last again;
+- check-test-course left the sway slide with the cart at rest, where nothing it read could fail:
+  it now leaves as the cart sways, and reads `moving()`;
+- the docs said a script's setpoint wins over a trajectory's (a trajectory plays its joints back),
+  that every setting is required or has a default, that every call gets `now` (`stop()` gets
+  nothing), and that every failure is tested (a `stop()` that gives back a promise and a generator
+  hook weren't; they are now).
+The panel's three fixes in runtime.ts and joint-panel.ts have no unit test. I checked them in the
+real panel, with a one-off copy of check-editor's harness booted on the test course's lecture,
+against the editor runtime built before the fixes (the tooltip, the name field and the in-place
+update each failed) and after (all passed). A proposal: check-editor runs on the demo only, which
+has no script; its harness as a module of its own would let a check of the panel run on the test
+course too, its script slide among it.
+Mutants: 37, of the runner, the reveal step, the key and the panel's driven joints, each caught by
+a unit test; one (the step's clamp) only once a test for it was added.
+Gate: every unit test (1010), the type checks and the API types; the demo and Baneplanlegging
+built, `lysark check`ed and exported twice the same; every test-course lecture built and checked
+with the engine packed and installed, with check-trajectories, check-looks and check-test-course,
+and exported twice the same; check-editor (Chromium), check-failed-scene, check-failed-widget,
+check-failed-script, check-left-behind, `lysark dev` for the demo and course-files, the course
+type check (4 files); and the demo's PDF, exported from v2.28.0's lecture file and from this
+one, the same file, so a lecture without a script exports as before.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -1664,7 +1758,8 @@ Answered, to build (the author, 2026-12-04: "yes to all six, and yes to the pdf 
 and 2048 px limit"; lysark-v2.md section 8). The order, mine: the smaller ones first, each landed
 on its own, then course scripts, whose answer 5 leans on the PDF's clock. Built (above): `lysark
 pdf` stopping on a widget's error, the 2048-a-side limit read only for the images three draws, and
-the PDF's own clock; course scripts are next.
+the PDF's own clock, and course scripts' first part; their second part, `lysark check` naming what
+a script leaves behind, is next.
 - From step 18: course scripts, step 18's other half, with each question answered as I'd
   pick it. How I'd build them: a script is `lysark/scripts/<name>.ts`, whose default export is a feature
   on the hook the camera, the labels, `idle:` and robotics' trajectories use (it starts as its
@@ -2010,8 +2105,9 @@ released as engine v2.24.0 (2026-12-04); its second part, `lysark check` saying 
 left behind, as engine v2.25.0 the same day. The author answered the questions course scripts
 waited for, and three smaller proposals, the same day (lysark-v2.md section 8): `lysark pdf`
 stopping on a widget's error is built and released as engine v2.26.0, the 2048-a-side limit
-read only for the images three draws as engine v2.27.0, and the PDF's own clock as engine
-v2.28.0; next are course scripts (above, "Answered, to build"). A media limit above 100 MB waits
+read only for the images three draws as engine v2.27.0, the PDF's own clock as engine v2.28.0,
+and course scripts' first part ([course-scripts.md](course-scripts.md)) as engine v2.29.0; next is
+their second part, `lysark check` naming what a script leaves behind. A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of

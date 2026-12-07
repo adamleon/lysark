@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { readScriptDescriptions, scriptDescriptions, useScriptDescriptions } from '../compiler/script-descriptions'
 import { compileLecture } from '../compiler/compile-slides'
 import { useModules, usedModules } from '../compiler/modules'
 import type { SlideKey } from '../compiler/slide-keys'
 import { updateTargets } from './editor-compile'
 import { motionOf } from './pose-edit'
-import { inPlaceDiffers, movesItself, robotShown } from './slide-motion'
+import { drivenJoints, inPlaceDiffers, movesItself, robotShown } from './slide-motion'
 
 /** the modules' keys the tests start with (src/test-setup.ts): robotics' trajectory */
 const modules = usedModules()
@@ -45,21 +46,62 @@ describe("the editor's questions to the slide keys", () => {
           ['b', 2],
           ['c', 3],
         ],
+        // the engine's script: (none here), then robotics' trajectory:
+        null,
         slide.trajectory,
       ]),
     )
-    expect(robotShown({ effective: {} }, { a: 1 })).toBe(JSON.stringify([[['a', 1]], null]))
-    expect(motionOf(slide)).toBe(JSON.stringify([{ a: 1, b: 2 }, slide.trajectory]))
+    expect(robotShown({ effective: {} }, { a: 1 })).toBe(JSON.stringify([[['a', 1]], null, null]))
+    expect(motionOf(slide)).toBe(JSON.stringify([{ a: 1, b: 2 }, null, slide.trajectory]))
   })
 
   it("ask a module's keys as they ask the engine's and robotics'", () => {
     useModules([modules, { name: 'sweeper', slideKeys: [sweep] }])
     const slide = { effective: { joints: { a: 1, b: 2 } }, sweep: { at: { b: 0 }, speed: 1 } }
     expect(movesItself(slide)).toBe('this slide sweeps the robot')
-    expect(robotShown(slide, {})).toBe(JSON.stringify([[['a', 1]], null, slide.sweep]))
-    expect(motionOf(slide)).toBe(JSON.stringify([{ a: 1, b: 2 }, null, slide.sweep]))
+    expect(robotShown(slide, {})).toBe(JSON.stringify([[['a', 1]], null, null, slide.sweep]))
+    expect(motionOf(slide)).toBe(JSON.stringify([{ a: 1, b: 2 }, null, null, slide.sweep]))
     expect(inPlaceDiffers(slide, { ...slide, sweep: { at: { b: 1 }, speed: 1 } })).toBe(true)
     expect(inPlaceDiffers(slide, { ...slide })).toBe(false)
+  })
+
+  it("name the joints a course's script drives, whose sliders alone are off, with their note (docs/course-scripts.md)", () => {
+    const before = scriptDescriptions()
+    useScriptDescriptions(readScriptDescriptions({ 'lysark/scripts/wave.yaml': 'drives: [joint1, joint2]\n', 'lysark/scripts/still.yaml': '' }))
+    try {
+      const [wave, still, plain] = slides('---\nscene: arm\nscript: wave\n---\n# A\n---\nscene: arm\nscript: still\n---\n# B\n---\nscene: arm\n---\n# C\n')
+      expect(drivenJoints(wave)).toEqual({ names: ['joint1', 'joint2'], note: "The script 'wave' drives joint1 and joint2, so they can't be posed here." })
+      // the rest of the panel stays: a script's slide moves the robot, but not itself as a whole
+      expect(movesItself(wave)).toBeNull()
+      // a script that drives no joint leaves every slider on
+      expect(drivenJoints(still)).toBeNull()
+      expect(drivenJoints(plain)).toBeNull()
+      // what the slide shows counts the script, and the joints it drives: it starts from where the
+      // slides before put them, so a save that moves one changes the slide
+      expect(robotShown(wave, { joint1: 0.1, joint3: 0 })).toBe(JSON.stringify([[['joint1', 0.1], ['joint3', 0]], wave.script, null]))
+      expect(motionOf(wave)).toBe(JSON.stringify([{}, wave.script, null]))
+      const carried = (at: number) => slides(`---\nscene: arm\njoints: { joint1: ${at} }\n---\n# A\n---\nscene: arm\nscript: wave\n---\n# B\n`)[1]
+      expect(robotShown(carried(0.2), {})).not.toBe(robotShown(carried(0.1), {}))
+    } finally {
+      useScriptDescriptions(before)
+    }
+  })
+
+  it("leave a channel a script drives that isn't a joint to it, with no slider off and no pose withheld", () => {
+    const before = scriptDescriptions()
+    useScriptDescriptions(
+      readScriptDescriptions({
+        'lysark/scripts/ghost.yaml': 'drives: [ghost_joint_1]\n',
+        'lysark/scripts/both.yaml': 'drives: [ghost_joint_1, joint_2]\n',
+      }),
+    )
+    try {
+      const [ghost, both] = slides('---\nscene: agilus-duo\nscript: ghost\n---\n# A\n---\nscene: agilus-duo\nscript: both\n---\n# B\n')
+      expect(drivenJoints(ghost)).toBeNull()
+      expect(drivenJoints(both)).toEqual({ names: ['joint_2'], note: "The script 'both' drives joint_2, so it can't be posed here." })
+    } finally {
+      useScriptDescriptions(before)
+    }
   })
 
   it("let the panel put in place only the parts of a key's value it says may change", () => {
