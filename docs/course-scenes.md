@@ -293,7 +293,10 @@ be what it was before the first scene, but for three.js's own lighting table (a 
 own counts, which the check compared before, know only the geometries and textures it made for
 materials: an instanced mesh's buffers, or the point light's shadow depth, left behind showed only
 in the new count. The check says what is left: "WebGL objects left behind by the scenes, of every
-kind: 2 buffers — something a scene made is still on the GPU, which the sweep did not free".
+kind: 2 buffers — something a scene made is still on the GPU, which the sweep did not free". In a
+lecture with a widget or a course's script, a failing GPU line ends saying one may have left it, as
+the scenes' lines do (below): GPU memory isn't tied to anyone's code ([course-widgets.md](course-widgets.md),
+[course-scripts.md](course-scripts.md), "What a script leaves").
 
 What isn't in the scene's graph, the sweep can't find: a render target a scene keeps for a picture
 of its own, say. The check fails on it, unless the scene frees it itself as the deck leaves it
@@ -324,10 +327,11 @@ as the first slide started:
   its body or the stage's layers, and no object in the 3D world. The check says "Left on the page
   by the scenes: 1 listener: window keydown — …".
 
-What a slide's widget's code was seen to start or put there is said on a line of the widget's
-instead ([course-widgets.md](course-widgets.md), "What a widget leaves"); the rest is said as the
-scenes', and, in a lecture with a widget, as maybe a widget's, from code the check couldn't tie
-to it.
+What a slide's widget's or course script's code was seen to start or put there is said on a line
+of its own instead ([course-widgets.md](course-widgets.md), "What a widget leaves";
+[course-scripts.md](course-scripts.md), "What a script leaves"); the rest is said as the scenes',
+and, in a lecture with a widget or a script, as maybe one's, from code the check couldn't tie to
+it.
 
 And on any slide, no canvas with text drawn in it (`fillText`, `strokeText`) may become a WebGL
 texture: text is never drawn in the 3D scene (lysark-design.md §4.2); it goes on the slide, or in
@@ -430,11 +434,12 @@ Engine CI's test course for failures has a lecture for each of the three, each w
 that fails only that: `spinner` keeps a frame loop, an interval and a timeout that sets itself
 again every 5 s running (`left-running`); `litter` leaves a window listener, a document
 `onvisibilitychange`, an element in the body, a style in the head and an object in the 3D world
-(`left-on-page`, whose scene's slide also has a widget that puts away what it starts: the check
-gives the widget no line, and the verdict ends saying a widget may have left it); `signboard`
-draws text into a texture (`left-text`). And a fourth, `fan` (`left-nothing`), which the check
-passes, with a widget that puts away what it starts; and a widget's (`left-by-widget`,
-course-widgets.md). `scripts/check-left-behind.mjs` builds each and requires the check to fail
+(`left-on-page`, whose scene's slide also has a widget and a script that put away what they
+start: the check gives neither a line, and the verdict ends saying a widget or a script may have
+left it); `signboard` draws text into a texture (`left-text`). And a fourth, `fan`
+(`left-nothing`), which the check passes, with a widget and a script that put away what they
+start; and a widget's (`left-by-widget`, course-widgets.md) and a script's (`left-by-script`,
+course-scripts.md). `scripts/check-left-behind.mjs` builds each and requires the check to fail
 the first three on their own line alone, naming each thing, to pass the fan, and every other line
 of each to pass. That line is then the one problem the check gives, which
 `lysark site` leads its failure with, so the course's run names what the scene left rather than

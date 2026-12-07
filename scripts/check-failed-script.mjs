@@ -2,9 +2,9 @@
 //
 // Engine CI's check of a course script that fails (docs/course-scripts.md, "A script that
 // fails"; the author's answer 6, 2026-12-04). It copies the fixture course test/failing-course,
-// whose script `faulty` throws where its slide says, builds its lectures failed-script and
-// failed-script-last with this checkout, opens the file in Chromium as a student does, and
-// requires:
+// whose script `faulty` throws where its slide says, builds its lectures failed-script,
+// failed-script-last and failed-script-at-first with this checkout, opens the file in Chromium as
+// a student does, and requires:
 //
 // - each slide shown with its text, and the deck going on past a script that fails as its slide
 //   goes, one that fails in a frame, one that fails at a reveal step, and one that fails as it
@@ -12,7 +12,9 @@
 //   one is, naming the script;
 // - the deck keeping the first script error, with its slide (scripts.failure), and not a later one;
 // - lysark check failing the lecture, naming the script that fails at a reveal step, which only
-//   stepping finds (the PDF never steps);
+//   stepping finds (the PDF never steps); and failing failed-script-at-first, whose script fails
+//   only as its slide, the lecture's last, is left from its first reveal step, as ← leaves it in
+//   class, which the check's pass back over the lecture never enters;
 // - lysark pdf stopping on the first, naming the script's slide, and writing no PDF: for a script
 //   that failed as it was stopped, the slide before the one being made; and in failed-script-last,
 //   a script that fails in a frame of the last slide, which the export finds after its picture.
@@ -33,6 +35,7 @@ const STOP = said('as it was stopped', 'stop')
 const FRAME = said('in a frame', 'frame')
 const REVEAL = said('at a reveal step', 'reveal')
 const START = said('as it was started', 'start')
+const STOP_AT_FIRST = said('as it was stopped', 'stop-at-first')
 
 const problems = []
 const expect = (ok, what) => {
@@ -47,10 +50,12 @@ const expect = (ok, what) => {
 const course = mkdtempSync(join(tmpdir(), 'lysark-failing-'))
 const file = join(course, 'dist', 'failed-script.html')
 const last = join(course, 'dist', 'failed-script-last.html')
+const atFirst = join(course, 'dist', 'failed-script-at-first.html')
 try {
   cpSync(join(ENGINE, 'test', 'failing-course'), course, { recursive: true })
   await buildLecture(resolveLecture('failed-script', course), file, { quiet: true })
   await buildLecture(resolveLecture('failed-script-last', course), last, { quiet: true })
+  await buildLecture(resolveLecture('failed-script-at-first', course), atFirst, { quiet: true })
 
   const browser = await launchChromium()
   try {
@@ -170,6 +175,11 @@ try {
   expect(
     !report.ok && report.lines.some((line) => line.includes(`pageerror: ${REVEAL}`)),
     `lysark check fails the lecture, naming the script that fails at a reveal step (${report.lines.filter((l) => l.includes('pageerror')).join('; ')})`,
+  )
+  const atFirstReport = await checkOffline(atFirst)
+  expect(
+    !atFirstReport.ok && atFirstReport.problems.includes(`pageerror: ${STOP_AT_FIRST}`),
+    `and the one whose script fails only as the last slide is left from its first step (${JSON.stringify(atFirstReport.problems)})`,
   )
   const pdf = await exportPdf(file, join(course, 'failed-script.pdf')).then(
     () => 'made',

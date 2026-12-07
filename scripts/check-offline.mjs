@@ -79,26 +79,101 @@ function glObjects(counts) {
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 /**
+ * Whose code the check follows (watchPage): a widget's, by its type, and a course's script's, by
+ * "script <name>". A widget's type and a script's name are lower-case letters, digits and dashes
+ * (src/compiler/widget-descriptions.ts, src/compiler/script-descriptions.ts), so a script's key is
+ * never a widget's, and a widget and a script of one name are two
+ */
+const SCRIPT = 'script '
+const isScript = (owner) => owner.startsWith(SCRIPT)
+
+/**
+ * What a failing line about the scenes adds when the lecture ran a widget's code or a script's
+ * (`built`, the widgets' types built; `started`, the scripts' names started): one may have left
+ * it, from code the check couldn't tie to it, or in GPU memory, which the check can't tie to
+ * anyone's (docs/course-widgets.md, "What a widget leaves"; docs/course-scripts.md, "What a script
+ * leaves")
+ */
+export function orOwnerTail(built = [], started = []) {
+  const widgets = built.length > 0
+  const scripts = started.length > 0
+  if (!widgets && !scripts) return ''
+  const who = widgets && scripts ? 'a widget or a script' : widgets ? 'a widget' : 'a script'
+  const docs = [...(widgets ? ['docs/course-widgets.md, "What a widget leaves"'] : []), ...(scripts ? ['docs/course-scripts.md, "What a script leaves"'] : [])]
+  return `; if no scene did, ${who} did, from code the check couldn't tie to it (${docs.join('; ')})`
+}
+
+/**
+ * What three.js and WebGL hold on the lecture's last slide without a scene (`slide`, from 0), once
+ * every scene has been shown and put away, against before the first scene (`start`, as
+ * recordGpuAtStart noted it; `now`; `lut`, 1 if three.js's own lighting table is on the GPU since),
+ * as lysark check says it (docs/course-scenes.md, "Freed and counted"). `ran` is what of a widget's
+ * and a script's code the lecture ran: the widgets' types built and the scripts' names started
+ * (watchPage). A failing line ends saying one may have left it (orOwnerTail): GPU memory isn't tied
+ * to anyone's code, and a widget or a script may have left it, an object it put in the 3D world, or
+ * one it made and never freed. Exported for scripts/check-left-behind.mjs, which tests the lines'
+ * wording.
+ */
+export function whatGpuHolds(slide, start, now, lut, ran = {}) {
+  const tail = orOwnerTail(ran.built, ran.started)
+  // the shader programs a scene left: those now that weren't there before the first scene. The
+  // shadow map's own materials are freed before each sweep too (src/scene/shadow-depths.ts), and
+  // their programs with them
+  const programsLeft = [...now.programs]
+  for (const type of start?.programs ?? []) {
+    const at = programsLeft.indexOf(type)
+    if (at >= 0) programsLeft.splice(at, 1)
+  }
+  const memorySame = start !== undefined && now.geometries === start.geometries && now.textures === start.textures + lut
+  const was = start ? `${start.geometries} geometries, ${start.textures} textures, ${start.programs.length} shader programs` : 'not recorded'
+  // the WebGL objects alive now that weren't before the first scene, of each kind, but for
+  // three.js's own lighting table, which the line above names
+  const allowed = { textures: lut }
+  const glLeft = Object.fromEntries(
+    Object.entries(now.gl ?? {}).map(([kind, n]) => [kind, Math.max(0, n - (start?.gl?.[kind] ?? 0) - (allowed[kind] ?? 0))]),
+  )
+  const glSame = start?.gl !== undefined && now.gl !== undefined && Object.values(glLeft).every((n) => n === 0)
+  const memoryLeft = !memorySame || programsLeft.length > 0
+  const memory =
+    `GPU memory on slide ${slide + 1} (no scene), after every scene: ${now.geometries} geometries, ${now.textures} textures, ` +
+    `${now.programs.length} shader programs (before the first scene: ${was}` +
+    `${lut ? "; three.js's own lighting table since: 1 texture" : ''})` +
+    `${memorySame ? '' : ' — a scene left GPU memory behind'}` +
+    `${programsLeft.length ? ` — scenes left shader programs behind: ${programsLeft.join(', ')}` : ''}` +
+    `${memoryLeft ? tail : ''}`
+  const objects =
+    now.gl === undefined
+      ? 'WebGL objects: not counted (the page made no WebGL context the check could see)'
+      : `WebGL objects left behind by the scenes, of every kind: ${glObjects(glLeft)}` +
+        `${glSame ? '' : ` — something a scene made is still on the GPU, which the sweep (src/scene/dispose.ts) did not free (docs/course-scenes.md, "Freed and counted")${tail}`}`
+  return {
+    lines: [memory, objects],
+    problems: [...(memoryLeft ? [memory] : []), ...(glSame ? [] : [objects])],
+  }
+}
+
+/**
  * What was left on the lecture's last slide without a scene (`slide`, from 0), as lysark check
- * says it: the scenes' two lines, then a line for each widget whose code was seen to leave
- * something (docs/course-widgets.md, "What a widget leaves"). `now` is what checkOffline reads of
- * the page (watchPage), each thing with the widget whose it is, or null; `before` is the page a
- * second earlier, for what ran in that second. Exported for scripts/check-left-behind.mjs, which
- * tests the lines' wording in cases its lectures don't have.
+ * says it: the scenes' two lines, then a line for each widget, and then each script, whose code
+ * was seen to leave something (docs/course-widgets.md, "What a widget leaves"; docs/course-scripts.md,
+ * "What a script leaves"). `now` is what checkOffline reads of the page (watchPage), each thing
+ * with the widget or script whose it is (its key, above), or null; `before` is the page a second
+ * earlier, for what ran in that second. Exported for scripts/check-left-behind.mjs, which tests
+ * the lines' wording in cases its lectures don't have.
  */
 export function whatWasLeft(slide, before, now) {
   const left = { lines: [], problems: [] }
-  // what ran in the second of each widget's, and of no widget's: the scenes'
-  const ranIn = (type, what) => (now.ranBy[type]?.[what] ?? 0) - (before.ranBy[type]?.[what] ?? 0)
-  const ranOfWidgets = (what) => Object.keys(now.ranBy).reduce((n, type) => n + ranIn(type, what), 0)
-  /** what the code of the widget of `type` left, or no widget's (null) */
-  const of = (type) => {
-    const said = (list) => list.filter((x) => x.by === type).map((x) => x.said)
+  // what ran in the second of each widget's and script's, and of no one's: the scenes'
+  const ranIn = (owner, what) => (now.ranBy[owner]?.[what] ?? 0) - (before.ranBy[owner]?.[what] ?? 0)
+  const ranOfOwners = (what) => Object.keys(now.ranBy).reduce((n, owner) => n + ranIn(owner, what), 0)
+  /** what the code of a widget or a script (its key) left, or no one's (null) */
+  const of = (owner) => {
+    const said = (list) => list.filter((x) => x.by === owner).map((x) => x.said)
     return {
-      intervals: now.intervals.filter((by) => by === type).length,
-      waiting: now.waiting.filter((by) => by === type).length,
-      frames: type === null ? now.frames - before.frames - ranOfWidgets('frames') : ranIn(type, 'frames'),
-      timers: type === null ? now.timers - before.timers - ranOfWidgets('timers') : ranIn(type, 'timers'),
+      intervals: now.intervals.filter((by) => by === owner).length,
+      waiting: now.waiting.filter((by) => by === owner).length,
+      frames: owner === null ? now.frames - before.frames - ranOfOwners('frames') : ranIn(owner, 'frames'),
+      timers: owner === null ? now.timers - before.timers - ranOfOwners('timers') : ranIn(owner, 'timers'),
       listeners: said(now.listeners),
       elements: said(now.elements),
       world: said(now.world),
@@ -121,10 +196,10 @@ export function whatWasLeft(slide, before, now) {
     now.ticking ? " (the engine's frame loop hasn't stopped)" : " (a frame loop of a scene's own: the engine's has stopped)",
   )
   const leftOn = onPageOf(scenes)
-  // what no widget's code was seen to start or add, a widget's may have all the same, where the
-  // check doesn't follow it (docs/course-widgets.md, "What a widget leaves")
-  const orWidget =
-    now.built.length > 0 ? `; if no scene did, a widget did, from code the check couldn't tie to it (docs/course-widgets.md, "What a widget leaves")` : ''
+  // what no widget's or script's code was seen to start or add, one's may have all the same, where
+  // the check doesn't follow it (docs/course-widgets.md, "What a widget leaves"; docs/course-scripts.md,
+  // "What a script leaves")
+  const orWidget = orOwnerTail(now.built, now.started)
   const stillRunning =
     `Still running on slide ${slide + 1} (no scene), after every scene: ${running.join(', ') || 'nothing'}` +
     (running.length > 0
@@ -139,20 +214,23 @@ export function whatWasLeft(slide, before, now) {
   left.lines.push(stillRunning, leftOnPage)
   if (running.length > 0) left.problems.push(stillRunning)
   if (!now.recorded || leftOn.length > 0) left.problems.push(leftOnPage)
-  // and a line for each widget whose code was seen to leave something, after the scenes'
-  const widgets = new Set([
+  // and a line for each widget, then each script, whose code was seen to leave something, after the scenes'
+  const owners = new Set([
     ...now.intervals,
     ...now.waiting,
-    ...Object.keys(now.ranBy).filter((type) => ranIn(type, 'frames') + ranIn(type, 'timers') > 0),
+    ...Object.keys(now.ranBy).filter((owner) => ranIn(owner, 'frames') + ranIn(owner, 'timers') > 0),
     ...[...now.listeners, ...now.elements, ...now.world].map((x) => x.by),
   ])
-  widgets.delete(null)
-  for (const type of [...widgets].sort()) {
-    const widget = of(type)
-    const said = [runningOf(widget, '').join(', '), ...onPageOf(widget)].filter((s) => s.length > 0).join('; ')
-    const line =
-      `Left behind by the widget '${type}': ${said} — a widget stops what it starts, and takes away what it puts outside its ` +
-      `element, in its dispose(), which the engine calls each time its slide goes (docs/course-widgets.md, "What a widget leaves")`
+  owners.delete(null)
+  const sorted = [...owners].sort((a, b) => Number(isScript(a)) - Number(isScript(b)) || (a < b ? -1 : a > b ? 1 : 0))
+  for (const owner of sorted) {
+    const what = of(owner)
+    const said = [runningOf(what, '').join(', '), ...onPageOf(what)].filter((s) => s.length > 0).join('; ')
+    const line = isScript(owner)
+      ? `Left behind by the script '${owner.slice(SCRIPT.length)}': ${said} — a script stops what it starts, and takes away what it ` +
+        `puts on the page, in its stop(), which the engine calls each time its slide is left (docs/course-scripts.md, "What a script leaves")`
+      : `Left behind by the widget '${owner}': ${said} — a widget stops what it starts, and takes away what it puts outside its ` +
+        `element, in its dispose(), which the engine calls each time its slide goes (docs/course-widgets.md, "What a widget leaves")`
     left.lines.push(line)
     left.problems.push(line)
   }
@@ -172,9 +250,10 @@ export function whatWasLeft(slide, before, now) {
  * the 3D world's objects; recordGpuAtStart notes it as the first slide starts.
  * And whose they are: what a widget's own code started or added, a course's
  * widget's as much as the engine's (docs/course-widgets.md, "What a widget
- * leaves"), is said as that widget's (`by`, below). Exported, with
- * recordGpuAtStart, for scripts/check-left-behind.mjs, which tests whose code
- * runs in a page of its own.
+ * leaves"), is said as that widget's (`by`, below), and what a course's
+ * script's did as that script's (docs/course-scripts.md, "What a script
+ * leaves"). Exported, with recordGpuAtStart, for scripts/check-left-behind.mjs,
+ * which tests whose code runs in a page of its own.
  */
 export function watchPage() {
   const ran = { frames: 0, timers: 0 }
@@ -196,17 +275,22 @@ export function watchPage() {
   const textures = []
   /** the types of the widgets built */
   const built = new Set()
+  /** the names of the scripts started */
+  const started = new Set()
 
   // Whose code runs: a widget's, while its builder, onFrame or dispose() runs (__lysarkWatchWidgets,
-  // below), and while what that code set to run later runs, a timer's or a frame callback's, and
-  // what those set in turn; no one's otherwise, which is said as the scenes' code. What starts then,
-  // a timer, a frame callback, a listener on the window or the document, is that widget's, and so is
-  // what is put on the page then, the first time it is there: an element in the head, the body or
-  // the stage, a handler set as a property, an object in the 3D world. What a widget's code only puts
-  // back, a scene's handler it had set its own in place of, stays whose it was. `ticking` is whether
-  // the engine's frame loop ran as the code started (requestAnimationFrame, below). Code of a
-  // widget's run from anywhere else isn't followed: its listener when its event comes, an
-  // observer's or a promise's callback (docs/course-widgets.md, "What a widget leaves")
+  // below), and a script's, while the engine starts it, gives it a reveal step or a frame, or stops
+  // it (__lysarkWatchScripts, below), and while what that code set to run later runs, a timer's or a
+  // frame callback's, and what those set in turn; no one's otherwise, which is said as the scenes'
+  // code. What starts then, a timer, a frame callback, a listener on the window or the document, is
+  // that widget's or script's, and so is what is put on the page then, the first time it is there:
+  // an element in the head, the body or the stage, a handler set as a property, an object in the 3D
+  // world. What its code only puts back, a scene's handler it had set its own in place of, stays
+  // whose it was. `type` is the widget's type or the script's key (whatWasLeft); `ticking` is
+  // whether the engine's frame loop ran as the code started (requestAnimationFrame, below). Code of
+  // a widget's or a script's run from anywhere else isn't followed: its listener when its event
+  // comes, an observer's, a promise's or a three.js object's callback (docs/course-widgets.md, "What
+  // a widget leaves"; docs/course-scripts.md, "What a script leaves")
   /** @type {{ type: string, ticking: boolean } | null} */
   let by = null
   /** the widget each element, handler and object in the world was put there by */
@@ -399,6 +483,7 @@ export function watchPage() {
     elements: elementsNow().map((e) => ({ ...e, by: putBy.get(e.el) ?? null })),
     world: worldNow().map((w) => ({ ...w, by: putBy.get(w.o) ?? null })),
     built: [...built],
+    started: [...started],
   })
 
   // The widgets' code, run as theirs: recordGpuAtStart hands this the deck's handle as the deck sets
@@ -434,6 +519,40 @@ export function watchPage() {
       return show.call(this, slide, chunks, watched, ...rest)
     }
   }
+
+  // A course's scripts' code, run as theirs (docs/course-scripts.md, "What a script leaves"), handed
+  // the deck's handle as the widgets' is. The deck's one runner of scripts (src/features/scripts.ts)
+  // is on it: its feature, which the deck's features call by name each time (src/engine/features.ts),
+  // starts the slide's script as the slide is entered, once its scene is in place, gives it each
+  // frame and stops it as the slide is left; and the deck gives it each reveal step through its
+  // reveal (src/main.ts). Each runs as the script's: the start as the script of the slide entered,
+  // the rest as the one running (`running`, none once it failed, when nothing more of it is
+  // called). The runner's own code runs in it too, as the engine's code that builds a widget runs
+  // as the widget's; none of it starts or puts anything on the page. A lecture file built before
+  // the deck had scripts has no runner, and nothing is said as a script's
+  window.__lysarkWatchScripts = (lysark) => {
+    const runner = lysark?.scripts
+    const feature = runner?.feature
+    if (!feature || typeof feature.start !== 'function' || typeof runner.reveal !== 'function') return
+    // a script's key, as whatWasLeft reads it (SCRIPT, above: this runs in the page, which has none of the module)
+    const key = (name) => `script ${name}`
+    const start = feature.start
+    feature.start = function (entry, ...rest) {
+      const name = entry?.slide?.script?.name
+      // the runner starts none on a slide whose scene couldn't be shown
+      if (typeof name !== 'string' || !entry.scene) return start.call(this, entry, ...rest)
+      started.add(name)
+      return as(key(name), () => start.call(this, entry, ...rest))
+    }
+    const asRunning = (call) =>
+      function (...args) {
+        const name = runner.running
+        return typeof name === 'string' ? as(key(name), () => call.apply(this, args)) : call.apply(this, args)
+      }
+    if (typeof feature.stop === 'function') feature.stop = asRunning(feature.stop)
+    if (typeof feature.frame === 'function') feature.frame = asRunning(feature.frame)
+    runner.reveal = asRunning(runner.reveal)
+  }
 }
 
 /**
@@ -451,6 +570,7 @@ export function recordGpuAtStart() {
     set: (next) => {
       value = next
       window.__lysarkWatchWidgets?.(next)
+      window.__lysarkWatchScripts?.(next)
       const info = next?.sceneLayer?.renderer?.info
       if (info?.memory && !window.__lysarkGpuAtStart) {
         const programs = (info.programs ?? []).map((program) => program.type)
@@ -656,6 +776,16 @@ export async function checkOffline(file) {
         .catch(() => false)
       if (!settled) pageErrors.push(`slide ${n + 1}: its video or audio didn't load within 30 s`)
     }
+    /** the slide shown's reveal steps after its first, if it runs a course's script; none otherwise */
+    const scriptSteps = () =>
+      page.evaluate(() => (window.__lysark.engine.current.script ? window.__lysark.engine.current.fragments.length - 1 : 0))
+    /** `count` reveal steps, each way ('next' or 'prev'), within the slide shown */
+    const step = async (way, count) => {
+      for (let n = 0; n < count; n++) {
+        await page.evaluate((way) => window.__lysark.engine[way](), way)
+        await page.waitForTimeout(150)
+      }
+    }
     for (let i = 0; i < slideCount; i++) {
       // a slide's video and audio are given their files as it is built, in
       // every reveal step, so stepping the slides is enough
@@ -669,22 +799,24 @@ export async function checkOffline(file) {
       await waitForMedia(i)
       // a course's script is given each reveal step as it changes (docs/course-scripts.md): step
       // through a script slide's to its last, back to its first, and to its last again, so it is
-      // given every step both ways and its slide is left from its last step, as in class, and one
-      // that fails at a reveal step, or as it is stopped after one, fails the check here, not in
-      // class (the PDF never steps: its pages show every step)
-      const steps = await page.evaluate(() => (window.__lysark.engine.current.script ? window.__lysark.engine.current.fragments.length - 1 : 0))
-      for (const way of ['next', 'prev', 'next']) {
-        for (let step = 0; step < steps; step++) {
-          await page.evaluate((way) => window.__lysark.engine[way](), way)
-          await page.waitForTimeout(150)
-        }
-      }
+      // given every step both ways and its slide is left from its last step, as → leaves it in
+      // class, and one that fails at a reveal step, or as it is stopped after one, fails the check
+      // here, not in class (the PDF never steps: its pages show every step)
+      const steps = await scriptSteps()
+      for (const way of ['next', 'prev', 'next']) await step(way, steps)
     }
-    // and back across every boundary (suspend/restore paths)
+    // the lecture's last slide, which the pass back over it never enters, is stepped back to its
+    // first step here, so a script there is left from its first step too, as ← leaves it in class
+    await step('prev', await scriptSteps())
+    // and back across every boundary (suspend/restore paths). A script's slide, entered backward at
+    // its last step, is stepped back to its first, so its script is given the steps after a
+    // backward start, and is stopped from its first step too, as ← leaves it in class: what it
+    // leaves, or how it fails, then, the check sees (docs/course-scripts.md, "What a script leaves")
     for (let i = slideCount - 2; i >= 0; i--) {
       await page.evaluate((n) => window.__lysark.engine.goTo(n, 'backward'), i)
       await page.waitForTimeout(300)
       await lookForThreeLut(i)
+      await step('prev', await scriptSteps())
     }
 
     // KaTeX font integrity: a broken CSS inline pass drops fonts WITHOUT any
@@ -719,47 +851,21 @@ export async function checkOffline(file) {
           lut: lut !== undefined && renderer.properties.has(lut) ? 1 : 0,
         }
       })
-      // the shader programs a scene left: those now that weren't there before the first scene. The
-      // shadow map's own materials are freed before each sweep too (src/scene/shadow-depths.ts), and
-      // their programs with them
-      const programsLeft = [...now.programs]
-      for (const type of start?.programs ?? []) {
-        const at = programsLeft.indexOf(type)
-        if (at >= 0) programsLeft.splice(at, 1)
-      }
-      const memorySame = start !== undefined && now.geometries === start.geometries && now.textures === start.textures + lut
-      const was = start ? `${start.geometries} geometries, ${start.textures} textures, ${start.programs.length} shader programs` : 'not recorded'
-      // the WebGL objects alive now that weren't before the first scene, of each kind, but for
-      // three.js's own lighting table, which the line above names
-      const allowed = { textures: lut }
-      const glLeft = Object.fromEntries(
-        Object.entries(now.gl ?? {}).map(([kind, n]) => [kind, Math.max(0, n - (start?.gl?.[kind] ?? 0) - (allowed[kind] ?? 0))]),
-      )
-      const glSame = start?.gl !== undefined && now.gl !== undefined && Object.values(glLeft).every((n) => n === 0)
-      const memory =
-        `GPU memory on slide ${slide + 1} (no scene), after every scene: ${now.geometries} geometries, ${now.textures} textures, ` +
-        `${now.programs.length} shader programs (before the first scene: ${was}` +
-        `${lut ? "; three.js's own lighting table since: 1 texture" : ''})` +
-        `${memorySame ? '' : ' — a scene left GPU memory behind'}` +
-        `${programsLeft.length ? ` — scenes left shader programs behind: ${programsLeft.join(', ')}` : ''}`
-      const objects =
-        now.gl === undefined
-          ? 'WebGL objects: not counted (the page made no WebGL context the check could see)'
-          : `WebGL objects left behind by the scenes, of every kind: ${glObjects(glLeft)}` +
-            `${glSame ? '' : ' — something a scene made is still on the GPU, which the sweep (src/scene/dispose.ts) did not free (docs/course-scenes.md, "Freed and counted")'}`
-      gpu = {
-        lines: [memory, objects],
-        problems: [...(memorySame && programsLeft.length === 0 ? [] : [memory]), ...(glSame ? [] : [objects])],
-      }
+      const ran = await page.evaluate(() => {
+        const page = window.__lysarkPage?.()
+        return { built: page?.built ?? [], started: page?.started ?? [] }
+      })
+      gpu = whatGpuHolds(slide, start, now, lut, ran)
     }
 
     // what else a scene can leave (docs/course-scenes.md, "What else a scene leaves"): on the
     // same slide, once the engine's frame loop has stopped there (lysark-design.md §4), nothing
     // may run for a second, and the page may have no more intervals alive or timeouts waiting,
     // window or document listeners, elements in its head, body or the stage, or objects in the
-    // 3D world than as the first slide started (watchPage). What a widget's code was seen to
-    // start or add is said on a line of the widget's, the rest as the scenes' (docs/course-widgets.md,
-    // "What a widget leaves"). And no canvas with text in it may have become a texture, anywhere
+    // 3D world than as the first slide started (watchPage). What a widget's or a script's code was
+    // seen to start or add is said on a line of its own, the rest as the scenes' (docs/course-widgets.md,
+    // "What a widget leaves"; docs/course-scripts.md, "What a script leaves"). And no canvas with
+    // text in it may have become a texture, anywhere
     const textures = await page.evaluate(() => window.__lysarkPage?.().textures ?? [])
     const left = { lines: [], problems: [] }
     if (sceneless.length > 0) {
@@ -789,13 +895,14 @@ export async function checkOffline(file) {
         }
         const alive = new Set((start?.intervals ?? []).map((i) => i.id))
         const whose = ({ said, by }) => ({ said, by })
-        // each with the type of the widget whose code started or added it, or null (watchPage)
+        // each with the widget or script whose code started or added it (its key, whatWasLeft), or null (watchPage)
         return {
           recorded: start !== undefined,
           frames: page.frames,
           timers: page.timers,
           ranBy: page.ranBy,
           built: page.built,
+          started: page.started,
           ticking: window.__lysark.isTicking(),
           intervals: page.intervals.filter((i) => !alive.has(i.id)).map((i) => i.by),
           // set once the deck had started, and still to run

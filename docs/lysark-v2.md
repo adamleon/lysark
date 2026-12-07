@@ -819,6 +819,15 @@ the PDF export has Chromium draw the page itself on the CPU, where on the GPU th
 behind a slide without a scene came out a colour level apart now and then, so two exports could
 still differ ([pdf-clock.md](pdf-clock.md), "The page's own pixels").
 
+- The fifth (2026-12-07): course scripts' second part, `lysark check` naming what a script's code
+  leaves behind on a line of the script's own, apart from the scenes' and the widgets'
+  ([course-scripts.md](course-scripts.md), "What a script leaves"). Where it goes past widgets'
+  part, mine, each from its design's review: the check leaves a script's slide from its first step
+  too, stepping it back after entering it backward (the lecture's last slide before it is left),
+  as ← leaves it in class; and a failing GPU line, in a lecture with a widget or a script, ends
+  saying one may have left it, as the scenes' lines do. Not built, a proposal: naming the objects
+  a script leaves in its own scene.
+
 ## 7. Postponed
 
 Each item waits until a real lecture needs it. Details are in the archived review notes, except

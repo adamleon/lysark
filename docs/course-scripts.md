@@ -121,7 +121,8 @@ export default sway
   modules' (idle's, a trajectory's), so a setpoint a script sets wins over idle's. A joint a
   trajectory plays back follows its playback (`PidChannel.playback`), not any setpoint, so there
   the trajectory wins (below, "Not yet").
-- **`stop()`**: the slide is left. Stop what `start` started. It is given nothing.
+- **`stop()`**: the slide is left. Stop what `start` started, and take away what the script put
+  on the page or in its scene (below, "What a script leaves"). It is given nothing.
 
 `now` is the frame clock's time in milliseconds, which `start` (as `entry.now`), `reveal` and
 `frame` get: time a motion against it, never against `performance.now()`, or the PDF's clock
@@ -191,8 +192,12 @@ browser's console, `lysark check` fails the lecture on it, and the VS Code panel
 on the script's slide; one stopped as the next slide comes in is the slide left's, which the
 banner no longer shows (VS Code's status bar still says it), as with a widget. `lysark check`
 steps through a script's slide to its last reveal step, back to its first and to its last again,
-then leaves it, so the script gets every step both ways and is stopped after its last, as in
-class: a script that fails at a step fails the check, not the class.
+then leaves it; going back over the lecture, it enters the slide at its last step, steps back to
+its first and leaves it there. The lecture's last slide, which the pass back never enters, is
+stepped back to its first step before it is left. So the script gets every step both ways after a
+start forward, and every step back after one backward, and is stopped after its last step and
+after its first, as → and ← leave the slide in class: a script that fails at a step, or as it is
+stopped after one, fails the check, not the class.
 
 `lysark pdf` stops on the first script error, as on a widget's, naming the script's slide and
 writing no PDF: "slide 4: the script 'sway' failed in a frame: …". A script that fails as it is
@@ -203,6 +208,94 @@ What a script hands to three.js to run later (an object's `onBeforeRender`), or 
 timers, isn't guarded: an error there is said as the page says any, and the PDF doesn't stop on
 it. A script whose code throws as it is imported, outside its calls, stops the VS Code panel for
 every lecture, as a widget's does, and the lecture files of lectures that run it.
+
+## What a script leaves
+
+The engine stops a script by calling its `stop()` as its slide is left; what the script's own
+code started, or put anywhere, stays, unless its `stop()` stops it or takes it away. And a script
+is started afresh each time its slide is entered: an interval its `stop()` doesn't stop is one
+more each time. So a script stops what it starts, and takes away what it puts on the page, in its
+`stop()`. A metronome that beats in an interval, swings in a frame loop of its own, listens for
+keys on the window and puts its mark in the page's body
+(test/failing-course/lysark/scripts/metronome.ts has the whole of it):
+
+```ts
+start() {
+  beating = setInterval(beat, 500)
+  frame = requestAnimationFrame(swing)          // swing() asks for the next frame itself
+  window.addEventListener('keydown', hold)
+  window.addEventListener('keyup', hold)
+  mark = document.body.appendChild(document.createElement('div'))
+},
+stop() {
+  clearInterval(beating)
+  cancelAnimationFrame(frame)
+  window.removeEventListener('keydown', hold)
+  window.removeEventListener('keyup', hold)
+  mark?.remove()
+},
+```
+
+Motion a script makes in its `frame` needs none of that: the engine stops calling it as the slide
+is left. Nor do the joints' setpoints and gains, and their playback, which the engine puts back
+after `stop()` (above, "What the engine puts back").
+
+`lysark check` looks for what a script leaves where it looks for a scene's and a widget's, on the
+lecture's last slide without a scene, once every slide has been shown, forward and back, and put
+away ([course-scenes.md](course-scenes.md), "What else a scene leaves"). What a script's code was
+seen to start or put there is said on a line of the script's own, after the scenes' lines and the
+widgets', which fails the lecture:
+
+```
+Left behind by the script 'beacon': 2 intervals (setInterval), 2 timeouts waiting to run
+(setTimeout), 120 frame callbacks in 1 s, 56 timer callbacks in 1 s; 5 listeners: window keydown,
+document visibilitychange, window keydown, document visibilitychange, window onresize; 2 elements:
+div.beacon-note in body, div.beacon-note in body — a script stops what it starts, and takes away
+what it puts on the page, in its stop(), …
+```
+
+Two of each, as the check enters the beacon's slide twice, forward and back; the handler set as
+the window's property is one, the second start's in the first's place. A script's code is its
+four calls as the engine makes them, the engine's reading of them as it starts the script with
+them, and the timers and frame callbacks they set, and what those set in turn. What starts then is
+the script's, a timer, a frame callback, a listener on the window or the document, and so is what
+is put on the page then, the first time it is there: an element in the head, the body or the
+stage, a handler set as a property, an object in the 3D world outside every scene. What its code
+only puts back, a scene's handler it had set its own in place of, stays whose it was. A script and
+a widget of one name are two. Before engine v2.30.0 what a script left was said on the scenes'
+lines, and failed the check just the same.
+
+The check can't tie to a script what its code starts from anywhere else, where it doesn't follow
+it: a listener of the script's when its event comes, an observer's callback, a promise's, and a
+three.js object's that the script set (`onBeforeRender`, `onAfterRender`), which three.js calls as
+it draws. That is said on the scenes' lines, which, in a lecture with a script, end "if no scene
+did, a script did, from code the check couldn't tie to it" ("a widget or a script", in one with
+both). What a script's file does as it loads, outside its calls, is as a scene file's top level
+(course-scenes.md, "What the check can't see"). GPU memory isn't tied to anyone's code: a failing
+GPU line, in a lecture with a script, ends the same way. A script that makes a geometry, a material
+or a texture frees it (its `dispose()`) when it takes it away; what is still in its scene when the
+scene is put away, the engine's sweep frees with it.
+
+Nor does the check look inside a scene. What a script changes in its scene (an object's `visible`,
+a material's colour, a position no joint drives) or adds to it (an object under its root) stays
+when the script is stopped, and shows on the scene's later slides and whenever it comes back, as
+the engine keeps a scene and puts it back. A script puts those back, and takes away what it added,
+in its `stop()`: the engine puts back only the joints' setpoints and gains after it (below, "Not
+yet", for a proposal). The rest of what the check can't see, of a scene's, a widget's or a
+script's, is in course-scenes.md, "What the check can't see".
+
+Two of the scripts of engine CI's test course for failures are for this. `beacon` leaves
+intervals, frame loops, timeouts that set themselves again, listeners on the window and the
+document, a handler and elements behind, the document's listener from its `reveal()` (the lecture
+`left-by-script`). `metronome` puts away what it starts: it is on the slides of `left-nothing`,
+which the check passes, and of `left-on-page`, whose scene leaves what it starts and whose verdict
+names nothing of the metronome's, and ends saying a widget or a script may have left it.
+`scripts/check-left-behind.mjs` requires each line. First, in a page of its own with a stand-in
+for the deck's runner of scripts, it requires what no lecture shows: the start as the entered
+slide's script's, none started on a slide whose scene couldn't be shown, the stop as the running
+one's though it ends it, the runner's own work with none running as no one's, and a widget and a
+script of one name as two; and the lines' wording (`whatWasLeft` and `whatGpuHolds`,
+scripts/check-offline.mjs) in each case.
 
 ## Files a script brings
 
@@ -220,9 +313,16 @@ settings' own type.
 
 ## Not yet
 
-- **What a script leaves behind.** `lysark check` names what a scene or a widget leaves when its
-  slide goes (a timer, a listener, an element); for a script it doesn't yet, so what one leaves
-  is named on the scenes' line. That is the step's next part, its own release, as widgets' was.
+- **What a script leaves in its scene.** `lysark check` doesn't look inside a scene (above, "What
+  a script leaves"), so an object a script adds to its scene's root and never takes away passes,
+  though it shows on the scene's later slides from the moment the script stops, and again each
+  time the scene comes back; one the script makes afresh in `start()` is one more each time. A
+  proposal: as the engine starts a script, the check notes the objects under its scene's root,
+  and after its `stop()` names on the script's line those under the root that weren't there
+  before and that the script's code put there ("1 object left in its scene: ArrowHelper"), as it
+  ties an element to a widget or a script. A widget can do the same with the scene its context
+  hands it, and the same would do for it. What a script changes in its scene, rather than adds,
+  stays out of reach.
 - **Other keys on a driven joint.** The build refuses only `joints:` on a joint a script drives,
   as answer 4 says. `idle:` on it, a slider widget bound to it, or a `trajectory:` that moves it
   would fight the script; a trajectory even wins, as it plays its joints back. A proposal: refuse
@@ -242,5 +342,8 @@ settings' own type.
 - `src/editor/slide-motion.test.ts`, `src/editor/pose-edit.test.ts`: the panel's driven joints.
 - `scripts/check-test-course.mjs`: `sway` on screen at each step, still in the PDF, and in the
   editor runtime.
-- `scripts/check-failed-script.mjs`: the failing course's `faulty` script failing at each call;
-  the deck goes on, `lysark check` fails it, `lysark pdf` stops on it.
+- `scripts/check-failed-script.mjs`: the failing course's `faulty` script failing at each call,
+  and as the lecture's last slide is left from its first step; the deck goes on, `lysark check`
+  fails it, `lysark pdf` stops on it.
+- `scripts/check-left-behind.mjs`: the failing course's `beacon` leaving things behind, named as
+  its; `metronome` leaving nothing; whose code runs, in a page of its own; the lines' wording.

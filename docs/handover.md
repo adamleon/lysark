@@ -1136,7 +1136,72 @@ Released as engine v2.29.0 (2026-12-07), on the author's "Tag and push as you fe
 as `lysark/api` adds `Script`, `ScriptEntry` and `ScriptSpec`, and `CompiledSlide` has the
 slide's `script` (api.md). A lecture without a script runs as before; the PDF export's pixels
 change once, by the fix above. The extension stays 0.4.4. AIS2105 can move to it without a change
-of its own.
+of its own. Engine CI passed on the release commit 666b245 (run 47792682284).
+
+**Course scripts, the second part (2026-12-07)**: `lysark check` names what a course's script
+leaves behind on a line of the script's own, as it does a widget's ([course-scripts.md](course-scripts.md),
+"What a script leaves"). The check's page script (scripts/check-offline.mjs) wraps the deck's
+runner of scripts on its handle: its feature's start runs as the script of the slide entered, its
+frame and stop and the runner's reveal as the one running; what that code starts, or first puts
+on the page, is the script's, keyed "script <name>", so a script and a widget of one name are two.
+Nothing under src/ changes, so no lecture's file does; only `lysark check` does (and `lysark
+site`, which runs it): the runner on the handle, and the features called by name each time, give
+the seam. A lecture without a script passes or fails as before, and what a script left failed the
+check before too, on the scenes' lines. But the check now steps a script's slide back to its first
+step (below): a script that fails, or leaves something, only as it is stepped back after a
+backward entry, or left from its first step, passed the check at v2.29.0 and fails it now, as it
+would in class (the failing course's `failed-script-at-first` is one).
+Where it goes past widgets' part, mine, each from its design's review (three critics, each
+finding then checked by one trying to refute it; six stood):
+- the check steps a script's slide back to its first step after entering it backward, and the
+  lecture's last slide before it is left, so a script is stopped from its first step too, as ←
+  leaves it in class; before, it was only ever stopped after its last step;
+- a failing GPU line, in a lecture with a widget or a script, ends saying one may have left it, as
+  the scenes' lines do, since GPU memory isn't tied to anyone's code (`whatGpuHolds`, now a
+  function of its own, with its wording tested);
+- the docs say what the check can't tie to a script (a three.js callback it sets, `onBeforeRender`
+  among them) and can't see (what it changes or adds in its scene), and that a script frees what
+  it makes.
+Not built, a proposal (course-scripts.md, "Not yet"): naming the objects a script, or a widget,
+leaves in its own scene, from the objects under the scene's root as it starts and after its
+`stop()`, tied to it by the check's rule for elements. My design's first version of it, comparing
+the scene's object count across entries, misses the likeliest case: an object kept at the
+module's top level and added again at each start, which three moves rather than adds twice.
+Fixtures: the failing course's `beacon` (leaves things behind, on `left-by-script`) and
+`metronome` (puts away what it starts, on `left-nothing` and `left-on-page`); `faulty` gets
+`fails: stop-at-first`, on the last slide of `failed-script-at-first`, which
+check-failed-script requires lysark check to fail.
+Its review: four readers (whose code it says, the tests and fixtures, the docs, what else it can
+break), each finding checked by one trying to refute it. All seven stood, and each is fixed:
+- the check never stopped a script on the lecture's last slide from its first step, which the
+  docs promised (the pass back never enters the last slide): it now steps it back first;
+- the stand-in tested the runner's own work with no script running only before one had run, so a
+  check that kept the last script's name passed (and the mutant of it survived): it now runs the
+  runner again after the script's stop;
+- the wording test's order of the widget's and the script's lines held without the sort, as its
+  fixture listed the widget first: it now lists the script first, as a deck sets them;
+- the GPU lines' tail was made outside the function the tests call, and only their joint failure
+  was tested: `whatGpuHolds` now takes what the lecture ran, and each of its three failures alone
+  is tested (shader programs, GPU memory, WebGL objects; the last from the fact-check below);
+- course-scenes.md still said only a widget's code gets a line of its own, and course-scripts.md
+  said a script gets every step both ways after a backward start too (it gets every step back).
+Its mutants: twenty changes to check-offline.mjs's new rules, each applied alone and the check
+that guards it run (check-left-behind, or check-failed-script for the last slide's step back), the
+file put back after each. The first run's sixteen left one standing, the runner's own work said as
+the last script started rather than the one running, which the stand-in's second pass now
+catches; with four more, all twenty are caught, and a twenty-first after the fact-check below (the
+WebGL objects' line's tail given only with the memory line's), caught by the case it added alone.
+A fact-check of these notes and the release's against the code (three checkers, each finding
+checked by one trying to refute it) found five, each now fixed: the notes said no lecture's pass
+or fail changes, and that the engine's source doesn't, where `lysark check` is the engine's and
+its stepping can fail a lecture it passed; said each of the GPU lines' failures was tested alone,
+where the WebGL objects' line wasn't, which a case now tests; and faulty.yaml's comment didn't
+name `stop-at-first`.
+The gate, all passing: the unit tests, the type check and `lysark/api`'s types; the demo and
+Baneplanlegging built and `lysark check`ed; the engine packed and installed in the test course,
+its four lectures built and checked, with trajectories' and looks' own checks; check-failed-scene,
+check-failed-widget, check-failed-script and check-left-behind; and the failing course's own code,
+`beacon`, `metronome` and `faulty` among it, type-checked as a course does it.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -1787,8 +1852,8 @@ Answered, to build (the author, 2026-12-04: "yes to all six, and yes to the pdf 
 and 2048 px limit"; lysark-v2.md section 8). The order, mine: the smaller ones first, each landed
 on its own, then course scripts, whose answer 5 leans on the PDF's clock. Built (above): `lysark
 pdf` stopping on a widget's error, the 2048-a-side limit read only for the images three draws, and
-the PDF's own clock, and course scripts' first part; their second part, `lysark check` naming what
-a script leaves behind, is next.
+the PDF's own clock, and course scripts in both their parts: a slide running a script, and `lysark
+check` naming what one leaves behind.
 - From step 18: course scripts, step 18's other half, with each question answered as I'd
   pick it. How I'd build them: a script is `lysark/scripts/<name>.ts`, whose default export is a feature
   on the hook the camera, the labels, `idle:` and robotics' trajectories use (it starts as its

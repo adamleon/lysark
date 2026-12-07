@@ -233,7 +233,9 @@ The check can't tie to a widget what its code starts from anywhere else, where i
 it: a listener of the widget's when its event comes (a click on its button, a key), an observer's
 callback (a `ResizeObserver`'s), a promise's (`.then`, or after an `await`), and the like. That is
 said on the scenes' lines, which, in a lecture with a widget, end "if no scene did, a widget did,
-from code the check couldn't tie to it". What a widget's file does as it loads, outside its
+from code the check couldn't tie to it" ("a widget or a script", in one with a course's script
+too, [course-scripts.md](course-scripts.md), "What a script leaves"); a failing GPU line ends so
+too, as GPU memory isn't tied to anyone's code. What a widget's file does as it loads, outside its
 builder, is as a scene file's top level: it runs before the first slide, so it is in the page the
 check compares with, and only what keeps running in the second the check watches is said, on the
 scenes' line. That, and what the check can't see at all, from a scene or a widget (an observer, a
@@ -245,8 +247,8 @@ document, a handler and elements behind, the document's listener from its `onFra
 `left-by-widget`).
 `clock` puts away what it starts: it is on the slides of `left-nothing`, which the check passes,
 and of `left-on-page`, whose scene leaves what it starts and whose verdict names nothing of the
-clock's, and ends saying a widget may have left it, where `left-running`'s, without a widget,
-doesn't. `scripts/check-left-behind.mjs` requires each line. First, in a page of its own with a
+clock's, and ends saying a widget or a script may have left it (the slide has a script too), where
+`left-running`'s, without either, doesn't. `scripts/check-left-behind.mjs` requires each line. First, in a page of its own with a
 stand-in for the deck, it requires what no lecture shows: the engine's frames a widget's
 `wake()` starts, a `dispose()` given and an `onFrame` taken away after the build, a scene's
 handler a `dispose()` puts back, and an object put in the 3D world; and the lines' wording
