@@ -1264,6 +1264,9 @@ Released as engine v2.30.1 (2026-12-08), on the author's "Tag and push as you fe
 as the proposal said, `lysark/api` and src/ unchanged, only `lysark check`. A lecture whose check
 lost the WebGL context once passes or fails on a second run now; one with no loss passes or fails
 as before. The extension stays 0.4.4. AIS2105 can move to it without a change of its own.
+Engine CI passed on the release commit 47c6a9c (run 48016009077): "Check a lost WebGL context"
+took 78 s, the PDF export 182 s, and no run lost its context (no such warning among the
+annotations).
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
