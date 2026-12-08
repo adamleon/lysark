@@ -1177,7 +1177,9 @@ Decided by the author on 2026-12-08 ("yes to both"), the two parts of
 commit on a WebGL context the runner's browser lost and gave back at its start:
 
 - `--use-angle=swiftshader` is passed to headless Chromium on Linux too, as on Windows
-  (scripts/browser.mjs).
+  (scripts/browser.mjs). Taken out again the same day, mine: on engine CI it named a slower
+  renderer than Chromium's own there, the PDF export took twice as long and check-trajectories
+  failed on slow frames (handover.md). Back on the author's word only, with that cost.
 - `lysark check` notices a loss of the engine's WebGL context, says when it came, checks no GPU
   line of that run, and checks the lecture once more in a new browser; lost again, it fails.
 

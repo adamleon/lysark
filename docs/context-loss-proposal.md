@@ -1,7 +1,9 @@
 # A lost WebGL context in `lysark check` (a proposal, 2026-12-07)
 
-The author's yes to both on 2026-12-08 (lysark-v2.md section 8). The first, the flag on Linux, is
-built (scripts/browser.mjs); the second is next.
+The author's yes to both on 2026-12-08 (lysark-v2.md section 8). The first, the flag on Linux,
+was built and taken out again the same day: on engine CI it made the PDF export take twice as long
+and failed a check on slow frames, so section 1's "the renderer is the one it already uses" was
+wrong (handover.md). The second is next. What follows is the proposal as it was put.
 
 ## What happened
 
@@ -33,6 +35,12 @@ Pass `--use-angle=swiftshader` on Linux as on Windows (scripts/browser.mjs). CI'
 GPU, so the renderer is the one it already uses. A loss once in sixty runs can't be shown gone by
 one run: it would want CI runs that listen for `webglcontextlost` across many launches, with the
 flag and without. Waits for the author's yes, as the Windows flag did.
+
+(Built on 2026-12-08 and taken out the same day. With it, engine CI's "Export the demo to PDF
+twice" took 346 s against 179 s the run before, on a runner as fast by its unit tests (78 s
+both), and check-trajectories failed its compare check, the robots' joints barely moving between
+samples a quarter-second apart. So the flag named a slower renderer than the one CI's Chromium
+picks by itself, which this proposal took for SwiftShader too.)
 
 ## 2. The check noticing a loss
 
@@ -85,4 +93,5 @@ of the first run is kept, and how the test lecture loses its context.
 The deck in class: three restores its context and makes everything again as it next draws;
 whether the engine should do more (say it, build the scene again) is the author's call. `lysark
 pdf` would draw a page's scene empty if the context were lost as that page is drawn; it starts
-Chromium through the same scripts/browser.mjs, so the flag above would cover it on Linux too.
+Chromium through the same scripts/browser.mjs, so the flag above would have covered it on Linux
+too.

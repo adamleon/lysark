@@ -1222,12 +1222,17 @@ runner, once in the last sixty runs. What would keep it from failing a lecture a
 proposal ([context-loss-proposal.md](context-loss-proposal.md)).
 
 **A lost WebGL context, the author's yes (2026-12-08)**: "yes to both", the proposal's two small
-changes, each landed on its own. The first: scripts/browser.mjs passes
-`--use-angle=swiftshader` to Chromium on Linux as on Windows, so ANGLE's SwiftShader renders
-WebGL from the browser's start; it serves `lysark check`, `lysark pdf` and the checks alike.
-Whether it keeps the start-up loss away can't be shown by one run, as it came once in sixty;
-which renderer CI's Chromium picked without it can't be read either, as CI's logs need a sign-in.
-The second change makes a loss show in CI's annotations, which can be read without one.
+changes, each landed on its own. The first, scripts/browser.mjs passing
+`--use-angle=swiftshader` to Chromium on Linux as on Windows (24cf3ce), failed engine CI (run
+48004003616) and is taken out again, mine. The proposal said the renderer would be the one CI
+already used; it wasn't. "Export the demo to PDF twice" took 346 s against 179 s the run before
+(47813698760), on a runner as fast by its unit tests (78 s both), and "Build and check the test
+course" failed in check-trajectories' compare check: joint_1 stood at -1.5 in 6 of 7 samples a
+quarter-second apart, and the ghost repeated -0.70, so frames came slower than the samples. Kept,
+the flag would slow every course's `lysark pdf` on Linux CI too, for a loss that came once in
+sixty runs, and the second change copes with that loss by itself. Which renderer CI's Chromium
+picks without the flag is still not read (CI's logs need a sign-in); that it is a faster one is
+all the timings say.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -2169,7 +2174,10 @@ See [step-1-split.md](step-1-split.md) for the full `lysark` command.
   for `webglcontextlost`. On engine CI's Linux, without the flag, it came once in sixty runs
   (2026-12-07), and `lysark check` failed a lecture for what three.js made as it restored the
   context: "4 textures, 3 framebuffers" ([context-loss-proposal.md](context-loss-proposal.md)).
-  The flag is passed on Linux too since 2026-12-08 (the author's yes).
+  Passed on Linux too on 2026-12-08 (the author's yes), it was taken out the same day: there it
+  names a slower renderer than Chromium's own, so engine CI's PDF export took twice as long and
+  check-trajectories failed on slow frames. `lysark check` checks a lecture again after a loss
+  instead.
 
 - **Preview tab rAF pause**: the Claude preview tab is backgrounded → `rAF` paused,
   render loop looks frozen, `preview_screenshot` times out. NOT a bug. Verify via
