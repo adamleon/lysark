@@ -1232,7 +1232,33 @@ quarter-second apart, and the ghost repeated -0.70, so frames came slower than t
 the flag would slow every course's `lysark pdf` on Linux CI too, for a loss that came once in
 sixty runs, and the second change copes with that loss by itself. Which renderer CI's Chromium
 picks without the flag is still not read (CI's logs need a sign-in); that it is a faster one is
-all the timings say.
+all the timings say. CI passed on ad3d040, the flag taken out (run 48006457826), the PDF export
+taking 181 s again.
+
+**The check noticing a lost WebGL context, built (2026-12-08)**: the proposal's second change;
+how it works is in [course-scenes.md](course-scenes.md), "Freed and counted". scripts/check-offline.mjs's
+countGlObjects notes each WebGL canvas's losses and givings back from its first `getContext`,
+each with its slide and whether three.js had drawn, kept once it had (three's own listener makes
+its counts anew as the context is given back, before the check's runs). `__lysarkContextLosses()`
+gives the engine canvas's once the deck has started, and every canvas's before: a loss as three.js
+makes the deck's renderer keeps the deck from starting, three reading
+`getShaderPrecisionFormat(…).precision` from the lost context, null. A run that lost it checks
+neither GPU line, and checkOffline checks the lecture once more in a new browser
+(checkAgainIfLost): with no loss, the second run's verdict stands, and what the first alone found
+of a kind a loss can't cause fails it too; lost again, it fails, the loss its first problem. A
+loss is a warning annotation from every caller. The losses are read with a 5 s limit: page.evaluate
+has none, and a page whose main thread never comes free held the check for good (a module looping
+as it loads: no report after 150 s without the limit, 35 s with it). It differs from the proposal
+in five places, mine, named in its status line. Two reviews, each finding checked by one trying to
+refute it: 19 of 19 stood, then 8 of 10, all fixed. 23 mutants, all caught (L17 once didNotStart
+was taken out of checkOnce to be tested on its own). The tests: scripts/check-offline.test.mjs
+(vitest, stand-in runs), and scripts/check-lost-context.mjs, engine CI's new step "Check a lost
+WebGL context": a page of its own with three canvases, and the failing course's lectures
+`lost-context`, `lost-at-start` and `never-loads` (scenes `blackout`, `blackout-at-start`,
+`endless`). The gate passed: every `lysark check` (demo, baneplanlegging, the test course's four
+lectures), the unit tests and types, the API's types, the engine packed and installed as a course
+installs it, every check script one at a time, and the failing course's code type-checked as a
+course does it.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -1944,11 +1970,6 @@ Proposals (not built):
 - From step 17: GPU instancing in a model a course's scene brings. It is refused as in a scene
   file, though the sweep frees an instanced mesh's buffers now, the first reason; what stays is
   that the outline look leaves it out (looks/outline.ts). Waits for a model that needs it.
-- From engine CI on v2.30.0 (2026-12-07): a WebGL context the browser loses as `lysark check`
-  runs fails the lecture for what three.js makes as it restores it
-  ([context-loss-proposal.md](context-loss-proposal.md)). Two small changes: the flag that
-  avoids the start-up loss on Windows passed on Linux too, and the check noticing a loss, saying
-  when, and checking the lecture once more.
 
 The **framework** (M1–M7 + theme + Agilus mesh) is complete. On top of it, the
 **first real lecture** — *Baneplanlegging* (trajectory planning, AIS2105, Norwegian)

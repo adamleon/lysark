@@ -10,6 +10,7 @@ import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 import { existsSync } from 'node:fs'
 import { launchChromium } from './browser.mjs'
+import { ciWarning } from './ci-note.mjs'
 
 // KaTeX ships ~20 faces across ~10 families
 const MIN_KATEX_FACES = 16
@@ -28,8 +29,22 @@ const SECOND_THREE = /Multiple instances of Three\.js being imported/
  * renderbuffer, program, shader, vertex array, query, sampler, transform
  * feedback and sync object, whoever made it (a course scene's render target,
  * say, or three.js for an object the sweep doesn't know).
+ *
+ * And it notes each time a canvas's WebGL context is lost and given back: its
+ * listeners are added as the canvas first gives a WebGL context, so none is
+ * missed, the page's start-up's either. three.js gives a lost context back by
+ * itself and makes its own objects anew (WebGLRenderer's initGLContext: 3
+ * framebuffers, and 4 textures of WebGLState's), and its counts start again,
+ * so a run that lost the engine's context can't compare the GPU with its
+ * start. `__lysarkContextLosses()` gives the engine's canvas's alone: other
+ * code may end a context of its own on purpose (docs/course-scenes.md,
+ * "Freed and counted"). Before the deck has started, every canvas's: which is
+ * the engine's can't be told yet (a course's modules run first, and may make
+ * one of their own), and a loss as three.js makes the engine's renderer keeps
+ * the deck from starting (three reads the shaders' precision from the
+ * context, null once it is lost). Exported for scripts/check-lost-context.mjs.
  */
-function countGlObjects() {
+export function countGlObjects() {
   const kinds = [
     ['Buffer', 'buffers'],
     ['Texture', 'textures'],
@@ -64,6 +79,56 @@ function countGlObjects() {
     wrap(context.prototype, 'fenceSync', 'deleteSync', live.get('sync objects'))
   }
   window.__lysarkGlObjects = () => Object.fromEntries([...live].map(([name, set]) => [name, set.size]))
+
+  // each canvas's losses and givings back, in order: the slide shown (null as the page loads) and
+  // whether three.js had drawn yet. Its frame count is read as each loss comes, before the restore
+  // makes three's counts anew (three's own listeners, added first, run first), and kept once it
+  // was more than 0, as three counts no frame while the context is lost
+  const losses = new WeakMap()
+  const everyCanvas = []
+  const getContext = HTMLCanvasElement.prototype.getContext
+  HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+    const context = getContext.call(this, type, ...rest)
+    if (context && /^(webgl2?|experimental-webgl)$/.test(type) && !losses.has(this)) {
+      const seen = []
+      let drew = false
+      losses.set(this, seen)
+      everyCanvas.push(seen)
+      const note = (event) => {
+        const lysark = window.__lysark
+        const slide = lysark?.engine?.currentIndex
+        const lost = event.type === 'webglcontextlost'
+        if (lost) drew ||= (lysark?.sceneLayer?.renderer?.info?.render?.frame ?? 0) > 0
+        seen.push({ lost, slide: typeof slide === 'number' ? slide : null, drawn: drew })
+      }
+      this.addEventListener('webglcontextlost', note)
+      this.addEventListener('webglcontextrestored', note)
+    }
+    return context
+  }
+  window.__lysarkContextLosses = () => {
+    if (!window.__lysark) return everyCanvas.flat()
+    const canvas = window.__lysark.sceneLayer?.renderer?.domElement
+    return canvas ? [...(losses.get(canvas) ?? [])] : []
+  }
+}
+
+/**
+ * When a run lost the engine's WebGL context, from what countGlObjects noted (`seen`, its losses
+ * and givings back in order): "on slide 2, given back", each loss's, joined. A loss before three.js
+ * drew anything is the browser's start-up most likely, as engine CI's was (docs/context-loss-proposal.md)
+ */
+export function whenLost(seen) {
+  const said = []
+  seen.forEach((event, at) => {
+    if (!event.lost) return
+    // given back if the next thing noted is its giving back, not another loss or nothing
+    const back = seen[at + 1]?.lost === false
+    const where =
+      event.slide === null ? 'as the page loaded' : `on slide ${event.slide + 1}${event.drawn ? '' : ', before the deck drew anything in 3D'}`
+    said.push(`${where}, ${back ? 'given back' : 'not given back'}`)
+  })
+  return said.join('; ')
 }
 
 /** a count of WebGL objects, as a line says it: "1 texture, 2 framebuffers" (the kinds are countGlObjects') */
@@ -111,10 +176,17 @@ export function orOwnerTail(built = [], started = []) {
  * and a script's code the lecture ran: the widgets' types built and the scripts' names started
  * (watchPage). A failing line ends saying one may have left it (orOwnerTail): GPU memory isn't tied
  * to anyone's code, and a widget or a script may have left it, an object it put in the 3D world, or
- * one it made and never freed. Exported for scripts/check-left-behind.mjs, which tests the lines'
- * wording.
+ * one it made and never freed. `lost`: the times the run lost the engine's WebGL context so far,
+ * after which three.js's counts start again and the objects it makes as it gives the context back
+ * count as new, so neither line is checked, and neither fails (countGlObjects). Exported for
+ * scripts/check-left-behind.mjs, which tests the lines' wording, and scripts/check-offline.test.mjs,
+ * which tests them after a loss.
  */
-export function whatGpuHolds(slide, start, now, lut, ran = {}) {
+export function whatGpuHolds(slide, start, now, lut, ran = {}, lost = 0) {
+  if (lost > 0) {
+    const why = 'not checked, as the WebGL context was lost in this run (the first line says when)'
+    return { lines: [`GPU memory on slide ${slide + 1} (no scene): ${why}`, `WebGL objects left behind by the scenes: ${why}`], problems: [] }
+  }
   const tail = orOwnerTail(ran.built, ran.started)
   // the shader programs a scene left: those now that weren't there before the first scene. The
   // shadow map's own materials are freed before each sweep too (src/scene/shadow-depths.ts), and
@@ -664,11 +736,99 @@ function compareWithDescription() {
   return { name, problems }
 }
 
-/** @returns {Promise<{ ok: boolean, lines: string[], problems: string[] }>} `problems`: the lines that fail it, the first the one to lead with; `ok` when there are none */
+/**
+ * lysark check: the lecture checked in a new browser, and checked once more in another if that run
+ * lost the engine's WebGL context (checkAgainIfLost). In GitHub Actions a loss is also a warning
+ * annotation, which can be read without signing in (scripts/ci-note.mjs), so a runner that loses
+ * contexts shows, in the engine's own checks as in `lysark check` and `lysark site`.
+ * @returns {Promise<{ ok: boolean, lines: string[], problems: string[], contextLost: number }>} `problems`: the lines that fail it, the first the one to lead with; `ok` when there are none; `contextLost`: the runs that lost the context, 0, 1 or 2
+ */
 export async function checkOffline(file) {
+  const report = await checkAgainIfLost(() => checkOnce(file))
+  if (report.contextLost > 0) ciWarning(`lysark check ${file}`, report.lines[0])
+  return report
+}
+
+/** what the first of two runs found that its lost context may have caused, so the second's verdict stands for it */
+const LOSS_MAY_CAUSE = new Set([
+  // three.js logs an error for each shader it links while the context is lost
+  'console',
+  // a loss as three.js makes the engine's renderer keeps the deck from starting (countGlObjects):
+  // what it threw, and anything else thrown before the deck could start, is filed here
+  'start',
+  // three's counts start again, and what it makes as it gives the context back counts as new
+  'gpu',
+])
+
+/**
+ * One run of the check (`run`, checkOnce in a new browser), and, if it lost the engine's WebGL
+ * context, one more (docs/course-scenes.md, "Freed and counted"). With no loss the second time,
+ * the second run's verdict stands, after a line saying the first lost it; with what the first run
+ * found of a kind a loss can't cause, and the second found none of, added, said as the first run's:
+ * a lecture's own error, request or leftover seen once is still its own. (Of a kind the second run
+ * found too, only the second's are said: the first's are mostly the same findings, differing in
+ * what changes between runs, a count or a blob: URL, but one the first run alone found of that
+ * kind goes unsaid, another widget's leftover, say. The check fails either way, and the strings of
+ * two runs aren't matched.) Lost again, the check fails,
+ * the loss its first problem, before the errors the loss itself may cause. Exported for
+ * scripts/check-offline.test.mjs, which runs it with stand-in runs.
+ * @param {() => Promise<{ ok: boolean, lines: string[], problems: string[], lost: object[], found: Record<string, string[]> }>} run
+ */
+export async function checkAgainIfLost(run) {
+  const first = await run()
+  if (first.lost.length === 0) return { ok: first.ok, lines: first.lines, problems: first.problems, contextLost: 0 }
+  const second = await run()
+  const carried = Object.entries(first.found)
+    .filter(([kind, found]) => !LOSS_MAY_CAUSE.has(kind) && found.length > 0 && (second.found[kind] ?? []).length === 0)
+    .flatMap(([, found]) => found.map((problem) => `In the first run, whose WebGL context was lost: ${problem}`))
+  if (second.lost.length === 0) {
+    const line = `WebGL context: lost in the check's first run (${whenLost(first.lost)}), so the lecture was checked again in a new browser, with no loss`
+    const problems = [...second.problems, ...carried]
+    return { ok: problems.length === 0, lines: [line, ...second.lines, ...carried], problems, contextLost: 1 }
+  }
+  const line =
+    `WebGL context: lost in both runs of the check (the first ${whenLost(first.lost)}; the second ${whenLost(second.lost)}), ` +
+    "so the GPU lines can't be checked — a browser may lose it as it starts, before the deck draws anything in 3D, and a scene " +
+    'that needs more of the GPU than the machine has may make it lose it: run the check again, and if it comes again, look at ' +
+    'the slide named (docs/course-scenes.md, "Freed and counted")'
+  return { ok: false, lines: [line, ...second.lines, ...carried], problems: [line, ...second.problems, ...carried], contextLost: 2 }
+}
+
+/**
+ * A run whose deck didn't start (`timeout`, Playwright's first line on what it waited for): what
+ * the page itself said, not just the timeout, so the problem it leads with is the page's own. What
+ * the page threw is filed with the start, which it kept from happening: after a loss, the second
+ * run's verdict stands for both (checkAgainIfLost). Exported for scripts/check-offline.test.mjs.
+ */
+export function didNotStart(timeout, pageErrors, consoleErrors, requests) {
+  const lines = [
+    `deck did not start: ${timeout}`,
+    ...pageErrors.map((e) => `  pageerror: ${e}`),
+    ...consoleErrors.map((e) => `  console.error: ${e}`),
+    ...requests.map((r) => `  request: ${r}`),
+  ]
+  const found = {
+    start: [`deck did not start: ${pageErrors[0] ?? consoleErrors[0] ?? timeout}`, ...pageErrors.map((e) => `pageerror: ${e}`)],
+    console: consoleErrors.map((e) => `console.error: ${e}`),
+    requests: requests.map((r) => `request: ${r}`),
+  }
+  return { ok: false, lines, problems: [...found.start, ...found.console, ...found.requests], found }
+}
+
+/** one run of lysark check, in a new browser: its report, the losses of the engine's WebGL context it noted (countGlObjects), and what it found by kind */
+async function checkOnce(file) {
   const htmlPath = resolve(file)
-  if (!existsSync(htmlPath)) return { ok: false, lines: [`${htmlPath} not found`], problems: [`${htmlPath} not found`] }
+  if (!existsSync(htmlPath)) {
+    return { ok: false, lines: [`${htmlPath} not found`], problems: [`${htmlPath} not found`], lost: [], found: { start: [`${htmlPath} not found`] } }
+  }
   const fileUrl = pathToFileURL(htmlPath).href
+  // bounded: page.evaluate has no timeout of its own, and a page whose main thread never comes free
+  // (a module looping as it loads, say) would hold the check for good
+  const lostSoFar = (page) =>
+    Promise.race([
+      page.evaluate(() => window.__lysarkContextLosses?.() ?? []),
+      new Promise((resolve) => setTimeout(() => resolve([]), 5000).unref()),
+    ]).catch(() => [])
 
   const consoleErrors = []
   const secondThree = []
@@ -711,21 +871,7 @@ export async function checkOffline(file) {
       await page.goto(fileUrl, { waitUntil: 'load' })
       await page.waitForFunction(() => !!window.__lysark, null, { timeout: 15000 })
     } catch (err) {
-      // report what the page itself said, not just the timeout: the problem it leads with is the page's own
-      const timeout = String(err.message).split('\n')[0]
-      const lines = [
-        `deck did not start: ${timeout}`,
-        ...pageErrors.map((e) => `  pageerror: ${e}`),
-        ...consoleErrors.map((e) => `  console.error: ${e}`),
-        ...requests.map((r) => `  request: ${r}`),
-      ]
-      const problems = [
-        `deck did not start: ${pageErrors[0] ?? consoleErrors[0] ?? timeout}`,
-        ...pageErrors.map((e) => `pageerror: ${e}`),
-        ...consoleErrors.map((e) => `console.error: ${e}`),
-        ...requests.map((r) => `request: ${r}`),
-      ]
-      return { ok: false, lines, problems }
+      return { ...didNotStart(String(err.message).split('\n')[0], pageErrors, consoleErrors, requests), lost: await lostSoFar(page) }
     }
 
     // step through every slide so scene builds/boundaries/scene-less all execute —
@@ -855,7 +1001,8 @@ export async function checkOffline(file) {
         const page = window.__lysarkPage?.()
         return { built: page?.built ?? [], started: page?.started ?? [] }
       })
-      gpu = whatGpuHolds(slide, start, now, lut, ran)
+      const lost = (await lostSoFar(page)).filter((event) => event.lost).length
+      gpu = whatGpuHolds(slide, start, now, lut, ran, lost)
     }
 
     // what else a scene can leave (docs/course-scenes.md, "What else a scene leaves"): on the
@@ -952,19 +1099,21 @@ export async function checkOffline(file) {
       ...pageErrors.map((e) => `  pageerror: ${e}`),
       ...requests.map((r) => `  request: ${r}`),
     ]
-    // the lines that fail the check, each as it is said above, the page's own errors first: the
-    // first is the one `lysark site` leads with, so the run's annotation names the problem
-    const problems = [
-      ...consoleErrors.map((e) => `console.error: ${e}`),
-      ...pageErrors.map((e) => `pageerror: ${e}`),
-      ...requests.map((r) => `request: ${r}`),
-      ...(secondThree.length > 0 ? [twoThrees] : []),
-      ...(katexFaces >= MIN_KATEX_FACES ? [] : [katex]),
-      ...[...compared].flatMap(([name, problems]) => problems.map((problem) => `${name}: ${problem}`)),
-      ...gpu.problems,
-      ...left.problems,
-    ]
-    return { ok: problems.length === 0, lines, problems }
+    // the lines that fail the check, each as it is said above, by kind (checkAgainIfLost keeps the
+    // kinds a lost context can't cause), the page's own errors first: the first is the one `lysark
+    // site` leads with, so the run's annotation names the problem
+    const found = {
+      console: consoleErrors.map((e) => `console.error: ${e}`),
+      page: pageErrors.map((e) => `pageerror: ${e}`),
+      requests: requests.map((r) => `request: ${r}`),
+      three: secondThree.length > 0 ? [twoThrees] : [],
+      katex: katexFaces >= MIN_KATEX_FACES ? [] : [katex],
+      scenes: [...compared].flatMap(([name, problems]) => problems.map((problem) => `${name}: ${problem}`)),
+      gpu: gpu.problems,
+      left: left.problems,
+    }
+    const problems = Object.values(found).flat()
+    return { ok: problems.length === 0, lines, problems, lost: await lostSoFar(page), found }
   } finally {
     await browser.close()
   }

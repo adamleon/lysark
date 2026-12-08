@@ -3,7 +3,24 @@
 The author's yes to both on 2026-12-08 (lysark-v2.md section 8). The first, the flag on Linux,
 was built and taken out again the same day: on engine CI it made the PDF export take twice as long
 and failed a check on slow frames, so section 1's "the renderer is the one it already uses" was
-wrong (handover.md). The second is next. What follows is the proposal as it was put.
+wrong (handover.md). The second is built (scripts/check-offline.mjs; how it works is in
+course-scenes.md, "Freed and counted"), and differs from what follows in five places, mine:
+
+- The warning annotation is made where the lecture is checked again, so every caller makes one,
+  the engine's own checks too: engine CI's loss came in one of them, check-left-behind. The test
+  that loses its context on purpose keeps what it would print.
+- The two-canvas test is in check-lost-context.mjs, with the test lectures, and has three.
+- A loss before the deck has started counts, whichever canvas lost it, as a loss as three.js
+  makes the deck's renderer keeps the deck from starting; what that run's page threw counts as
+  its start, which the second run's verdict stands for.
+- What the first run found is said only of a kind the second run found none of: of a kind the
+  second found too (a page error in each, say), the second's lines alone are said, as the two
+  runs' strings aren't matched. The check fails either way.
+- A scene's own three.js renderer is in "Freed and counted", not "What the check can't see" (the
+  check fails it), and only one made as the scene is built or shown fails: one made as its
+  module loads is counted in the start.
+
+What follows is the proposal as it was put.
 
 ## What happened
 

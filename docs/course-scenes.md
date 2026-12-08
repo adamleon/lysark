@@ -300,7 +300,50 @@ the scenes' lines do (below): GPU memory isn't tied to anyone's code ([course-wi
 
 What isn't in the scene's graph, the sweep can't find: a render target a scene keeps for a picture
 of its own, say. The check fails on it, unless the scene frees it itself as the deck leaves it
-("What else a scene leaves", below).
+("What else a scene leaves", below). A scene that makes a three.js renderer of its own as it is
+built or shown fails the count whatever it frees: three.js 0.185 never deletes the objects a
+renderer makes for itself as it starts (3 framebuffers and 4 textures), not even in `dispose()`.
+(One made as the scene's module loads is made before the deck starts, so it is counted in the
+start, and lives as long as the page, as the deck's own renderer does.)
+
+**A lost WebGL context.** A browser may lose a page's WebGL context, and give it back. three.js
+gives the deck's back by itself and draws as before, but it makes its own objects anew as it does
+(3 framebuffers and 4 textures), and starts its counts again, so the check can't tell them from what
+a scene left. Engine CI's browser lost one as it started, once in sixty runs, and the check failed
+a lecture for "4 textures, 3 framebuffers" ([context-loss-proposal.md](context-loss-proposal.md)).
+So the check notes each loss of the engine's context, and a run that lost it checks neither GPU
+line ("not checked, as the WebGL context was lost in this run"); then it checks the lecture once
+more, in a new browser:
+
+- with no loss the second time, that run's verdict stands, after a line saying when the first lost
+  it: "WebGL context: lost in the check's first run (on slide 1, before the deck drew anything in
+  3D, given back), so the lecture was checked again in a new browser, with no loss". A loss makes
+  three.js log an error for each shader it links meanwhile, and one as three.js makes the deck's
+  renderer keeps the deck from starting (three reads the shaders' precision from the context, null
+  once it is lost, and throws), so for those the second run's verdict stands; what else the first
+  run found, of a kind the second found none of (a page error, a request, something left on the
+  page), fails it too, said as the first run's, as a lecture's own error seen once is still its
+  own (of a kind the second found too, only the second's are said: mostly the same findings, but
+  one the first run alone found of that kind goes unsaid, as the check doesn't match the two
+  runs' lines; it fails either way);
+- lost again, the check fails, the loss its first problem, saying where each came: run the check
+  again, and if it comes again, look at the slide named, whose scene may need more of the GPU than
+  the machine has.
+
+In GitHub Actions a loss is also a warning annotation, which can be read without signing in, from
+`lysark check`, `lysark site` and the engine's own checks alike. Once the deck has started, only
+the engine's canvas counts: code that frees what it made and then ends a WebGL context of its own
+on purpose (`WEBGL_lose_context`'s `loseContext()`) passes. Before, a loss of any canvas counts:
+which is the engine's can't be told yet, as a course's modules run before the deck's and may make
+one of their own, and a loss as three.js makes the deck's renderer keeps the deck from starting.
+So a context a module ends on purpose as it loads counts too, but only in a lecture whose deck
+didn't start, which fails anyway: the loss line then comes before the deck's own error. The
+failing course's scene `blackout` loses the deck's context, and
+gives it back, each time it is shown, and engine CI requires the check to fail its lecture
+`lost-context` on the loss alone; its scene `blackout-at-start` loses it as three.js makes the
+deck's renderer, and the check must see that loss in its lecture `lost-at-start`, though the deck
+never starts (scripts/check-lost-context.mjs). How the second run's verdict is made,
+scripts/check-offline.test.mjs tests.
 
 The test course's second scene, `parts` (test/course/lysark/scenes/parts.ts), has one of every
 kind, each drawn, and a slide in the `every-scene` lecture, which engine CI checks. Tried both
@@ -425,7 +468,10 @@ layers, and the 3D world. What a scene leaves anywhere else passes:
 - what is still running and what is left on the page, in a lecture whose every slide has a scene:
   those two need a slide without one, and the check says "Still running, and left on the page by
   the scenes: not checked (no slide without a scene)", as it says "GPU memory: not checked". Text
-  drawn into a texture is checked in any lecture.
+  drawn into a texture is checked in any lecture;
+- in a run that lost the deck's WebGL context, the GPU, and a console error, or a deck that didn't
+  start, seen in that run alone, which a loss can cause ("Freed and counted", above); and, once
+  the deck has started, a loss of any WebGL context but the deck's.
 
 Seeing more of it is a proposal ([lysark-v2.md](lysark-v2.md), section 7, "What `lysark check`
 can't see a scene leave").

@@ -187,6 +187,15 @@ jobs:
       - name: Check what a scene or a widget leaves behind
         run: node scripts/check-left-behind.mjs
 
+      # a course scene that makes the browser lose the deck's WebGL context, and give it back,
+      # each time it is shown: lysark check notices it on the engine's canvas alone, checks the
+      # lecture again, and fails it on the loss alone, its GPU lines not checked; and one that
+      # loses it as three.js makes the deck's renderer, so the deck never starts: the check sees
+      # that loss too; and one whose page never finishes loading: the check comes back from it
+      # (scripts/check-lost-context.mjs; docs/course-scenes.md, "Freed and counted")
+      - name: Check a lost WebGL context
+        run: node scripts/check-lost-context.mjs
+
       - uses: actions/upload-artifact@v4
         with:
           name: demo

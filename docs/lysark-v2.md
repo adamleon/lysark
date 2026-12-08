@@ -1182,6 +1182,7 @@ commit on a WebGL context the runner's browser lost and gave back at its start:
   failed on slow frames (handover.md). Back on the author's word only, with that cost.
 - `lysark check` notices a loss of the engine's WebGL context, says when it came, checks no GPU
   line of that run, and checks the lecture once more in a new browser; lost again, it fails.
+  Built the same day, differing from the proposal in five places, mine (its status line).
 
 ## 9. Open questions
 
