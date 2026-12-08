@@ -1260,6 +1260,11 @@ lectures), the unit tests and types, the API's types, the engine packed and inst
 installs it, every check script one at a time, and the failing course's code type-checked as a
 course does it.
 
+Released as engine v2.30.1 (2026-12-08), on the author's "Tag and push as you feel": a patch tag,
+as the proposal said, `lysark/api` and src/ unchanged, only `lysark check`. A lecture whose check
+lost the WebGL context once passes or fails on a second run now; one with no loss passes or fails
+as before. The extension stays 0.4.4. AIS2105 can move to it without a change of its own.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
@@ -2264,7 +2269,8 @@ waited for, and three smaller proposals, the same day (lysark-v2.md section 8): 
 stopping on a widget's error is built and released as engine v2.26.0, the 2048-a-side limit
 read only for the images three draws as engine v2.27.0, the PDF's own clock as engine v2.28.0,
 and course scripts' first part ([course-scripts.md](course-scripts.md)) as engine v2.29.0, their
-second part, `lysark check` naming what a script leaves behind, as engine v2.30.0 the same day.
+second part, `lysark check` naming what a script leaves behind, as engine v2.30.0 the same day;
+`lysark check` checking a lecture again after a lost WebGL context as engine v2.30.1.
 Step 18 is done; step 19, a template repo and API docs, waits for a second course
 ([lysark-for-others-proposal.md](lysark-for-others-proposal.md)). A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the

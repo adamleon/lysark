@@ -1184,6 +1184,12 @@ commit on a WebGL context the runner's browser lost and gave back at its start:
   line of that run, and checks the lecture once more in a new browser; lost again, it fails.
   Built the same day, differing from the proposal in five places, mine (its status line).
 
+Released as engine v2.30.1 (2026-12-08), with what its two reviews found, on the author's "Tag and
+push as you feel". A patch tag, as the proposal said: `lysark/api` doesn't change, and nothing
+under src/ does, only `lysark check`. A lecture whose check lost the WebGL context once passes or
+fails on a second run now, where it failed for what three.js made as it gave the context back;
+one with no loss passes or fails as before. The extension stays 0.4.4.
+
 ## 9. Open questions
 
 - ~~Marketplace publisher ID.~~ Answered in step 3: `simply-wyvern`, so the extension's ID is
