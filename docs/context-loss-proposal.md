@@ -1,6 +1,7 @@
 # A lost WebGL context in `lysark check` (a proposal, 2026-12-07)
 
-Not built: two small changes for the author's call, each its own release if wanted.
+The author's yes to both on 2026-12-08 (lysark-v2.md section 8). The first, the flag on Linux, is
+built (scripts/browser.mjs); the second is next.
 
 ## What happened
 

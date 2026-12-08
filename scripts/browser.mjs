@@ -2,6 +2,9 @@
 // `npx playwright-core install --with-deps chromium`, laptops normally never do.
 import { chromium, firefox } from 'playwright-core'
 
+/** where headless Chromium is told to render WebGL with ANGLE's SwiftShader from its start (below) */
+const SWIFTSHADER_FROM_THE_START = new Set(['win32', 'linux'])
+
 /** `args`: Chromium's own switches besides the engine's (the PDF export's, scripts/export-pdf.mjs) */
 export function launchChromium({ args = [] } = {}) {
   return launchBrowser('chromium', { args })
@@ -24,8 +27,12 @@ export async function launchBrowser(name, { headed = false, args = [] } = {}) {
       // in its first seconds, and three.js logs an error for each shader it
       // links meanwhile, which fails the checks at random (Playwright's
       // Chromium 1228, an AMD Radeon 890M laptop, 2026-11-25). Naming that
-      // backend gives the same renderer without the loss
-      args: [...(name === 'chromium' && process.platform === 'win32' ? ['--use-angle=swiftshader'] : []), ...args],
+      // backend gives the same renderer without the loss. On Linux, engine
+      // CI's Chromium lost a page's context in its first second once in sixty
+      // runs (2026-12-07), and lysark check failed the lecture for it: named
+      // there too, ANGLE's SwiftShader is the renderer from the start
+      // (docs/context-loss-proposal.md; the author's yes, 2026-12-08)
+      args: [...(name === 'chromium' && SWIFTSHADER_FROM_THE_START.has(process.platform) ? ['--use-angle=swiftshader'] : []), ...args],
     })
   } catch (err) {
     // only the missing-browser case gets the friendly hint; any other launch

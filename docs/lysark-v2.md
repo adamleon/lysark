@@ -1172,6 +1172,15 @@ widget's error:
 - The order is mine, not the author's: the three smaller ones first, each landed on its own,
   then course scripts, whose answer 5 leans on the fixed clock.
 
+Decided by the author on 2026-12-08 ("yes to both"), the two parts of
+[context-loss-proposal.md](context-loss-proposal.md), after engine CI failed v2.30.0's release
+commit on a WebGL context the runner's browser lost and gave back at its start:
+
+- `--use-angle=swiftshader` is passed to headless Chromium on Linux too, as on Windows
+  (scripts/browser.mjs).
+- `lysark check` notices a loss of the engine's WebGL context, says when it came, checks no GPU
+  line of that run, and checks the lecture once more in a new browser; lost again, it fails.
+
 ## 9. Open questions
 
 - ~~Marketplace publisher ID.~~ Answered in step 3: `simply-wyvern`, so the extension's ID is

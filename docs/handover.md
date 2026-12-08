@@ -1221,6 +1221,14 @@ passed on the next commit, 6ff98bb (run 47807109734), whose code is the release'
 runner, once in the last sixty runs. What would keep it from failing a lecture again is a
 proposal ([context-loss-proposal.md](context-loss-proposal.md)).
 
+**A lost WebGL context, the author's yes (2026-12-08)**: "yes to both", the proposal's two small
+changes, each landed on its own. The first: scripts/browser.mjs passes
+`--use-angle=swiftshader` to Chromium on Linux as on Windows, so ANGLE's SwiftShader renders
+WebGL from the browser's start; it serves `lysark check`, `lysark pdf` and the checks alike.
+Whether it keeps the start-up loss away can't be shown by one run, as it came once in sixty;
+which renderer CI's Chromium picked without it can't be read either, as CI's logs need a sign-in.
+The second change makes a loss show in CI's annotations, which can be read without one.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
@@ -2161,6 +2169,7 @@ See [step-1-split.md](step-1-split.md) for the full `lysark` command.
   for `webglcontextlost`. On engine CI's Linux, without the flag, it came once in sixty runs
   (2026-12-07), and `lysark check` failed a lecture for what three.js made as it restored the
   context: "4 textures, 3 framebuffers" ([context-loss-proposal.md](context-loss-proposal.md)).
+  The flag is passed on Linux too since 2026-12-08 (the author's yes).
 
 - **Preview tab rAF pause**: the Claude preview tab is backgrounded → `rAF` paused,
   render loop looks frozen, `preview_screenshot` times out. NOT a bug. Verify via
