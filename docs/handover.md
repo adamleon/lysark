@@ -1306,7 +1306,13 @@ and its PDF export likely takes about twice as long. A review of the change (thr
 finding tried by one refuting it) found nothing wrong in the checks; what it found was these
 docs, not yet written then, and a header that claimed more than the change did, both fixed. At
 full speed the gate passed: the unit tests and types, the API's types, every check above, and
-the editor check in Firefox too.
+the editor check in Firefox too. Engine CI passed on the change, 8766502 (run 48419049368).
+
+Released as engine v2.30.2 (2026-12-09), on the author's "Tag and push as you feel": a patch tag,
+`lysark/api` and src/ unchanged. `lysark check` and `lysark pdf` start Chromium with the flag on
+Linux too, so a course's CI draws its 3D views with SwiftShader, and its PDF export likely takes
+about twice as long; its 3D pictures may differ slightly from v2.30.1's, drawn by another
+renderer. The extension stays 0.4.4. AIS2105 can move to it without a change of its own.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -2314,7 +2320,8 @@ stopping on a widget's error is built and released as engine v2.26.0, the 2048-a
 read only for the images three draws as engine v2.27.0, the PDF's own clock as engine v2.28.0,
 and course scripts' first part ([course-scripts.md](course-scripts.md)) as engine v2.29.0, their
 second part, `lysark check` naming what a script leaves behind, as engine v2.30.0 the same day;
-`lysark check` checking a lecture again after a lost WebGL context as engine v2.30.1.
+`lysark check` checking a lecture again after a lost WebGL context as engine v2.30.1, and the
+flag on Linux again as engine v2.30.2.
 Step 18 is done; step 19, a template repo and API docs, waits for a second course
 ([lysark-for-others-proposal.md](lysark-for-others-proposal.md)). A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
