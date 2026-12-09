@@ -1233,7 +1233,7 @@ the flag would slow every course's `lysark pdf` on Linux CI too, for a loss that
 sixty runs, and the second change copes with that loss by itself. Which renderer CI's Chromium
 picks without the flag is still not read (CI's logs need a sign-in); that it is a faster one is
 all the timings say. CI passed on ad3d040, the flag taken out (run 48006457826), the PDF export
-taking 181 s again.
+taking 181 s again. Back on 2026-12-09, on the author's word (below).
 
 **The check noticing a lost WebGL context, built (2026-12-08)**: the proposal's second change;
 how it works is in [course-scenes.md](course-scenes.md), "Freed and counted". scripts/check-offline.mjs's
@@ -1267,6 +1267,46 @@ as before. The extension stays 0.4.4. AIS2105 can move to it without a change of
 Engine CI passed on the release commit 47c6a9c (run 48016009077): "Check a lost WebGL context"
 took 78 s, the PDF export 182 s, and no run lost its context (no such warning among the
 annotations).
+
+**The flag on Linux again, the author's yes (2026-12-09)**: "yes to the linux flag", knowing it
+doubles engine CI's PDF export and failed check-trajectories. scripts/browser.mjs passes
+`--use-angle=swiftshader` to headless Chromium on Linux again, as on Windows. In the run with it
+(48004003616), check-trajectories' one failure (its compare check, by the check-run annotations)
+stopped the test course's step, so check-looks, check-test-course and every step after it
+(lysark dev, the failing course's checks, the lost-context check) never ran with the flag.
+Before putting it back, every Chromium check engine CI runs was run here with the frames slowed
+by a preload (in the session's scratchpad, not the repo) that spends 500 ms of the main thread on
+the first WebGL draw of each task: a frame that draws the 3D view comes half a second later, one
+that draws nothing doesn't, as on CI, where the print checks, whose stepping frames draw nothing,
+passed. So slowed, the old check-trajectories failed its compare check as on CI (joint_1 at -1.5
+in 6 of 7 samples), and two checks CI passed, so CI's frames on agilus-duo came somewhat faster
+than two a second. Two harsher stand-ins, every frame slowed or every frame held back by a timer,
+failed more, mostly where nothing draws (the PDF clock's stepping frames) or where the stand-in
+broke the check's own count of frame callbacks; those weren't taken as findings. An audit of the
+check scripts (four readers, each timing finding tried by one refuting it) found where a check
+reads what a frame changes after a fixed wait. check-trajectories now takes each sample at least
+250 ms and one deck frame after the one before, seven of them, then more for up to 20 s until
+what it looks for has come (`sampled`); `show` waits for the slide's content to be shown, as its
+print part did, not 600 ms; idle's label gets 40 s, not 8 (the camera follows the swept tool for
+2 s counted in frames of at most 0.1 s, 20 frames or more); the path slider waits a frame.
+check-test-course waits two frames before it reads the cart's setpoint and the renderer's shaders,
+and for the content to be shown before it reads the title's stripe. check-editor's edits get the
+file's default 20 s, not 6: slowed, Scene Actions' new pose (a choice, a name, the name asked
+again, another, the edit) took longer. With drawing frames at two a second all of it passed:
+lysark check of the demo and of the test course's four lectures, check-trajectories, check-looks,
+check-test-course, check-dev, the failing course's four checks, the lost-context check and the
+editor check in Chromium. Not changed, from the audit: check-editor's other fixed waits (it
+passed under the flag on CI, and slowed here), the `blackout` scene's loss on its own loop's
+third frame, and `lysark check`'s waits of 450 and 300 ms on each slide (both passed slowed).
+Which renderer CI's Chromium picks without the flag is still not read; the job installs Mesa
+(`libgl1-mesa-dri`, `libegl1`) for Firefox before any Chromium check, so Mesa's llvmpipe is
+likely, unconfirmed. `lysark check` and `lysark pdf` start Chromium through the same
+scripts/browser.mjs, so a course's on Linux CI gets the flag too with the next engine release,
+and its PDF export likely takes about twice as long. A review of the change (three lenses, each
+finding tried by one refuting it) found nothing wrong in the checks; what it found was these
+docs, not yet written then, and a header that claimed more than the change did, both fixed. At
+full speed the gate passed: the unit tests and types, the API's types, every check above, and
+the editor check in Firefox too.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
@@ -2194,7 +2234,7 @@ See [step-1-split.md](step-1-split.md) for the full `lysark` command.
   `xvfb-run` (Mesa software OpenGL) with `webgl.force-enabled` (scripts/browser.mjs,
   build.yml). CI logs need a GitHub sign-in to read; the editor check also writes its
   failure as a public annotation (readable with the API, no token).
-- **Headless Chromium on Windows** (seen 2026-11-25, Playwright's Chromium 1228, an AMD Radeon
+- **Headless Chromium on Windows and Linux** (seen 2026-11-25, Playwright's Chromium 1228, an AMD Radeon
   890M laptop): with no flags it renders WebGL with ANGLE's SwiftShader but loses every page's
   context once in its first seconds, and three.js logs `Shader Error … VALIDATE_STATUS false` for
   each program linked meanwhile, so a check fails or not by timing. scripts/browser.mjs passes
@@ -2203,10 +2243,11 @@ See [step-1-split.md](step-1-split.md) for the full `lysark` command.
   for `webglcontextlost`. On engine CI's Linux, without the flag, it came once in sixty runs
   (2026-12-07), and `lysark check` failed a lecture for what three.js made as it restored the
   context: "4 textures, 3 framebuffers" ([context-loss-proposal.md](context-loss-proposal.md)).
-  Passed on Linux too on 2026-12-08 (the author's yes), it was taken out the same day: there it
-  names a slower renderer than Chromium's own, so engine CI's PDF export took twice as long and
-  check-trajectories failed on slow frames. `lysark check` checks a lecture again after a loss
-  instead.
+  The flag is passed on Linux too since 2026-12-09 (the author's yes; on 2026-12-08 it was
+  taken out again for its cost): there it names a slower renderer than Chromium's own, so engine
+  CI's PDF export takes twice as long, and two robots moving draw at about two frames a second.
+  An engine check that reads what a frame changes waits for the deck's frames, not for time alone
+  (check-trajectories' `sampled`). `lysark check` also checks a lecture again after a loss.
 
 - **Preview tab rAF pause**: the Claude preview tab is backgrounded → `rAF` paused,
   render loop looks frozen, `preview_screenshot` times out. NOT a bug. Verify via

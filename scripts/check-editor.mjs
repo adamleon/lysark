@@ -567,6 +567,9 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
     // savedSays then takes only a message from after it, where two saves in a row say the same
     const markBanner = () =>
       inPanel((w) => [...w.document.querySelectorAll('div')].find((d) => d.style.position === 'fixed' && d.style.bottom === '12px')?.append(w.document.createComment('check')))
+    // 20 s by default: a save goes through the panel and the host, and back, in several steps,
+    // each between the deck's frames, which come at a few a second where headless Chromium draws
+    // with SwiftShader on a machine without a GPU (scripts/browser.mjs)
     const waitFor = async (test, tries = 40, every = 500) => {
       for (let i = 0; i < tries; i++) {
         const value = await test()
@@ -1245,7 +1248,7 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
         return true
       })
       if (!chose) return fail("the Save pose as… dialog has no row for the pose 'low'")
-      let asEdit = await waitFor(async () => host.edits[editsHere], 20, 300)
+      let asEdit = await waitFor(async () => host.edits[editsHere])
       const asPaths = asEdit?.message.changes.map((c) => c.path) ?? []
       if (!asEdit?.result.ok || JSON.stringify(asPaths) !== JSON.stringify(['slides.md', 'scenes/arm.yaml'])) {
         return fail(`Save pose as… the pose 'low' was not one edit to slides.md and scenes/arm.yaml: ${JSON.stringify(asEdit ?? null)} (the panel says: ${await banner()})`)
@@ -1276,7 +1279,7 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
       const asksBefore = host.asks.length
       editsHere = host.edits.length
       await toRuntime({ type: 'lysark:request-actions' })
-      const q1Edit = await waitFor(async () => host.edits[editsHere], 20, 300)
+      const q1Edit = await waitFor(async () => host.edits[editsHere])
       const asks = host.asks.slice(asksBefore)
       const offered = asks[0]?.items?.map((item) => item.value) ?? []
       if (!offered.includes('pose-new') || !offered.includes('pose:reach') || !offered.includes('pose-slide')) {
@@ -1304,7 +1307,7 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
       host.answers.push('pose:reach')
       editsHere = host.edits.length
       await toRuntime({ type: 'lysark:request-actions' })
-      const reachEdit = await waitFor(async () => host.edits[editsHere], 20, 300)
+      const reachEdit = await waitFor(async () => host.edits[editsHere])
       const reach = parseYaml(host.docs.get('scenes/arm.yaml').text).poses.reach
       if (!reachEdit?.result.ok || JSON.stringify(reach) !== JSON.stringify(armPose) || frontmatters()[ownSlide].joints !== 'reach') {
         return fail(`Scene Actions… 'Save pose as: the pose reach' gave reach ${JSON.stringify(reach)} and the slide ${JSON.stringify(frontmatters()[ownSlide].joints)}: ${JSON.stringify(reachEdit ?? null)} (the panel says: ${await banner()})`)
@@ -1335,7 +1338,7 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
           input.value = 'grip'
           input.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
         })
-        asEdit = await waitFor(async () => host.edits[editsHere], 20, 300)
+        asEdit = await waitFor(async () => host.edits[editsHere])
         const kinds = asEdit?.message.changes.map((c) => (typeof c.create === 'string' ? `create ${c.path}` : c.path)) ?? []
         if (!asEdit?.result.ok || JSON.stringify(kinds) !== JSON.stringify(['slides.md', 'create scenes/agilus.yaml'])) {
           return fail(`Save pose as… a new pose did not name it on the slide and create scenes/agilus.yaml: ${JSON.stringify(asEdit ?? null)} (the panel says: ${await banner()})`)
@@ -1402,7 +1405,7 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
       const named = frontmatters()[ownSlide].joints
       editsHere = host.edits.length
       await key('p')
-      const dragEdit = await waitFor(async () => host.edits[editsHere], 20, 300)
+      const dragEdit = await waitFor(async () => host.edits[editsHere])
       if (!dragEdit?.result.ok) return fail(`P after the drag did not save: ${JSON.stringify(dragEdit ?? null)} (the panel says: ${await banner()})`)
       const dragged = typeof named === 'string' ? parseYaml(host.docs.get('scenes/arm.yaml').text).poses[named] : frontmatters()[ownSlide].joints
       const want = qAfter.map((q) => Number(q.toFixed(2)))

@@ -106,6 +106,8 @@ try {
     .then((el) => el.textContent())
     .catch(() => null)
   expect(title === 'Tidsskalering – cubic', `a curve without a title has the course's words, 'Tidsskalering – cubic' (got '${title}')`)
+  // the content is shown two frames after it is put in (src/overlay/overlay.ts)
+  await page.waitForSelector('.slide-content.shown h2', { timeout: 10_000 }).catch(() => {})
   const stripe = await page.evaluate(() => {
     const h2 = document.querySelector('.slide-content.shown h2')
     return h2 ? getComputedStyle(h2, '::after').backgroundImage : ''
@@ -223,7 +225,10 @@ try {
       L.engine.goTo(L.engine.opts.slides.findIndex((s) => s.id === id), 'forward')
     }, id)
     await page.waitForFunction((id) => window.__lysark.engine.current.id === id && !window.__lysark.sceneManager.busy, id, { timeout: 30_000 })
-    await page.waitForTimeout(300)
+    // and two of the deck's frames, drawn with the slide's settings: within one running scene,
+    // the change draws nothing until the next frame (src/engine/scene-manager.ts), and frames can
+    // come slower than 300 ms (scripts/browser.mjs)
+    await Promise.all([page.waitForTimeout(300), page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))])
   }
   // the course's own widget (lysark/widgets/gauge.ts, docs/course-widgets.md): built from the course's
   // code, its look from custom.css, showing where the cart came to rest, x = 0.3 of -0.6 to 0.6
@@ -256,8 +261,9 @@ try {
   // stops it, where the slide before puts the cart
   await goToScene('sway')
   /**
-   * the script running, the cart's setpoint now and 250 ms later, its playback, and whether the
-   * scripts' feature says it moves the robot on purpose (docs/features.md, "Still")
+   * the script running, the cart's setpoint now and 250 ms and two of the deck's frames later (the
+   * script sets it in its frame, and frames can come slower than that), its playback, and whether
+   * the scripts' feature says it moves the robot on purpose (docs/features.md, "Still")
    */
   const cart = () =>
     page.evaluate(async () => {
@@ -266,6 +272,7 @@ try {
       const first = x?.setpoint
       const moving = L.scripts.feature.moving()
       await new Promise((resolve) => setTimeout(resolve, 250))
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
       return { running: L.scripts.running, step: L.engine.step, setpoints: [first, x?.setpoint], playback: x?.playback ?? null, moving }
     })
   const rests = await cart()

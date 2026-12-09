@@ -38,6 +38,15 @@
 // Z-up, which its loader turns as it should, and the GL driver's performance
 // notes: on CI's software OpenGL, Chromium notes a stall when the canvas is
 // read for the snapshot a scene-to-scene change shows (spec §4.1).
+//
+// Where a check reads what the deck's frames change, it waits for the frames,
+// not for time alone: on engine CI's Linux, headless Chromium draws with
+// ANGLE's SwiftShader (scripts/browser.mjs), at about two frames a second on
+// agilus-duo, and a
+// playback under `time` steps once a frame, by at most 0.1 s
+// (src/robotics/trajectory/feature.ts). A sample is taken at least 250 ms and
+// one deck frame after the one before, and the samples go on, for up to 20 s,
+// until what they look for has come.
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { launchChromium } from './browser.mjs'
@@ -77,8 +86,28 @@ try {
     if (index < 0) throw new Error(`the lecture has no slide '${id}'`)
     await page.evaluate((n) => window.__lysark.engine.goTo(n, 'forward'), index)
     await page.waitForFunction(() => !window.__lysark.sceneManager.busy, null, { timeout: 15000 })
-    // the overlay swaps the slide's content after its fade (overlay.ts)
-    await page.waitForTimeout(600)
+    // the overlay swaps the slide's content after its fade, and shows it two frames later
+    // (src/overlay/overlay.ts), as the print part below waits for too
+    await page.waitForFunction(
+      (id) => window.__lysark.engine.current.id === id && document.querySelectorAll('.slide-content').length === 1 && !!document.querySelector('.slide-content.shown'),
+      id,
+      { timeout: 15000 },
+    )
+  }
+  /** the next frame of the deck: its loop asks for each frame before anything asked here */
+  const nextFrame = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done())))
+  /**
+   * `read(arg)` in the page, at least 250 ms and one deck frame apart: 7 times, and on until
+   * `enough` holds of what was read, for up to 20 s from the first
+   */
+  const sampled = async (read, arg, enough) => {
+    const seen = []
+    const until = Date.now() + 20000
+    while (seen.length < 7 || (!enough(seen) && Date.now() < until)) {
+      seen.push(await page.evaluate(read, arg))
+      await Promise.all([page.waitForTimeout(250), nextFrame()])
+    }
+    return seen
   }
   /** what the slide shown has: widgets, traces and the joints' state */
   const state = () =>
@@ -138,9 +167,11 @@ try {
   check((await labels()) === 1, 'idle: the anchored label is built', await labels())
   // the camera looks at tool0, which idle keeps moving: it follows it for two seconds, comes to
   // rest and hands the view back, and the label, which waits for it, shows (src/features/camera.ts;
-  // until engine v2.22.0 it followed for good, and the label never showed)
+  // until engine v2.22.0 it followed for good, and the label never showed). The two seconds are
+  // counted in frames of at most 0.1 s, 20 frames or more: at two frames a second, 10 s and
+  // the camera's coming to rest after them, so the wait leaves room for a slower one
   const idleShown = await page
-    .waitForFunction(() => document.querySelector('.anchor-label.revealed') !== null, null, { timeout: 8000 })
+    .waitForFunction(() => document.querySelector('.anchor-label.revealed') !== null, null, { timeout: 40000 })
     .then(() => true)
     .catch(() => false)
   const handedBack = await page.evaluate(() => !window.__lysark.cameraCtl.active && window.__lysark.controls.enabled)
@@ -171,13 +202,13 @@ try {
     check(a.traces === 2, `${id}: both traces are drawn`, a.traces)
     check(await playing(), `${id}: joint_1 gets its playback`)
     const start = (await state()).joint1.playback?.x
-    // the path slider to its end
+    // the path slider to its end; the trajectory puts the joints there in the deck's next frame
     await page.evaluate(() => {
       const input = document.querySelector('.slide-content.shown .slide-widgets input[type="range"]')
       input.value = input.max
       input.dispatchEvent(new Event('input', { bubbles: true }))
     })
-    await page.waitForTimeout(300)
+    await Promise.all([page.waitForTimeout(300), nextFrame()])
     const end = (await state()).joint1.playback?.x
     if (id === 'joint-space') check(Math.abs(end - 1.2) < 1e-6, 'joint-space: the path slider at its end puts joint_1 at the end, 1.2', [start, end])
     else check(typeof end === 'number' && Math.abs(end - start) > 0.5, 'task-space: the path slider moves joint_1 along the line', [start, end])
@@ -189,41 +220,28 @@ try {
   check(a.widgets === a.wanted && a.wanted === 1, 'profile: the curve is on the page', [a.widgets, a.wanted])
   check(a.traces === 0, "profile: the slider slide's traces are gone", a.traces)
   check(await playing(), 'profile: joint_1 gets its playback')
-  /** joint_1's playback over 1.5 s: past the profile's dwell of 0.7 s, it moves */
-  const run = async (name = 'joint_1') => {
-    const xs = []
-    for (let i = 0; i < 7; i++) {
-      xs.push(await page.evaluate((name) => window.__lysark.sceneManager.active?.channels[name]?.playback?.x, name))
-      await page.waitForTimeout(250)
-    }
-    return xs
-  }
   const moves = (xs) => new Set(xs.map((x) => x?.toFixed(3))).size > 2
+  /** joint_1's playback, sampled until it moves: past the profile's dwell of 0.7 s, it does */
+  const run = (name = 'joint_1') => sampled((name) => window.__lysark.sceneManager.active?.channels[name]?.playback?.x, name, moves)
   /** the cubic's s at the normalized time τ (src/robotics/time-scaling.ts) */
   const cubic = (tau) => 3 * tau * tau - 2 * tau * tau * tau
   /**
-   * where each plot's marker is over 1.5 s, by the plot's class, as a fraction of its plot's
-   * width (each plot's x runs from 0 to 1), and joint_1's playback in the same frame
+   * where each plot's marker is, by the plot's class, as a fraction of its plot's width (each
+   * plot's x runs from 0 to 1), and joint_1's playback in the same frame: sampled until each
+   * marker has been in more than two places
    */
-  const markersOver = async (...plots) => {
-    const seen = []
-    for (let i = 0; i < 7; i++) {
-      seen.push(
-        await page.evaluate(
-          (plots) => ({
-            at: plots.map((plot) => {
-              const marker = document.querySelector(`.slide-content.shown .${plot} .curve-marker`)
-              return marker ? Number((parseFloat(marker.style.left) / marker.parentElement.clientWidth).toFixed(4)) : null
-            }),
-            x: window.__lysark.sceneManager.active?.channels.joint_1?.playback?.x ?? null,
-          }),
-          plots,
-        ),
-      )
-      await page.waitForTimeout(250)
-    }
-    return seen
-  }
+  const markersOver = (...plots) =>
+    sampled(
+      (plots) => ({
+        at: plots.map((plot) => {
+          const marker = document.querySelector(`.slide-content.shown .${plot} .curve-marker`)
+          return marker ? Number((parseFloat(marker.style.left) / marker.parentElement.clientWidth).toFixed(4)) : null
+        }),
+        x: window.__lysark.sceneManager.active?.channels.joint_1?.playback?.x ?? null,
+      }),
+      plots,
+      (seen) => plots.every((_, i) => new Set(seen.map((m) => m.at[i])).size > 2),
+    )
   let xs = await run()
   check(moves(xs), 'profile: joint_1 moves by itself', xs)
   /** whether the shown slide's anchored label shows within 4 s */

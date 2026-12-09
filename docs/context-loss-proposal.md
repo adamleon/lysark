@@ -3,7 +3,8 @@
 The author's yes to both on 2026-12-08 (lysark-v2.md section 8). The first, the flag on Linux,
 was built and taken out again the same day: on engine CI it made the PDF export take twice as long
 and failed a check on slow frames, so section 1's "the renderer is the one it already uses" was
-wrong (handover.md). The second is built (scripts/check-offline.mjs; how it works is in
+wrong (handover.md). It is back since 2026-12-09, on the author's word, with that cost; the
+engine's checks that failed on slow frames wait for the deck's frames now. The second is built (scripts/check-offline.mjs; how it works is in
 course-scenes.md, "Freed and counted"), and differs from what follows in five places, mine:
 
 - The warning annotation is made where the lecture is checked again, so every caller makes one,
@@ -57,7 +58,8 @@ flag and without. Waits for the author's yes, as the Windows flag did.
 twice" took 346 s against 179 s the run before, on a runner as fast by its unit tests (78 s
 both), and check-trajectories failed its compare check, the robots' joints barely moving between
 samples a quarter-second apart. So the flag named a slower renderer than the one CI's Chromium
-picks by itself, which this proposal took for SwiftShader too.)
+picks by itself, which this proposal took for SwiftShader too. Back on 2026-12-09, on the
+author's word, with that cost: handover.md.)
 
 ## 2. The check noticing a loss
 
@@ -110,5 +112,5 @@ of the first run is kept, and how the test lecture loses its context.
 The deck in class: three restores its context and makes everything again as it next draws;
 whether the engine should do more (say it, build the scene again) is the author's call. `lysark
 pdf` would draw a page's scene empty if the context were lost as that page is drawn; it starts
-Chromium through the same scripts/browser.mjs, so the flag above would have covered it on Linux
-too.
+Chromium through the same scripts/browser.mjs, so the flag above covers it on Linux too, since
+2026-12-09.
