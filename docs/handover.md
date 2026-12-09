@@ -1313,6 +1313,7 @@ Released as engine v2.30.2 (2026-12-09), on the author's "Tag and push as you fe
 Linux too, so a course's CI draws its 3D views with SwiftShader, and its PDF export likely takes
 about twice as long; its 3D pictures may differ slightly from v2.30.1's, drawn by another
 renderer. The extension stays 0.4.4. AIS2105 can move to it without a change of its own.
+Engine CI passed on the release commit 157490d (run 48422760051).
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
