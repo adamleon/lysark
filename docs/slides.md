@@ -47,8 +47,8 @@ layout: center
   horizontal rule in the text is `***`.
 - Here, any line that starts with ```` ``` ```` or `~~~`, after any spaces, opens or closes a
   code block, so a code block that shows such a line (an example of a code block) is cut by it.
-  Between two lines it shows, a `---` starts a slide, a `#` line is the title if no heading
-  comes before it, and a pause starts a step. If it shows an odd number, the slides after
+  Between two lines it shows, a `---` starts a slide, a `#` line can be the slide's title or the
+  lecture's, and a pause starts a step. If it shows an odd number, the slides after
   it are run into its slide without a word, until a `---` with an even number of such lines
   before it in all, often the end of the file.
 - Before the first slide's `---` there can only be blank lines.
@@ -542,10 +542,9 @@ slides: slide 4 camera has unknown key 'lookat'
 A key written twice gives the YAML reader's own message, whose line 1 is the slide's first
 settings line, the one after its `---`. A key with no space after its colon (`scene:arm`) is
 text, not a key: at the start of a line the YAML reader or the build refuses it, though neither
-says that a space is missing. Indented under a plain value (not quoted, not in `{ }` or `[ ]`),
-it is joined to that value: under a text value (`id:`) it builds without a word, and under any
-other, that value's own check refuses it. Under a quoted value, or one in `{ }` or `[ ]`, the YAML
-reader refuses it. None of them says that a space is missing.
+says that a space is missing. Indented under a value, it is either refused by the YAML reader or
+joined to that value, and then refused by the value's own check, or, under a text value like
+`id:`, built without a word. None of them says that a space is missing.
 
 ## What the build doesn't check yet
 

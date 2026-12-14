@@ -463,12 +463,18 @@ describe("docs/slides.md: the engine's scenes", () => {
     expect(bullet).not.toBeNull()
     const anchors = new Set(sceneNames().flatMap((name) => sceneDescription(name)!.anchors))
     expect(new Set(codes(bullet![1]).filter((code) => !sceneNames().includes(code) && !code.endsWith(':')))).toEqual(anchors)
-    const pairs = [...bullet![1].matchAll(/`([\w-]+)` on `([\w-]+)`/g), ...bullet![1].matchAll(/on `([\w-]+)` its `([\w-]+)` and `([\w-]+)`/g)]
-    expect(pairs.length).toBeGreaterThan(1)
-    for (const m of bullet![1].matchAll(/`([\w-]+)` on `([\w-]+)`/g)) expect(sceneDescription(m[2])?.anchors, m[0]).toContain(m[1])
+    // each anchor but the robots' `base` is given its scene ("`tool0` on `agilus`", "on `pendulum`
+    // its `pivot` and `bob`"), and the scene has it
+    const paired = new Set<string>(['base'])
+    for (const m of bullet![1].matchAll(/`([\w-]+)` on `([\w-]+)`/g)) {
+      expect(sceneDescription(m[2])?.anchors, m[0]).toContain(m[1])
+      paired.add(m[1])
+    }
     for (const m of bullet![1].matchAll(/on `([\w-]+)` its `([\w-]+)` and `([\w-]+)`/g)) {
       expect(sceneDescription(m[1])?.anchors, m[0]).toEqual(expect.arrayContaining([m[2], m[3]]))
+      paired.add(m[2]).add(m[3])
     }
+    expect(paired).toEqual(anchors)
   })
 
   it("lists each scene's channels in order, with the joints' limits", () => {
@@ -535,7 +541,8 @@ describe('docs/slides.md: the file and the text', () => {
     expect(fails(shows('---'))).toMatch(/unterminated frontmatter block/)
     expect(compile(shows('# a comment'))[0].title).toBe('a comment')
     expect(compile(shows('# a comment').replace('Intro.', '## Title'))[0].title).toBe('Title')
-    says('a `#` line is the title if no heading comes before it')
+    expect(lectureTitle(shows('# a comment').replace('Intro.', '## Title'), 'folder')).toBe('a comment')
+    says("a `#` line can be the slide's title or the lecture's")
     expect(lectureTitle(shows('# a comment'), 'folder')).toBe('a comment')
     expect(compile(shows('<!-- pause -->'))[0].fragments).toHaveLength(2)
     // an odd number: the slides after it run in, past a later ordinary block too, to the end here
@@ -643,15 +650,20 @@ describe('docs/slides.md: its examples and messages', () => {
     // indented under a value, it is joined to the value: a text one builds, any other refuses it
     expect(one('id: intro\n  layout:center').id).toBe('intro layout:center')
     expect(fails('---\nlayout: center\n  id:x\n---\n')).toMatch(/layout: center id:x, which isn't a layout/)
-    says('Indented under a plain value (not quoted, not in `{ }` or `[ ]`), it is joined to that value')
-    says('under a text value (`id:`) it builds without a word, and under any other, that value\'s own check refuses it')
-    // under a quoted value, or one in { } or [ ], the YAML reader refuses it
-    for (const settings of ['id: "intro"\n  scene:arm', 'scene: arm\ncamera: { distance: 2 }\n  joints:x', 'scene: arm\nwidgets: [{ type: plot, bind: joint1 }]\n  x:y']) {
+    // or the YAML reader refuses it (a quoted value, one in { } or [ ], one with a comment after it)
+    for (const settings of [
+      'id: "intro"\n  scene:arm',
+      'scene: arm\ncamera: { distance: 2 }\n  joints:x',
+      'scene: arm\nwidgets: [{ type: plot, bind: joint1 }]\n  x:y',
+      'id: intro # the first\n  scene:arm',
+    ]) {
       const message = fails(`---\n${settings}\n---\n`)
       expect(message, settings).toMatch(/at line \d/)
       expect(message, settings).not.toMatch(/space/)
     }
-    says('Under a quoted value, or one in `{ }` or `[ ]`, the YAML reader refuses it.')
+    says(
+      "Indented under a value, it is either refused by the YAML reader or joined to that value, and then refused by the value's own check, or, under a text value like `id:`, built without a word.",
+    )
   })
 })
 
