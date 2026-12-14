@@ -44,10 +44,13 @@ layout: center
   has both lines, as the first one above does.
 - A `---` line has nothing else on it but spaces after. In the text, one inside a code block
   (```` ``` ```` or `~~~`) doesn't count; anywhere else it starts the next slide, so a
-  horizontal rule in the text is `***`. Any line that starts with ```` ``` ```` or `~~~`, after
-  any spaces, opens or closes a code block here, so a code block can't show such a line (an
-  example of a code block): after it, a `---` starts the next slide, and after the block's real
-  end, the slides up to the next such line are run into this one, without a word.
+  horizontal rule in the text is `***`.
+- Here, any line that starts with ```` ``` ```` or `~~~`, after any spaces, opens or closes a
+  code block, so a code block that shows such a line (an example of a code block) is cut by it.
+  The text between two lines it shows counts as outside a block: a `---` there starts a slide, a
+  `#` line is the title, and a pause starts a step. If it shows an odd number, the slides after
+  it are run into its slide without a word, until a `---` with an even number of such lines
+  before it in all, often the end of the file.
 - Before the first slide's `---` there can only be blank lines.
 - The settings are a YAML mapping, one key per setting ([below](#a-slides-settings)). Comments
   (`#`) are fine. YAML's `&name` and `*name` work only within one slide's settings, and `<<:`
@@ -539,8 +542,9 @@ slides: slide 4 camera has unknown key 'lookat'
 A key written twice gives the YAML reader's own message, whose line 1 is the slide's first
 settings line, the one after its `---`. A key with no space after its colon (`scene:arm`) is
 text, not a key: at the start of a line the YAML reader or the build refuses it, though neither
-says that a space is missing, and indented under a value it is joined to that value, and
-builds.
+says that a space is missing. Indented under a value, it is joined to that value: under a text
+value (`id:`) it builds without a word, and under any other, that value's own check refuses it,
+again without saying that a space is missing.
 
 ## What the build doesn't check yet
 
@@ -555,7 +559,9 @@ These build without a word, and behave as said:
   and a `toggle` outside `agilus-duo` does nothing.
 - `idle:`, `script:` and `trajectory:` can drive the same joint, and fight over it.
 - `scene: ""` builds, and the slide fails as it is shown, which `lysark check` finds.
-- A code block that shows a ```` ``` ```` line runs the slides after it into its own, up to the
-  next such line ([the file](#the-file)).
+- A code block that shows a ```` ``` ```` line is cut by it: what it shows can be the slide's
+  title, a step or a new slide, and the slides after it can be run into its own
+  ([the file](#the-file)).
 - HTML that names a file in other ways (`<link href>`, an SVG `<use href>`, `@import` or
-  `url()` in a `<style>`, a relative `<a href>`) builds, and doesn't work offline.
+  `url()` in a `<style>`, a relative `<a href>`, a `url()` in a tag after a `>` inside quotes)
+  builds, and doesn't work offline.

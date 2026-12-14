@@ -19,6 +19,7 @@ import {
 import { IMAGE_TYPES } from './src/compiler/image-types'
 import { MEDIA_TYPES } from './src/compiler/media-types'
 import { scriptDescriptions, useScriptDescriptions } from './src/compiler/script-descriptions'
+import { DEFAULT_SETTINGS } from './src/course/course-settings'
 import { BUILT_IN_KEYS, SCENE_ONLY_BUILT_INS } from './src/compiler/slide-keys'
 import { moduleWidgetCheckers } from './src/compiler/widget-checkers'
 import { widgetDescriptions } from './src/compiler/widget-descriptions'
@@ -36,7 +37,9 @@ import { courseScenes, courseScripts } from './vite-plugin-scenes'
  * are required and their defaults; each of its examples and quoted messages is what the compiler
  * makes of it; and what it says the build stops at, or lets through, it does. Its tables are found
  * by the first cell of their header row ("Slide key", "`camera:` key", …), so the doc can be
- * reworded around them.
+ * reworded around them; a sentence that states a fact the code has is held by its words (`says`),
+ * so rewording it means rewording its check. What a value means (that `swing.error` is the
+ * setpoint less the value) is the doc's to say, and isn't held.
  */
 
 const ROOT = dirname(fileURLToPath(import.meta.url))
@@ -72,8 +75,13 @@ function cell(header: string, name: string, column = 1): string {
 }
 /** the doc says a default exactly, ending its cell or its sentence: not `Without it, 0.55` or `6 minutes` */
 function saysDefault(text: string, value: string, lead = 'Without it,'): void {
+  expect(text.split(lead), `"${lead}" once in: ${text}`).toHaveLength(2)
   expect(text).toMatch(new RegExp(`${escape(lead)} ${escape(value)}(?=\\s*$|\\.\\s)`))
 }
+/** the doc's text with its line breaks and indents as single spaces */
+const PROSE = DOC.replace(/\s+/g, ' ')
+/** the doc says this, word for word (its line breaks aside) */
+const says = (words: string): void => expect(PROSE, `docs/slides.md says: ${words}`).toContain(words)
 const TOKENS = new MarkdownIt().parse(DOC, {})
 /** the doc's headings as markdown-it reads them (not a # line in a code block): level, text, line */
 const HEADINGS = TOKENS.flatMap((token, i) =>
@@ -102,6 +110,24 @@ const blocks = (info: string): string[] => BLOCKS.filter((b) => b.info === info)
  * together.
  */
 const CONTROL_WIDGETS: Record<string, string> = { time: 'transport', slider: 'path' }
+
+/** a scene's code, next to its description */
+const sceneCode = (name: string): string => readFileSync(join(ROOT, sceneDescription(name)!.path.replace(/\.ya?ml$/, '.ts')), 'utf8')
+/** the engine's scenes that solve for their joints: their code makes an IK solver (src/robotics/ik.ts) */
+const ikScenes = (): string[] => ENGINE_SCENES.map((d) => d.name).filter((name) => /\bcreateIkSolver\(/.test(sceneCode(name)))
+/** the engine's scenes a toggle works on: their code can swap which robot is solid (`setSolid`) */
+const toggleScenes = (): string[] => ENGINE_SCENES.map((d) => d.name).filter((name) => /\bsetSolid\b/.test(sceneCode(name)))
+/**
+ * What a widget type needs besides its keys, as the Widget type table's Needs column says it: the
+ * control that drives it, the scene a toggle works on, and a trajectory for the joint graph (whose
+ * builder gives no widget without the trajectory's samples, src/robotics/trajectory/widgets.ts).
+ * A type not here needs a channel if its `bind` is required, and nothing else.
+ */
+const NEEDS = (): Record<string, string> => ({
+  ...Object.fromEntries(Object.entries(CONTROL_WIDGETS).map(([control, widget]) => [widget, `\`control: ${control}\``])),
+  toggle: toggleScenes().map((name) => `\`${name}\``).join(', '),
+  jointgraph: 'a `trajectory:`',
+})
 
 const compile = (source: string): CompiledSlide[] => compileLecture(source).slides
 const fails = (source: string): string => {
@@ -187,18 +213,24 @@ describe("docs/slides.md: a slide's settings", () => {
       trajectory: 'trajectory' in next,
     }
     for (const key of names('Slide key')) expect(kept[key] ? 'yes' : 'no', key).toBe(carries[key])
+    says('the slides after it in the same run of the scene keep it')
+    // a slide key is never required, so the table says so of none
+    for (const row of table('Slide key')) expect(row.join(' '), row[0]).not.toContain('Required')
     expect(compile('---\nscene: arm\n---\n---\n---\n')[1].scene).toBeUndefined()
   })
 
   it("says where look: and render: belong", () => {
     expect(fails('---\nlook: toon\n---\n')).toContain('docs/looks.md')
     expect(fails('---\nrender: {}\n---\n')).toContain('docs/render-settings.md')
+    says('`look:` and `render:` say where they belong')
   })
 
   it('lists the layouts, panel first, which a slide without one has', () => {
     expect(names('`layout:` value')).toEqual(layoutNames())
-    expect(cell('`layout:` value', 'panel')).toMatch(/^the default/)
+    for (const name of layoutNames()) expect(cell('`layout:` value', name).includes('the default'), name).toBe(name === 'panel')
     expect(compile('---\n---\n')[0].layout).toBe('panel')
+    says("A slide with no `layout:` is `panel`; it doesn't carry on.")
+    expect(compile('---\nlayout: center\n---\n---\n---\n')[1].layout).toBe('panel')
   })
 
   it("says a scene's name must be one there is, capital letters too", () => {
@@ -213,6 +245,9 @@ describe("docs/slides.md: a slide's settings", () => {
     expect(names('`vector:` key')).toEqual(VECTOR_KEYS)
     expect(names('`idle:` key')).toEqual(IDLE_KEYS)
     expect(names('`trajectory:` key')).toEqual(TRAJECTORY_KEYS)
+    expect(cell('`camera:` key', 'distance')).toMatch(/Not with `offset`$/)
+    expect(fails('---\nscene: arm\ncamera: { offset: [1, 1, 1], distance: 2 }\n---\n')).toMatch(/both offset and distance/)
+    expect(one('scene: arm\ncamera: { lookAt: base, distance: 2 }').effective.camera?.distance).toBe(2)
   })
 
   it('gives the defaults the compiler fills in', () => {
@@ -239,6 +274,13 @@ describe("docs/slides.md: a slide's settings", () => {
     expect(spring).not.toBeNull()
     saysDefault(cell('`spring:` key', 'omega'), spring![1], 'Without a spring,')
     saysDefault(cell('`spring:` key', 'zeta'), spring![2], 'Without a spring,')
+    // a slide's id, the media limit and how long the camera follows a moving anchor
+    expect(compile('---\n---\n---\n---\n').map((s) => s.id)).toEqual(['slide-1', 'slide-2'])
+    says('Without one, a slide is `slide-<n>`, its number.')
+    says(`up to \`media-limit\` megabytes a lecture, ${DEFAULT_SETTINGS.mediaLimit} unless the course`)
+    const follow = /export const FOLLOW_SECONDS = ([\d.]+)/.exec(readFileSync(join(ROOT, 'src/features/camera.ts'), 'utf8'))
+    expect(follow).not.toBeNull()
+    says(`it follows for ${follow![1]} s and then stays`)
   })
 
   it("names every value of a trajectory's control, space and trace that the compiler takes, and no other", () => {
@@ -265,6 +307,10 @@ describe("docs/slides.md: a slide's settings", () => {
       expect(cell('`trajectory:` key', 'control'), widget).toContain(`\`${control}\`, the \`${widget}\` widget`)
       expect(cell('Widget type', widget, 2), widget).toBe(`\`control: ${control}\``)
     }
+    // space: task and trace need a scene that solves for its joints, as the Scene table says
+    const ik = /`space: task` and `trace` need a scene that can solve for its joints: ([^.]+)\./.exec(PROSE)
+    expect(ik).not.toBeNull()
+    expect(codes(ik![1]).sort()).toEqual(ikScenes().sort())
     // "Required, but for control: slider"
     expect(cell('`trajectory:` key', 'profile')).toMatch(/Required, but for `control: slider`/)
     expect(cell('`trajectory:` key', 'duration')).toMatch(/Required, but for `control: slider`/)
@@ -345,6 +391,14 @@ describe('docs/slides.md: widget types', () => {
     expect(said?.[1].split(', ')).toEqual(types)
   })
 
+  it('says what each widget type needs', () => {
+    const needs = NEEDS()
+    for (const type of names('Widget type')) {
+      const bind = names(`\`${type}\` key`).includes('bind') && cell(`\`${type}\` key`, 'bind').includes('Required')
+      expect(cell('Widget type', type, 2), type).toBe(needs[type] ?? (bind ? 'a channel' : ''))
+    }
+  })
+
   it("lists each type's keys, and the slider's pid", () => {
     for (const type of names('Widget type')) {
       expect(names(`\`${type}\` key`), type).toEqual(keysOf(type))
@@ -394,9 +448,17 @@ describe("docs/slides.md: the engine's scenes", () => {
       // a scene solves for its joints when its code makes an IK solver (src/robotics/ik.ts),
       // which the trajectory and the editor find as the built scene's `ik`; a test can't build a
       // scene (it needs a DOM), so it reads the code. A description key would be surer (handover)
-      const code = readFileSync(join(ROOT, description.path.replace(/\.ya?ml$/, '.ts')), 'utf8')
-      expect(cell('Scene', name, 4), name).toBe(/\bcreateIkSolver\(/.test(code) ? 'yes' : 'no')
+      expect(cell('Scene', name, 4), name).toBe(ikScenes().includes(name) ? 'yes' : 'no')
+      // "six joints": the first robot's, on agilus-duo
+      const count = /\b(one|two|three|four|five|six|seven) joints\b/.exec(cell('Scene', name, 1))
+      const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven']
+      if (count) expect(NUMBERS.indexOf(count[1]) + 1, name).toBe(sceneJoints(name).length)
     }
+    // the anchors bullet names every scene's anchors, and no other name but the scenes'
+    const bullet = /\*\*Anchors\*\* are ([^*]+?)- \*\*/.exec(PROSE)
+    expect(bullet).not.toBeNull()
+    const anchors = new Set(sceneNames().flatMap((name) => sceneDescription(name)!.anchors))
+    expect(new Set(codes(bullet![1]).filter((code) => !sceneNames().includes(code) && !code.endsWith(':')))).toEqual(anchors)
   })
 
   it("lists each scene's channels in order, with the joints' limits", () => {
@@ -410,7 +472,12 @@ describe("docs/slides.md: the engine's scenes", () => {
         expect(Math.abs(Number(limits![2]) - joint.max), `${name} ${joint.name} max`).toBeLessThan(0.0005)
       }
       const others = sceneChannels(name)!.filter((channel) => !sceneJoints(name).some((joint) => joint.name === channel))
-      for (const channel of others) expect(cell(header, channel), `${name} ${channel}`).toContain('not a joint a pose sets')
+      for (const channel of others) {
+        expect(cell(header, channel), `${name} ${channel}`).toContain('not a joint a pose sets')
+        // a ghost channel is the second robot's joint of the same name (agilus-duo.ts)
+        const ghost = /^ghost_(.+)$/.exec(channel)
+        if (ghost) expect(cell(header, channel), channel).toContain(`the second robot's \`${ghost[1]}\``)
+      }
     }
   })
 })
@@ -422,8 +489,8 @@ describe('docs/slides.md: the file and the text', () => {
     for (const [ext, mime] of Object.entries(IMAGE_TYPES)) expect(cell('Image file', ext).toLowerCase(), ext).toBe(mime.replace(/^image\/|\+xml$/g, ''))
     expect(names('Media file')).toEqual(Object.keys(MEDIA_TYPES))
     for (const [ext, kinds] of Object.entries(MEDIA_TYPES)) {
-      expect(cell('Media file', ext).includes('video'), ext).toBe(kinds.video !== undefined)
-      expect(cell('Media file', ext).includes('audio'), ext).toBe(kinds.audio !== undefined)
+      expect(/(^|, or )video \(/.test(cell('Media file', ext)), ext).toBe(kinds.video !== undefined)
+      expect(/(^|, or )audio \(/.test(cell('Media file', ext)), ext).toBe(kinds.audio !== undefined)
     }
   })
 
@@ -440,6 +507,8 @@ describe('docs/slides.md: the file and the text', () => {
     expect(one('', '## Programming in C#').title).toBe('Programming in C')
     expect(html(one('', '## Programming in C#'))).toContain('<h2>Programming in C#</h2>')
     expect(lectureTitle('---\n---\n# Programming in F#\n', 'folder')).toBe('Programming in F#')
+    says('and a `#` at its end too (`## C#` is titled C)')
+    says('An indented heading, or one underlined with `===`, shows but isn\'t the title.')
   })
 
   it("is right about --- lines and code blocks", () => {
@@ -449,6 +518,18 @@ describe('docs/slides.md: the file and the text', () => {
     // a fence line after spaces counts too: in an indented code block, a --- after it is a rule
     const indented = one('', 'Text.\n\n    ```\n---\n')
     expect(html(indented)).toContain('<hr>')
+    says('any line that starts with ```` ``` ```` or `~~~`, after any spaces, opens or closes a code block')
+    // between two lines a block shows: a --- starts a slide, a # line is the title, a pause a step
+    const shows = (inside: string): string => `---\n---\nIntro.\n\n\`\`\`\`md\n\`\`\`py\n${inside}\n\`\`\`\n\`\`\`\`\n`
+    expect(fails(shows('---'))).toMatch(/unterminated frontmatter block/)
+    expect(compile(shows('# a comment'))[0].title).toBe('a comment')
+    expect(lectureTitle(shows('# a comment'), 'folder')).toBe('a comment')
+    expect(compile(shows('<!-- pause -->'))[0].fragments).toHaveLength(2)
+    // an odd number: the slides after it run in, past a later ordinary block too, to the end here
+    const odd = '---\n---\n## One\n\n````md\n```\n````\n\n---\n---\n## Two\n\n```py\nx = 1\n```\n\n---\n---\n## Three\n'
+    expect(compile(odd)).toHaveLength(1)
+    expect(html(compile(odd)[0])).toContain('<h2>Three</h2>')
+    says('until a `---` with an even number of such lines before it in all')
   })
 
   it('is right about math in code, reference links in steps and columns, and links with math', () => {
@@ -480,10 +561,10 @@ describe('docs/slides.md: the file and the text', () => {
     }
     const sentence = /([^.]*) stop the build: the lecture file/.exec(section('## The text').replace(/\n\s*/g, ' '))
     expect(sentence).not.toBeNull()
-    // where a url() is, and the ones it may be, are said in between
-    const WHERE = ['style=', 'fill=', 'data:', '#id']
-    expect(codes(sentence![1]).filter((code) => !WHERE.includes(code))).toEqual(Object.keys(SAMPLES))
-    expect(codes(sentence![1]).filter((code) => WHERE.includes(code))).toEqual(WHERE)
+    // where a url() stops it, and which it lets through, said in between
+    const WHERE = 'in a tag (a `style=`, an SVG `fill=`) unless it is a `data:` one or an SVG `#id`'
+    expect(sentence![1]).toContain(`a CSS \`url()\` ${WHERE},`)
+    expect(codes(sentence![1].replace(WHERE, ''))).toEqual(Object.keys(SAMPLES))
     for (const [name, sample] of Object.entries(SAMPLES)) expect(() => compile(`---\n---\n${sample}\n`), name).toThrow()
     expect(() => compile('---\n---\n<svg><rect fill="url(other.svg#g)"/></svg>\n')).toThrow()
     expect(compile('---\n---\n<div style="background: url(data:image/png;base64,AA)"></div>\n')).toHaveLength(1)
@@ -502,8 +583,23 @@ describe('docs/slides.md: its examples and messages', () => {
     const settings = blocks('yaml')
     expect(files.length).toBeGreaterThan(0)
     expect(settings.length).toBeGreaterThan(10)
-    const slides = [...files.map((text) => compile(text)), ...settings.map((yaml) => compile(`---\n${yaml}---\n## An example\n`))]
-    for (const slide of slides.flat()) if (slide.scene !== undefined) expect(sceneNames()).toContain(slide.scene)
+    for (const yaml of settings) expect(yaml, 'a settings example is the settings alone').not.toMatch(/^---/m)
+    const each = settings.map((yaml) => compile(`---\n${yaml}---\n## An example\n`))
+    for (const [i, slides] of each.entries()) expect(slides, settings[i]).toHaveLength(1)
+    const slides = [...files.map((text) => compile(text)), ...each].flat()
+    // each slide works as shown: on a scene there is, and with what its widgets and trajectory need
+    type Shown = CompiledSlide & { trajectory?: { control: string; space: string; trace: string[] } }
+    for (const slide of slides as Shown[]) {
+      if (slide.scene !== undefined) expect(sceneNames()).toContain(slide.scene)
+      const t = slide.trajectory
+      if (t && (t.space === 'task' || t.trace.length)) expect(ikScenes(), slide.id).toContain(slide.scene)
+      for (const widget of slide.widgets as unknown as { type: string }[]) {
+        const control = Object.keys(CONTROL_WIDGETS).find((c) => CONTROL_WIDGETS[c] === widget.type)
+        if (control) expect(t?.control, `${slide.id}: ${widget.type}`).toBe(control)
+        if (widget.type === 'jointgraph') expect(t, `${slide.id}: jointgraph`).toBeDefined()
+        if (widget.type === 'toggle') expect(toggleScenes(), `${slide.id}: toggle`).toContain(slide.scene)
+      }
+    }
     expect(scriptDescriptions().map((s) => s.name)).toContain('sway')
   })
 
@@ -516,10 +612,12 @@ describe('docs/slides.md: its examples and messages', () => {
     const messages = sources.map(fails)
     const quoted = blocks('text').map((text) => text.trim())
     expect(quoted.length).toBeGreaterThan(0)
-    for (const message of quoted) expect(messages, message).toContain(message)
-    // the first names the line, the second doesn't
+    expect(quoted).toEqual(messages)
+    // the first names the line, the second doesn't, as the doc's sentences before them say
     expect(messages[0]).toMatch(/^slides\.md, line 7: slide 2 /)
     expect(messages[1]).toMatch(/^slides: slide 4 /)
+    says("names the line in `slides.md`, the slide's number, and what to write instead:")
+    says('name the slide but not the line:')
   })
 
   it("is right about the YAML reader's messages", () => {
@@ -528,20 +626,41 @@ describe('docs/slides.md: its examples and messages', () => {
     for (const settings of ['scene:arm', 'id: a\nscene:arm', 'scene:arm\nid: a', 'scene: arm\ncamera: { distance:2 }']) {
       expect(fails(`---\n${settings}\n---\n`), settings).not.toMatch(/space/)
     }
-    // indented under a value, it is joined to the value
+    says("whose line 1 is the slide's first settings line, the one after its `---`")
+    // indented under a value, it is joined to the value: a text one builds, any other refuses it
     expect(one('id: intro\n  layout:center').id).toBe('intro layout:center')
+    expect(fails('---\nlayout: center\n  id:x\n---\n')).toMatch(/layout: center id:x, which isn't a layout/)
+    says('under a text value (`id:`) it builds without a word, and under any other, that value\'s own check refuses it')
   })
 })
 
 describe("docs/slides.md: what the build doesn't check yet", () => {
   // each builds today; when the build refuses one, take it out of the doc's list. Each test names
   // the words of its line in the doc, and the doc has a line for each test and no more
-  const LIST = section("## What the build doesn't check yet")
+  const LIST = section("## What the build doesn't check yet").replace(/\s+/g, ' ')
   const said = (words: string): void => expect(LIST, `the doc's line with ${words}`).toContain(words)
-  const COUNT = 7
+  // the words that start each of its lines, in order; each test below holds one
+  const LINES_SAID = [
+    'A heading inside an HTML comment',
+    '`space: task` or `trace:`',
+    'A `path` widget without',
+    '`idle:`, `script:` and `trajectory:`',
+    '`scene: ""` builds',
+    'A code block that shows a',
+    'HTML that names a file in other ways',
+  ]
 
-  it(`has ${COUNT} lines, each held by a test below`, () => {
-    expect(LIST.split('\n').filter((line) => line.startsWith('- '))).toHaveLength(COUNT)
+  it(`has ${LINES_SAID.length} lines, each held by a test below`, () => {
+    // its list's items, as markdown-it reads them, whatever their marks
+    const heading = HEADINGS.find((h) => h.text === "What the build doesn't check yet")!
+    const next = HEADINGS.find((h) => h.line > heading.line && h.level <= heading.level)
+    const items = TOKENS.filter((t) => t.type === 'list_item_open' && t.map![0] > heading.line && (!next || t.map![0] < next.line))
+      .map((t) => LINES.slice(t.map![0], t.map![1]).join(' ').replace(/\s+/g, ' '))
+    expect(items).toHaveLength(LINES_SAID.length)
+    for (const [i, words] of LINES_SAID.entries()) {
+      expect(items.filter((item) => item.includes(words)), words).toHaveLength(1)
+      expect(items[i], words).toContain(words)
+    }
   })
 
   it('takes a heading in a comment as the title, the slide\'s and the lecture\'s', () => {
@@ -559,6 +678,12 @@ describe("docs/slides.md: what the build doesn't check yet", () => {
 
   it('builds the widgets that need a trajectory, or agilus-duo, without them', () => {
     said('A `path` widget without')
+    // each widget the line names, and what it needs, as the Widget type table says
+    const needs = NEEDS()
+    said(`A \`path\` widget without a ${needs.path} trajectory`)
+    said(`a \`transport\` without a ${needs.transport} one`)
+    said('a `jointgraph` without a trajectory')
+    said(`a \`toggle\` outside ${needs.toggle} does nothing`)
     const widgets = '[{ type: path }, { type: transport }, { type: jointgraph }, { type: toggle, labels: [a, b] }]'
     expect(compile(`---\nscene: arm\nwidgets: ${widgets}\n---\n`)).toHaveLength(1)
     // and with a trajectory that another control drives
@@ -583,8 +708,9 @@ describe("docs/slides.md: what the build doesn't check yet", () => {
     expect(() => build('---\nscene: ""\n---\n')).not.toThrow()
   })
 
-  it('runs the slides after a code block that shows a fence line into its own', () => {
+  it('cuts a code block that shows a fence line, and can run the slides after it into its own', () => {
     said('A code block that shows a')
+    said("what it shows can be the slide's title, a step or a new slide")
     const source = '---\n---\n## Fences\n\n````md\n```\n````\n\n---\nscene: arm\n---\n## Next\n\n---\n---\n## Third\n'
     const slides = compile(source)
     expect(slides).toHaveLength(1)
@@ -599,6 +725,7 @@ describe("docs/slides.md: what the build doesn't check yet", () => {
       '<style>@import "x.css";</style>',
       '<style>.x { background: url(x.png) }</style>',
       '<a href="notes.pdf">notes</a>',
+      '<div title="a > b" style="background: url(x.png)"></div>',
     ]) {
       expect(compile(`---\n---\n${sample}\n`), sample).toHaveLength(1)
     }

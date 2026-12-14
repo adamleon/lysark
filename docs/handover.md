@@ -2055,16 +2055,22 @@ Proposals (not built):
   6. A heading inside an HTML comment isn't taken as the slide's title, or the lecture's.
   7. HTML that names a file in other ways (`<link href>`, an SVG `<use href>`, `@import` or
      `url()` in a `<style>`, a relative `<a href>` to a file) stops the build, as a CSS `url()`
-     in a tag does. That check (`OTHER_IMAGE` in compile-slides.ts) also refuses `url(` in any
-     tag's text, an `alt=` or a link's address, which it could leave alone.
+     in a tag does. That check (`OTHER_IMAGE` in compile-slides.ts) reads a tag only up to its
+     first `>`, so a `url()` after a `>` inside quotes gets through; finding each whole tag as
+     `IMG_TAG` does, and looking for `url(` in its attributes, would see it. It also refuses
+     `url(` in any attribute (a `title=`, an `alt=`, a link's address) and in an HTML block's
+     text after a lone `<`, which it could leave alone.
   8. Code blocks and headings as CommonMark has them, where the compiler finds slides, titles,
-     steps and math: a fence closed only by one like it, at least as long (so a code block can
-     show a ```` ``` ```` line, and neither a `---` in it nor the slides after it are run
-     together without a word); a fence line indented four spaces or more being text; a code
-     block's `$` kept whatever its fences (an indented one, one in a list, one left open); a
-     heading indented up to three spaces taken as the title; and only a closing `#` run with a
-     space before it taken off a title (`/^#{1,6}\s+(.+?)(?:\s+#+)?\s*$/`), so `## C#` is
-     titled C#, as the lecture's title already is.
+     steps and math (slide-ranges.ts, `extractTitle`, `splitFragments`, `splitColumns` and
+     `renderChunk` in compile-slides.ts, `lectureTitle` in vite-plugin-lecture.ts): a fence
+     closed only by one like it, at least as long, so a code block can show a ```` ``` ```` line
+     without what it shows becoming a title, a step or a slide, or the slides after it being run
+     into it; a fence line indented four spaces or more being text; a code block's `$` kept
+     whatever its fences (an indented one, one in a list, one left open); and a title read as
+     CommonMark reads a heading, by one function for the slide's and the lecture's:
+     `/^ {0,3}#{1,6}[ \t]+(.*)$/`, then the closing run taken off with
+     `.replace(/(?:^|[ \t]+)#+[ \t]*$/, '')`, so `## C#` is titled C#, `## x ##` x and `## #`
+     nothing (today the slide's title drops any closing `#`, and the lecture's keeps it).
   9. Smaller: `id: ""` refused (the extension takes an empty id for none); a slider's `label`
      must be text, as the other widgets' are; a pose outside its limits says "(radians)" for a
      joint in metres, and the slider's readout says "rad" for one; an unknown key in a slider's
