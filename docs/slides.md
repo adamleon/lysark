@@ -47,8 +47,8 @@ layout: center
   horizontal rule in the text is `***`.
 - Here, any line that starts with ```` ``` ```` or `~~~`, after any spaces, opens or closes a
   code block, so a code block that shows such a line (an example of a code block) is cut by it.
-  The text between two lines it shows counts as outside a block: a `---` there starts a slide, a
-  `#` line is the title, and a pause starts a step. If it shows an odd number, the slides after
+  Between two lines it shows, a `---` starts a slide, a `#` line is the title if no heading
+  comes before it, and a pause starts a step. If it shows an odd number, the slides after
   it are run into its slide without a word, until a `---` with an even number of such lines
   before it in all, often the end of the file.
 - Before the first slide's `---` there can only be blank lines.
@@ -476,8 +476,8 @@ How a trajectory moves in time, from rest at one end to rest at the other:
 | `pendulum` | a pendulum on a stand, lightly damped | `pivot`, `bob` | `pivot`, `bob` | no |
 
 - **Anchors** are the points a slide can look at (`lookAt:`) and label (`anchored:`) by name:
-  a robot's `base` and its tool (`tool0` on the KUKA, `end_effector` on the arm), and the
-  pendulum's `pivot` and `bob`, the weight. On `agilus-duo` they are the first robot's.
+  a robot's `base` and its tool (`tool0` on `agilus`, `end_effector` on `arm`), and on
+  `pendulum` its `pivot` and `bob`, the weight. On `agilus-duo` they are the first robot's.
 - **Objects hang on**: the anchors an object in a scene file can hang on with `parent:`
   ([scene-files.md](scene-files.md#objects)).
 - **Solves for its joints**: the scene can move its tool in a straight line, so a trajectory can
@@ -542,9 +542,10 @@ slides: slide 4 camera has unknown key 'lookat'
 A key written twice gives the YAML reader's own message, whose line 1 is the slide's first
 settings line, the one after its `---`. A key with no space after its colon (`scene:arm`) is
 text, not a key: at the start of a line the YAML reader or the build refuses it, though neither
-says that a space is missing. Indented under a value, it is joined to that value: under a text
-value (`id:`) it builds without a word, and under any other, that value's own check refuses it,
-again without saying that a space is missing.
+says that a space is missing. Indented under a plain value (not quoted, not in `{ }` or `[ ]`),
+it is joined to that value: under a text value (`id:`) it builds without a word, and under any
+other, that value's own check refuses it. Under a quoted value, or one in `{ }` or `[ ]`, the YAML
+reader refuses it. None of them says that a space is missing.
 
 ## What the build doesn't check yet
 

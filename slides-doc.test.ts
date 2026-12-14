@@ -449,16 +449,26 @@ describe("docs/slides.md: the engine's scenes", () => {
       // which the trajectory and the editor find as the built scene's `ik`; a test can't build a
       // scene (it needs a DOM), so it reads the code. A description key would be surer (handover)
       expect(cell('Scene', name, 4), name).toBe(ikScenes().includes(name) ? 'yes' : 'no')
-      // "six joints": the first robot's, on agilus-duo
-      const count = /\b(one|two|three|four|five|six|seven) joints\b/.exec(cell('Scene', name, 1))
-      const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven']
-      if (count) expect(NUMBERS.indexOf(count[1]) + 1, name).toBe(sceneJoints(name).length)
+      // a cell that speaks of joints says how many, as a number word: "six joints"
+      const what = cell('Scene', name, 1)
+      if (/joint/.test(what)) {
+        const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+        const count = /^(?:.*\W)?(\w+) joints$/.exec(what)
+        expect(count, `${name}: "<number> joints" at the end of: ${what}`).not.toBeNull()
+        expect(NUMBERS.indexOf(count![1]) + 1, name).toBe(sceneJoints(name).length)
+      }
     }
-    // the anchors bullet names every scene's anchors, and no other name but the scenes'
+    // the anchors bullet names every scene's anchors, and each anchor it gives a scene is that scene's
     const bullet = /\*\*Anchors\*\* are ([^*]+?)- \*\*/.exec(PROSE)
     expect(bullet).not.toBeNull()
     const anchors = new Set(sceneNames().flatMap((name) => sceneDescription(name)!.anchors))
     expect(new Set(codes(bullet![1]).filter((code) => !sceneNames().includes(code) && !code.endsWith(':')))).toEqual(anchors)
+    const pairs = [...bullet![1].matchAll(/`([\w-]+)` on `([\w-]+)`/g), ...bullet![1].matchAll(/on `([\w-]+)` its `([\w-]+)` and `([\w-]+)`/g)]
+    expect(pairs.length).toBeGreaterThan(1)
+    for (const m of bullet![1].matchAll(/`([\w-]+)` on `([\w-]+)`/g)) expect(sceneDescription(m[2])?.anchors, m[0]).toContain(m[1])
+    for (const m of bullet![1].matchAll(/on `([\w-]+)` its `([\w-]+)` and `([\w-]+)`/g)) {
+      expect(sceneDescription(m[1])?.anchors, m[0]).toEqual(expect.arrayContaining([m[2], m[3]]))
+    }
   })
 
   it("lists each scene's channels in order, with the joints' limits", () => {
@@ -489,8 +499,9 @@ describe('docs/slides.md: the file and the text', () => {
     for (const [ext, mime] of Object.entries(IMAGE_TYPES)) expect(cell('Image file', ext).toLowerCase(), ext).toBe(mime.replace(/^image\/|\+xml$/g, ''))
     expect(names('Media file')).toEqual(Object.keys(MEDIA_TYPES))
     for (const [ext, kinds] of Object.entries(MEDIA_TYPES)) {
-      expect(/(^|, or )video \(/.test(cell('Media file', ext)), ext).toBe(kinds.video !== undefined)
-      expect(/(^|, or )audio \(/.test(cell('Media file', ext)), ext).toBe(kinds.audio !== undefined)
+      // "video (…), or audio (…)": each part names one kind, in MEDIA_TYPES' order
+      const parts = cell('Media file', ext).split(', or ')
+      expect(parts.map((part) => /^(video|audio) \([^()]+\)$/.exec(part)?.[1]), ext).toEqual(Object.keys(kinds))
     }
   })
 
@@ -523,6 +534,8 @@ describe('docs/slides.md: the file and the text', () => {
     const shows = (inside: string): string => `---\n---\nIntro.\n\n\`\`\`\`md\n\`\`\`py\n${inside}\n\`\`\`\n\`\`\`\`\n`
     expect(fails(shows('---'))).toMatch(/unterminated frontmatter block/)
     expect(compile(shows('# a comment'))[0].title).toBe('a comment')
+    expect(compile(shows('# a comment').replace('Intro.', '## Title'))[0].title).toBe('Title')
+    says('a `#` line is the title if no heading comes before it')
     expect(lectureTitle(shows('# a comment'), 'folder')).toBe('a comment')
     expect(compile(shows('<!-- pause -->'))[0].fragments).toHaveLength(2)
     // an odd number: the slides after it run in, past a later ordinary block too, to the end here
@@ -630,7 +643,15 @@ describe('docs/slides.md: its examples and messages', () => {
     // indented under a value, it is joined to the value: a text one builds, any other refuses it
     expect(one('id: intro\n  layout:center').id).toBe('intro layout:center')
     expect(fails('---\nlayout: center\n  id:x\n---\n')).toMatch(/layout: center id:x, which isn't a layout/)
+    says('Indented under a plain value (not quoted, not in `{ }` or `[ ]`), it is joined to that value')
     says('under a text value (`id:`) it builds without a word, and under any other, that value\'s own check refuses it')
+    // under a quoted value, or one in { } or [ ], the YAML reader refuses it
+    for (const settings of ['id: "intro"\n  scene:arm', 'scene: arm\ncamera: { distance: 2 }\n  joints:x', 'scene: arm\nwidgets: [{ type: plot, bind: joint1 }]\n  x:y']) {
+      const message = fails(`---\n${settings}\n---\n`)
+      expect(message, settings).toMatch(/at line \d/)
+      expect(message, settings).not.toMatch(/space/)
+    }
+    says('Under a quoted value, or one in `{ }` or `[ ]`, the YAML reader refuses it.')
   })
 })
 

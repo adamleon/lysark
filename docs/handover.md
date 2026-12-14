@@ -2062,15 +2062,20 @@ Proposals (not built):
      text after a lone `<`, which it could leave alone.
   8. Code blocks and headings as CommonMark has them, where the compiler finds slides, titles,
      steps and math (slide-ranges.ts, `extractTitle`, `splitFragments`, `splitColumns` and
-     `renderChunk` in compile-slides.ts, `lectureTitle` in vite-plugin-lecture.ts): a fence
+     `renderChunk` in compile-slides.ts, `lectureTitle` in vite-plugin-lecture.ts, and the
+     extension's copy of slide-ranges.ts' rule in extension/src/slide-blocks.ts, `FENCE`,
+     `halfTyped` and `strayFences`, which could import one fence reader from slide-ranges.ts;
+     scripts/check-editor.mjs and check-extension.mjs toggle on fences too): a fence
      closed only by one like it, at least as long, so a code block can show a ```` ``` ```` line
      without what it shows becoming a title, a step or a slide, or the slides after it being run
      into it; a fence line indented four spaces or more being text; a code block's `$` kept
      whatever its fences (an indented one, one in a list, one left open); and a title read as
-     CommonMark reads a heading, by one function for the slide's and the lecture's:
-     `/^ {0,3}#{1,6}[ \t]+(.*)$/`, then the closing run taken off with
-     `.replace(/(?:^|[ \t]+)#+[ \t]*$/, '')`, so `## C#` is titled C#, `## x ##` x and `## #`
-     nothing (today the slide's title drops any closing `#`, and the lecture's keeps it).
+     CommonMark reads a heading, by one function for the slide's and the lecture's, which gives
+     the level too (the lecture's title is a level 1 heading): `/^ {0,3}(#{1,6})(?:[ \t]+(.*))?$/`,
+     then `(m[2] ?? '')` with the closing run and the spaces after taken off,
+     `.replace(/(?:^|[ \t]+)#+[ \t]*$/, '').replace(/[ \t]+$/, '')`, so `## C#` is titled C#,
+     `## x ##` x, and `## #` and `#` nothing (today the slide's title drops a closing `#` run,
+     but keeps a heading that is only `#`s: `## #` is titled #; the lecture's keeps it).
   9. Smaller: `id: ""` refused (the extension takes an empty id for none); a slider's `label`
      must be text, as the other widgets' are; a pose outside its limits says "(radians)" for a
      joint in metres, and the slider's readout says "rad" for one; an unknown key in a slider's
