@@ -2326,7 +2326,13 @@ flag on Linux again as engine v2.30.2.
 Step 18 is done; step 19, a template repo and API docs, waits for a second course
 ([lysark-for-others-proposal.md](lysark-for-others-proposal.md)). A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
-proposals above wait for the author's call. When a second computer is available, run step 1's deferred `SETUP.md` check, now
+proposals above wait for the author's call. The author chose to wait (2026-12-14) on two:
+naming what a script or widget leaves in its scene (course-scripts.md, "Not yet"), until a
+script or widget that adds an object to a scene comes, likely the author's own; and a line in
+course-widgets.md that a widget's `scene()` inside `dispose()` is already the next slide's
+scene, or null (the overlay disposes a slide's widgets 160 ms after the next slide is entered),
+so a widget that takes an object out of its scene keeps the scene from its build or uses
+`removeFromParent()`. When a second computer is available, run step 1's deferred `SETUP.md` check, now
 for both ways (github.dev, and desktop VS Code with a clone). Section 7 is the backlog of
 postponed features; the proposals above are smaller fixes from reviews, not yet in it. The old
 `ideas.md` is archived in
