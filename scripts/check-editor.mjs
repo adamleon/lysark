@@ -1549,6 +1549,9 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
                   handle: {
                     el: w.document.createElement('div'),
                     onFrame() {
+                      // the frames that come while the panel enters another slide: none may, when a
+                      // frame takes longer than the 3D view's fade (software WebGL on CI)
+                      if (L.engine.entering) w.__checkFramesEntering = (w.__checkFramesEntering ?? 0) + 1
                       throw new w.Error(L.engine.entering ? leaving : thrown)
                     },
                     dispose() {
@@ -1583,9 +1586,18 @@ export async function checkEditor(editorDir, slidesFile, { browser: browserName 
           return fail(`VS Code was told slide ${throwing + 1}'s error ${still} times by the time the panel showed slide ${other + 1}, expected once`)
         }
         // the 3D view faded out before slide `other` was entered: the frames meanwhile threw the
-        // other error, which VS Code heard of and the banner, checked above, didn't say
-        if (sceneless >= 0 && (await told(LEAVING_THROWN)) === 0) {
-          return fail(`leaving slide ${throwing + 1} for slide ${other + 1}, which has no scene, its widget never ran while the panel entered slide ${other + 1}`)
+        // other error, which VS Code heard of and the banner, checked above, didn't say. The fade
+        // is 280 ms (src/engine/scene-manager.ts); a frame drawn by software WebGL, as on CI, can
+        // take longer, and then no frame comes in it and there is nothing to hear of
+        const framesEntering = await inPanel((w) => w.__checkFramesEntering ?? 0)
+        if (sceneless >= 0 && framesEntering > 0 && (await told(LEAVING_THROWN)) === 0) {
+          return fail(
+            `leaving slide ${throwing + 1} for slide ${other + 1}, which has no scene, its widget ran in ${framesEntering} ` +
+              `frames while the panel entered slide ${other + 1}, and VS Code wasn't told what it threw`,
+          )
+        }
+        if (sceneless >= 0 && framesEntering === 0) {
+          lines.push(`(no frame came while the panel entered slide ${other + 1}, so what a widget throws then was not checked)`)
         }
         // its widget, put away as slide `other`'s text came in, threw: VS Code heard of it, and the
         // banner, checked above, didn't say it under slide `other`'s number

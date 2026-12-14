@@ -1315,6 +1315,17 @@ about twice as long; its 3D pictures may differ slightly from v2.30.1's, drawn b
 renderer. The extension stays 0.4.4. AIS2105 can move to it without a change of its own.
 Engine CI passed on the release commit 157490d (run 48422760051).
 
+A race in the editor check that SwiftShader made possible (2026-12-14). Engine CI failed on
+e6abd1b, a docs and template change, in the editor check in Chromium: leaving a slide whose
+widget throws in every frame for a slide with no scene, it found that the widget never ran while
+the panel entered that slide. It can't, when no frame comes in that time: the 3D view's fade
+before a scene-less slide is entered is a 280 ms timer (src/engine/scene-manager.ts), and a frame
+that draws the arm in software WebGL can take longer. Every item before it passed, and the check
+had passed on every run since it came (2026-12-03), four of them with SwiftShader. The check now
+counts the frames that come while the panel enters, and asks for the widget's error only when
+there was one; when none came, it says that this part was not checked, as it does for the other
+parts a lecture can't show (scripts/check-editor.mjs, 2i).
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
