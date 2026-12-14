@@ -54,12 +54,14 @@ the lecture file: no images, no models.
 - `template/package.json` pins `github:adamleon/lysark#v<the engine's version>`, so a release
   that doesn't move the pin with the version fails the tests. It has a description, no
   `homepage`, and the two scripts.
-- `lysark/course.yaml` reads as the engine reads it, and every lecture compiles.
+- `lysark/course.yaml` reads as the engine reads it and sets `language`, and every lecture goes
+  through the build's own step, which also refuses a scene the engine doesn't have.
 - The two workflows parse, run Node 24, call only `lysark` commands the engine has, and read only
   `pdfTodo` from `lysark-state.json`, which `lysark site` writes.
 - Every link in the template's README and SETUP, and in the engine's README, reaches a file and
-  heading that exist. Links from the template into the engine name its `main` branch, as a course
-  keeps them long after the engine's docs move on.
+  heading that exist. A relative link from the template stays inside `template/`, which is all a
+  course has; links into the engine are whole addresses, and never name a tag or a commit, as a
+  course keeps them long after the engine's docs move on.
 
 Its first lecture builds and passes `lysark check` like any other (checked 2026-12-14). Engine CI
 making a whole course from it, as a course installs the engine, is step 19's next change.
@@ -75,5 +77,13 @@ moves `template/package.json`'s pin with the version. After tagging, the author 
 repo's Update engine with the tag, which moves its `package.json` and `package-lock.json`
 together and publishes its own copy of the first lecture. Then, if `template/` changed in other
 files, the author copies those from the tag, not from `main`, so they never ask for an engine
-newer than the lock's. Copying `package.json` before Update engine would leave it and the lock out
-of step, and the template repo's publish would fail at `npm ci`.
+newer than the lock's. Copying `package.json` before Update engine would leave it naming the new
+tag while `package-lock.json` still installs the old engine. npm follows the lock without a word,
+so the publish would pass on the old engine and nothing would say so; Update engine sets the pin
+itself, so copy `package.json` only after it, and only for its other fields.
+
+A major tag whose release note changes the workflows or the first lecture needs both at once: the
+publish Update engine starts would run the old workflows on the new engine. For such a tag the
+author refreshes the template repo in one commit from a clone of it: copy the changed files from
+the tag, run `npm install github:adamleon/lysark#<tag>`, and commit everything together. How such
+a tag is announced is step 19's next change (the versioning rule in api.md).

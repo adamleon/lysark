@@ -95,8 +95,10 @@ followed by committing both files does the same.
    Commit and push to `main`. The engine's CI typechecks, runs the tests, builds the demo lecture,
    and offline-checks it.
 2. When the CI is green, tag that commit: `git tag v2.1.0` and `git push origin v2.1.0`.
-3. Run **Update engine** in each course that should get it, and in the template repo, which
-   then gets any other change to `template/` from the tag ([template.md](template.md)).
+3. Run **Update engine** in each course that should get it, and in the template repo. Then copy
+   into the template repo, from the new tag (not `main`), every other file in `template/` that
+   changed since the last release
+   ([template.md](template.md#keeping-the-template-repo-in-step)).
 
 ## Developing the engine against a course lecture
 

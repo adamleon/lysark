@@ -49,8 +49,8 @@ A course starts from the files in this repo's [`template/`](template/) folder
 ([docs/template.md](docs/template.md)). A template repo made from it,
 `adamleon/lysark-course-template`, is to come (step 19 of the
 [work order](docs/lysark-v2.md#6-work-order)), with "Use this template" on its GitHub page. Until
-then, make a new public repo and copy `template/`'s files into it, the hidden `.github/` and
-`.vscode/` folders too. The push that adds them runs Publish lectures, which fails: Pages isn't on
+then, make a new public repo and copy everything in `template/` into it, the hidden entries
+whose names start with a dot too: `.github/`, `.vscode/`, `.gitignore` and `.gitattributes`. The push that adds them runs Publish lectures, which fails: Pages isn't on
 yet, and a copy of the folder has no `package-lock.json`. Then:
 
 1. Follow the setup list at the top of the copied `README.md`: Pages on, and the course's title,

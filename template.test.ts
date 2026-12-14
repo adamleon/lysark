@@ -1,10 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { dirname, join, normalize } from 'node:path'
+import { dirname, join, normalize, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
-import { compileLecture } from './src/compiler/compile-slides'
 import { readCourseSettings } from './src/course/course-settings'
+import { deckModuleCode } from './vite-plugin-lecture'
 
 /**
  * The course template, `template/` (docs/template.md): the files a new course starts from,
@@ -33,17 +33,17 @@ describe('the template', () => {
     expect(pkg.scripts).toEqual({ dev: 'lysark dev', build: 'lysark build' })
   })
 
-  it('has settings the engine reads', () => {
-    expect(readCourseSettings(read('template/lysark/course.yaml')).language).toBe('en')
+  it('has settings the engine reads, the language among them, which a new course sets', () => {
+    const text = read('template/lysark/course.yaml')
+    expect(parse(text)).toEqual({ language: 'en' })
+    expect(readCourseSettings(text).language).toBe('en')
   })
 
-  it('has lectures that compile', () => {
+  it('has lectures the build takes: they compile, and name scenes the engine has', () => {
     const lectures = readdirSync(join(TEMPLATE, 'lectures'))
     expect(lectures.length).toBeGreaterThan(0)
-    for (const name of lectures) {
-      const { slides } = compileLecture(read(`template/lectures/${name}/slides.md`))
-      expect(slides.length, name).toBeGreaterThan(0)
-    }
+    // the build's own step (vite-plugin-lecture.ts), which also says a scene it doesn't know
+    for (const name of lectures) expect(() => deckModuleCode(ROOT, join(TEMPLATE, 'lectures', name), TEMPLATE), name).not.toThrow()
   })
 })
 
@@ -123,6 +123,8 @@ describe('links', () => {
       for (const [, link] of text.matchAll(/\]\(([^)\s]+)\)/g)) {
         const to = target(from, link)
         if (!to) continue
+        // a course is the template's folder alone: a relative link out of it reaches nothing there
+        if (file.startsWith('template/') && !/^[a-z]+:/.test(link)) expect(relative(TEMPLATE, to.file).startsWith('..'), `${link} leaves template/`).toBe(false)
         expect(existsSync(to.file), link).toBe(true)
         if (to.anchor && to.file.endsWith('.md')) expect([...anchorsOf(to.file)], link).toContain(to.anchor)
       }
@@ -131,8 +133,9 @@ describe('links', () => {
 
   it('from the template into the engine name only its main branch', () => {
     for (const file of ['template/README.md', 'template/SETUP.md']) {
-      for (const [, link] of read(file).matchAll(/\]\((https:\/\/github\.com\/adamleon\/lysark[^)\s]*)\)/g)) {
-        expect(link === ENGINE || link.startsWith(`${ENGINE}#`) || link.startsWith(`${ENGINE}/blob/main/`), link).toBe(true)
+      for (const [, link] of read(file).matchAll(/\]\((https:\/\/github\.com\/adamleon\/lysark(?:[/#][^)\s]*)?)\)/g)) {
+        // a file or folder on a tag or a commit: a course keeps the link long after the engine moves on
+        expect(/\/(blob|tree|raw)\/(?!main\/)/.test(link), link).toBe(false)
       }
     }
   })

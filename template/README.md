@@ -7,10 +7,12 @@ a PDF.
 
 ## Setting up this course (once)
 
-If this repo already has a run of Publish lectures in its Actions tab, it failed with "Get Pages
-site failed", because Pages wasn't on yet. That is expected. Then:
+If this repo already has a failed run of Publish lectures in its Actions tab, that is expected:
+Pages wasn't on yet ("Get Pages site failed"), or, in a copy of the engine's `template/` folder,
+there is no `package-lock.json` yet ("Dependencies lock file is not found"). Then:
 
-1. In this repo's **Settings**, open **Pages** and set **Source** to **GitHub Actions**.
+1. In this repo's **Settings**, open **Pages** and set **Source** to **GitHub Actions**. (On a
+   free GitHub account, Pages needs the repo to be public: Settings, General, Danger Zone.)
 2. Edit `package.json` (on GitHub: open the file and click the pencil):
    - set `"description"` to the course's title, which heads the site's index page;
    - add a line after it, `"homepage": "https://<account>.github.io/<repo>/",` with this repo's
@@ -21,8 +23,8 @@ site failed", because Pages wasn't on yet. That is expected. Then:
 4. Put the course's name at the top of this README, and delete this section.
 5. `LICENSE` covers the files that came from the template (MIT-0, which asks for no notice).
    Replace it with the licence you want for your lectures, or delete it.
-6. Commit. That runs Publish lectures, which should now pass. The site is at the `homepage`
-   address a minute or two later. (A repo with no `package-lock.json`, made by copying the
+6. Commit (with the pencil, each save already was one). That runs Publish lectures, which
+   should now pass. The site is at the `homepage` address a minute or two later. (A repo with no `package-lock.json`, made by copying the
    engine's `template/` folder, fails here: run Update engine as below, which writes it.)
 
 `lectures/01-example/` is a first lecture to read and replace. To get a newer engine, see
