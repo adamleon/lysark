@@ -1,0 +1,5 @@
+# Lysark's settings for this course (docs/course-files.md in the engine).
+# language: the engine's own words, on slides (the robotics widgets' buttons
+# and default titles) and on the course site's index page: en (English, the
+# default) or nb (Norwegian Bokmål).
+language: en

@@ -2194,6 +2194,8 @@ Every milestone's review leaned on it — keep it green.
 - `extension/` — the VS Code extension: own `package.json`, esbuild bundle, `.vsix`
   via `npm run package`. Not part of the engine package (`.npmignore`).
 - `lectures/demo/` — the engine's test lecture.
+- `template/` — the files a new course starts from, held to the engine by `template.test.ts`
+  (docs/template.md); its pin moves with every release.
 - `test/` — `course/`, the engine's test course, which CI builds as a course is built (its
   README.md), and `failing-course/`, the course that `scripts/check-failed-*.mjs`,
   `check-left-behind.mjs` and `check-lost-context.mjs` copy.
@@ -2350,7 +2352,8 @@ Step 18 is done. Step 19, a template repo and API docs, started on 2026-12-14 wi
 course, on the author's word; its plan in five changes is at the end of lysark-v2.md section 6,
 and its decisions (the repo `adamleon/lysark-course-template`, MIT-0, the course workflows under
 the versioning rule, the colour rule) at the end of section 8. Change 1, the engine's README and
-the corrected docs, is built; change 2, the `template/` folder, is next. A media limit above 100 MB waits
+the corrected docs, is built (c632ae9); change 2, the `template/` folder, is built too; change 3,
+engine CI making a course from it, is next. A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. The author chose to wait (2026-12-14) on two:
 naming what a script or widget leaves in its scene (course-scripts.md, "Not yet"), until a

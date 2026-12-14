@@ -848,7 +848,8 @@ changes, each landed on its own:
    2.0; mine, found while writing the README's licence, as nothing in the repo said where those
    files came from). Built 2026-12-14.
 2. A `template/` folder in the engine: a course's files with no names in them, and a first
-   lecture.
+   lecture, held to the engine by `template.test.ts` ([template.md](template.md)). Built
+   2026-12-14; the release routine moves its pin with the version (step-1-split.md).
 3. An engine CI check that makes a course from `template/`, as a course installs the engine, and
    builds, checks and publishes it, with the versioning rule's new part (section 8, 2026-12-14)
    written into api.md.

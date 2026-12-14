@@ -90,10 +90,13 @@ followed by committing both files does the same.
 
 1. Make the change in the engine repo. Set the version to the new tag's number, without the v:
    `npm version 2.1.0 --no-git-tag-version` updates both package.json and package-lock.json.
+   Move the course template's pin with it, in `template/package.json`
+   (`github:adamleon/lysark#v2.1.0`); the unit tests fail until it is moved ([template.md](template.md)).
    Commit and push to `main`. The engine's CI typechecks, runs the tests, builds the demo lecture,
    and offline-checks it.
 2. When the CI is green, tag that commit: `git tag v2.1.0` and `git push origin v2.1.0`.
-3. Run **Update engine** in each course that should get it.
+3. Run **Update engine** in each course that should get it, and in the template repo, which
+   then gets any other change to `template/` from the tag ([template.md](template.md)).
 
 ## Developing the engine against a course lecture
 

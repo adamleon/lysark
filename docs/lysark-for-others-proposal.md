@@ -337,7 +337,8 @@ same, `lysark check`, and the editor checks in Chromium and Firefox.
 19. **A template repo and API docs** (a day), once a second course exists.
     *Started 2026-12-14 without a second course, on the author's word (lysark-v2.md section 8).
     The template repo is to be `adamleon/lysark-course-template`, made from a `template/` folder
-    in the engine that engine CI tests; neither the folder nor its check is built yet.*
+    in the engine that engine CI tests. The folder is built ([template.md](template.md)); its CI
+    check is not yet.*
 
 H and the panel's 16:9 toggle were on hold (2026-11-29) while this was discussed; in this order
 the stage comes in step 4, and the toggle and H in step 5.

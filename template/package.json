@@ -1,0 +1,13 @@
+{
+  "name": "course-lectures",
+  "private": true,
+  "description": "Course title (set it in package.json)",
+  "type": "module",
+  "scripts": {
+    "dev": "lysark dev",
+    "build": "lysark build"
+  },
+  "dependencies": {
+    "lysark": "github:adamleon/lysark#v2.30.2"
+  }
+}

@@ -45,23 +45,19 @@ Pages site, and then adds their PDFs. A lecture that fails keeps its previous ve
 
 ## Starting a course
 
-A template repo, `adamleon/lysark-course-template`, is being made (step 19 of the
-[work order](docs/lysark-v2.md#6-work-order)). Until it exists, a new course starts from a copy of
-an existing course's files, such as
-[adamleon/ais2105-lectures](https://github.com/adamleon/ais2105-lectures): everything but its
-lectures, with a first lecture of your own in `lectures/<name>/slides.md`. The push that adds
-them already runs Publish lectures, and that run fails ("Get Pages site failed") because Pages
-isn't on yet. The steps below fix that:
+A course starts from the files in this repo's [`template/`](template/) folder
+([docs/template.md](docs/template.md)). A template repo made from it,
+`adamleon/lysark-course-template`, is to come (step 19 of the
+[work order](docs/lysark-v2.md#6-work-order)), with "Use this template" on its GitHub page. Until
+then, make a new public repo and copy `template/`'s files into it, the hidden `.github/` and
+`.vscode/` folders too. The push that adds them runs Publish lectures, which fails: Pages isn't on
+yet, and a copy of the folder has no `package-lock.json`. Then:
 
-1. In the new repo's Settings, under Pages, set Source to GitHub Actions.
-2. In `package.json`, set `description` (the title of the course's index page) and `homepage`
-   (the course's Pages address, `https://<account>.github.io/<repo>/`, where the VS Code
-   extension loads its preview from). In `lysark/course.yaml`, set `language` (`en` or `nb`), the
-   language of the engine's own words. Rewrite the copied `README.md` and `SETUP.md`, which name
-   the other course and its site. Commit.
-3. Run Update engine with the newest of the engine's
-   [tags](https://github.com/adamleon/lysark/tags). It moves the copied `package-lock.json` to
-   that engine and starts Publish lectures, the course's first publish.
+1. Follow the setup list at the top of the copied `README.md`: Pages on, and the course's title,
+   address and language set.
+2. Run Update engine with the newest of the engine's
+   [tags](https://github.com/adamleon/lysark/tags). It writes `package-lock.json` and starts
+   Publish lectures, the course's first publish.
 
 The VS Code panel works once a publish has succeeded, as it loads its preview from the course's
 site.
@@ -177,6 +173,8 @@ The repo's folders:
 - `types/`: the declarations of `lysark/api` a course's type check reads, made by
   `scripts/api-types.mjs`.
 - `lectures/demo/`: the engine's demo lecture.
+- `template/`: the files a new course starts from ([docs/template.md](docs/template.md)), held to
+  the engine by `template.test.ts`.
 - `test/`: a test course and a course whose lectures fail on purpose, both used by engine CI.
 - `extension/`: the VS Code extension, published on its own.
 - `docs/`: how each part works, and why.

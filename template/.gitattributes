@@ -1,0 +1,4 @@
+# 3D models are binary: git never changes their line endings or shows them as text.
+# SolidWorks writes .STL in capitals, so the patterns match either case.
+*.[sS][tT][lL] binary
+*.[gG][lL][bB] binary

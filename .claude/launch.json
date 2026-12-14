@@ -9,6 +9,13 @@
       "autoPort": true
     },
     {
+      "name": "lysark-template",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["bin/lysark.mjs", "dev", "template/lectures/01-example"],
+      "port": 5174,
+      "env": { "PORT": "5174" }
+    },
+    {
       "name": "lysark-editor-runtime",
       "runtimeExecutable": "node",
       "runtimeArgs": ["scripts/editor-server.mjs", "dist/editor", "4173"],
