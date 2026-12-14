@@ -3,9 +3,11 @@
 How to give a lecture its own named camera views (from engine v2.5.0) and robot poses (from
 v2.7.0), to pose the robot in the editor (from v2.8.0; Save pose as… from v2.9.0, dragging
 the tool from v2.10.0), to add objects to a scene (from v2.11.0), to move them in the editor
-(from v2.12.0) and to add models from STL and GLB files (from v2.13.0): steps 2 to 8 of
-[scene-files-proposal.md](scene-files-proposal.md). Written for the author; no engine knowledge
-needed.
+(from v2.12.0) and to add models from STL and GLB files (from v2.13.0; a GLB's own materials
+and `limits: off` from v2.14.0): steps 2 to 9 of
+[scene-files-proposal.md](scene-files-proposal.md). The build checks the anchor names slides
+and views use from v2.19.0 and the channel names from v2.21.0 (below, "When something is
+wrong"). Written for a lecturer; no engine knowledge needed, except in "How it works".
 
 ## In short
 

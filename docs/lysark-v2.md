@@ -61,6 +61,7 @@ course-repo/                  one public repo per course
   SETUP.md                    how to start writing on a new computer
   .vscode/extensions.json     recommends the Lysark extension (from step 3)
   assets/                     shared across lectures: robots, common images
+  lysark/                     the course's settings, theme and own code
   lectures/
     03-pid-control/
       slides.md
@@ -69,11 +70,11 @@ course-repo/                  one public repo per course
   .github/workflows/build.yml
 ```
 
-A lecture folder holds no code until lecture scripts exist (section 7). A lecture picks its scenes
-and widgets by name (`scene: agilus`), and the build fails if a name is unknown. Today each deck
-has a `deck.ts` that imports its scene modules; `lysark build` generates that file instead, from
-the `scene:` names in `slides.md`, so a lecture's file still contains only the scenes it uses. A
-lecture without the Agilus doesn't carry its 2.9 MB of meshes.
+A lecture folder holds no code: a course's own code is in its `lysark/` folder
+([course-files.md](course-files.md)). A lecture picks its scenes, widgets and scripts by name
+(`scene: agilus`), and the build fails if a name is unknown. `lysark build` imports only the
+scenes, widgets and scripts a lecture's `slides.md` names, so a lecture's file contains only what
+it uses. A lecture without the Agilus doesn't carry its 2.9 MB of meshes.
 
 The engine repo (`adamleon/lysark`) holds the runtime, the scenes, the widgets, the compiler, the
 build tooling, the visual editor, and the Lysark VS Code extension. It also keeps the demo deck as
@@ -103,9 +104,11 @@ committing both files does the same, and that push starts the build as usual.
 
 ### The engine as a package
 
-The engine ships a small command-line tool: `lysark dev [lecture]` and `lysark build <lecture>`.
-`lysark dev` without a lecture name serves a list of the course's lectures. The course repo's
-`package.json` is then just the pin and two scripts.
+The engine ships a small command-line tool: `lysark dev [lecture]` and `lysark build [lecture...]`,
+and commands for the offline check, the PDF, the editor runtime, the type check and course CI
+([step-1-split.md](step-1-split.md), "The `lysark` command"). `lysark dev` without a lecture name
+serves a list of the course's lectures. The course repo's `package.json` is then just the pin and
+two scripts.
 
 Three npm details decide how this is set up:
 
@@ -115,29 +118,27 @@ Three npm details decide how this is set up:
 - If the engine's `package.json` has a `build`, `prepare`, `prepack`, `preinstall`, `install`, or
   `postinstall` script, or a `workspaces` field, npm builds the engine during every course
   install: it clones it a second time, installs all its `devDependencies` there, and runs those
-  scripts. That is slow and one more thing that can fail. So the engine has none of these
-  (today's `build` script gets another name), and it runs without a build step: the `lysark`
-  command is plain JavaScript, because Node refuses to run TypeScript from inside `node_modules`,
-  and Vite compiles the engine's TypeScript as it loads it.
-- The PDF export and the offline check use `playwright-core`, which downloads no browser. Today's
-  `playwright-chromium` downloads Chromium during `npm install` on every new computer and every
-  CI run. Engine and course CI install Chromium themselves; laptops never download a browser.
+  scripts. That is slow and one more thing that can fail. So the engine has none of these, and it
+  runs without a build step: the `lysark` command is plain JavaScript, because Node refuses to run
+  TypeScript from inside `node_modules`, and Vite compiles the engine's TypeScript as it loads it.
+- The PDF export and the offline check use `playwright-core`, which downloads no browser, so
+  `npm install` never downloads one. Engine and course CI install Chromium themselves; a computer
+  that runs `lysark check` or `lysark pdf` installs it once with `npx playwright-core install
+  chromium`.
 
 ### Where code goes
 
 | Useful in | Goes in |
 |---|---|
 | Any course | Engine repo |
-| Several lectures of one course | The course repo (once lecture scripts exist) |
-| One lecture | That lecture's folder (once lecture scripts exist) |
+| Several lectures of one course | The course repo's `lysark/` folder |
+| One lecture | The course repo's `lysark/` folder too: a lecture folder holds no code |
 
-Until lecture scripts exist (postponed, section 7), all code lives in the engine. A feature one
-lecture needs is added to the engine as its own deliberate change, never as a side effect of
-writing that lecture.
-
-Decided by the author on 2026-12-03 (section 8): a course may hold its own scene, widget and
-script code, from steps 17 and 18 of section 6, which lifts the rule above for courses. The
-author's own code stays in the engine repo, written against the API a course has.
+A course may hold its own scene, widget and script code in `lysark/`, written against
+`lysark/api` (steps 17 and 18 of section 6); it doesn't have to. The author's own code stays in the
+engine repo, written against the API a course has (section 8, 2026-12-03). A feature a lecture
+needs that a course can't write yet ([api.md](api.md), "What a course can't do yet") is added to
+the engine as its own deliberate change, never as a side effect of writing that lecture.
 
 ## 4. Ways of working
 
@@ -161,13 +162,10 @@ only a reload checks for a newer version.
 GitHub's editors sign in with your GitHub account (github.dev may ask you to authorize it once per
 browser), so Lysark never handles logins or tokens.
 
-How fast a fix goes live: today's build-only CI run takes about 40 seconds for two decks and starts
-no browser. The steps course CI adds are slower; on the 15-slide Baneplanlegging deck the build
-takes about 8 seconds, the offline check 17, and the PDF about a minute. If CI rebuilt every
-lecture on every push, a full semester would take well over ten minutes. So course CI rebuilds only
-the lectures that changed, and publishes the HTML before it makes the PDF (step 1). A fix should
-then be live in about two minutes however many lectures the course has, unless an earlier run is
-still going; step 1 measures this.
+How fast a fix goes live: course CI rebuilds only the lectures that changed, and publishes the
+HTML before it makes the PDF (step 1), so a fix waits neither for the other lectures nor for its
+PDF. In step 1 (2026-10-14) a fix made in github.dev was live 64 seconds after the commit, and its
+PDF followed at 199 s. A run that starts while an earlier one is still going waits for it.
 
 If a commit breaks a lecture, CI marks the run failed and that lecture keeps its previous version.
 The other lectures still publish, so a half-finished draft of next week's lecture never blocks a
@@ -194,7 +192,7 @@ Step 3 delivered the extension, and the course's `SETUP.md` describes the two wa
 internet; `npm run dev` from a clone stays as the preview without it, in `SETUP.md`'s optional
 last section:
 
-1. Once per computer: install Node.js LTS and Git (npm needs Git to fetch the engine from its
+1. Once per computer: install Node.js 24 (the version course CI runs) and Git (npm needs Git to fetch the engine from its
    tag), clone the course repo (in VS Code: Clone Repository), and run `npm install`.
 2. Each time: pull first (in VS Code: Source Control, Sync), because fixes made in github.dev or on
    another computer are not in the clone until you do, then run `npm install`, which installs the
@@ -203,18 +201,20 @@ last section:
 
 ### A lecture that needs a new widget or new scene code
 
-That is engine work, done as its own change under the working agreement (section 6), not while
-writing the lecture. From step 3, a scene that only arranges existing robots and objects is a
-scene file in the lecture folder, not engine work.
+A course can write its own: a scene in `lysark/scenes/`, a widget in `lysark/widgets/`, a script
+in `lysark/scripts/`, each against `lysark/api` ([course-scenes.md](course-scenes.md),
+[course-widgets.md](course-widgets.md), [course-scripts.md](course-scripts.md)). The course's
+`npm run dev` from a clone shows it while you write it, and the panel has it once course CI has
+published the push. A scene that only arranges existing robots and objects is a scene file in the
+lecture folder, not code. What a course can't write yet ([api.md](api.md), "What a course can't
+do yet") is engine work, done as its own change under the working agreement (section 6), not
+while writing the lecture.
 
 Neither the course repo's `npm run dev` nor the extension's preview shows engine changes in
 progress; both use the released engine the course pins. Instead, clone the engine next to the
 course repo and run the engine's dev server on the lecture folder
 (`npm run dev -- ../ais2105-lectures/lectures/04-x`),
 which step 1 makes possible. When it works, tag the engine and update the course's pin.
-
-Until step 2 is done, new engine features are frozen, so a lecture that needs a new scene reuses an
-existing one or waits.
 
 ## 5. The visual scene editor: a VS Code extension
 
@@ -835,13 +835,39 @@ step too, so a lecture whose script fails, or leaves something, only there now f
 it would in class; one without a script passes or fails as before. The extension stays 0.4.4.
 Step 18 is done.
 
+Step 19, a template repo and API docs, started on 2026-12-14 without a second course, on the
+author's "lets go to the next step" (the decisions it needed are in section 8). It goes in small
+changes, each landed on its own:
+
+1. The engine's first `README.md`: what Lysark is, the two kinds of repo, how a course starts,
+   what a lecturer reads, the `lysark` command, what it needs, and the licences. With it, the
+   docs a newcomer would trust were corrected where they said something false today (most in
+   lysark-design.md sections 3 to 9, this document's sections 3, 4 and 7, step-1-split.md and
+   the proposal's work order), and the KUKA model's source and licence are now written down
+   (`src/robotics/assets/agilus/README.md`: KUKA's `kuka_robot_descriptions`, Apache License
+   2.0; mine, found while writing the README's licence, as nothing in the repo said where those
+   files came from). Built 2026-12-14.
+2. A `template/` folder in the engine: a course's files with no names in them, and a first
+   lecture.
+3. An engine CI check that makes a course from `template/`, as a course installs the engine, and
+   builds, checks and publishes it, with the versioning rule's new part (section 8, 2026-12-14)
+   written into api.md.
+4. A reference for `slides.md`: every slide key, the widget types and their keys, the engine's
+   scenes with their joints and anchors, each held to the code by a test.
+5. A reference for `lysark/api`, one entry per export, held to `src/api.ts` by a test, with the
+   colour rule and the test course's cart scene moved to tokens of its own.
+
+Then the author makes `adamleon/lysark-course-template` from `template/`, turns on its Pages and
+runs its Update engine, and makes one course from it to try it end to end.
+
 ## 7. Postponed
 
 Each item waits until a real lecture needs it. Details are in the archived review notes, except
 where noted. From 2026-11-30, the proposed steps 4 to 19 (section 6) schedule several of them
 (the editor panel aids H and C, the theme file, video and audio, lecture scripts, and stylized
-shading from rendering); adding assets in the panel stays parked. The panel aids, the theme file
-and video and audio are built (section 6).
+shading from rendering); adding assets in the panel stays parked. The panel aids, the theme file,
+video and audio, stylized shading (step 15's looks) and course scripts (step 18) are built
+(section 6).
 
 - **Live mode:** present from source compiled in the browser, so fixes appear in seconds instead
   of about two minutes. Build it only if the CI delay hurts in practice. The extension's preview
@@ -850,7 +876,11 @@ and video and audio are built (section 6).
   this document.
 - **Lecture scripts:** TypeScript files with start, frame, and stop functions, which run when a
   step is entered, on every frame, and when it is left. They replace the planned
-  `onEnter`/`onLeave` hooks, and with them lecture-specific code moves out of the engine.
+  `onEnter`/`onLeave` hooks, and with them lecture-specific code moves out of the engine. *Built
+  as course scripts in step 18 (engine v2.29.0, [course-scripts.md](course-scripts.md)):
+  `lysark/scripts/<name>.ts`, run by a slide's `script:`. A lecture's own scripts, in its folder,
+  wait for a course that wants code tied to one lecture (the author's answer 2, section 8,
+  2026-12-04).*
 - **Authoring format additions:** `scene` blocks tied to reveal steps, labels as state, TikZ-style
   label placement, widgets placed in the text flow.
 - **Theme file:** color roles shared by text, math, plots, and 3D, and removing the remaining
@@ -917,7 +947,11 @@ and video and audio are built (section 6).
   engine's time step and a say in settling. The likely way is step 18, a course's widgets and
   scripts: a feature already has `frame` and `moving()`, and its type is in `lysark/api`, so
   letting a course add its own features (registries.md, "Not now") covers it, rather than a new
-  `SceneInstance` method. Waits for a lecture that needs it.
+  `SceneInstance` method. Waits for a lecture that needs it. *Step 18 gave part of it, with
+  scripts rather than course features: a course's script gets the engine's time step each frame
+  and, if it drives joints, its slide counts as moving, but only on a slide that runs it
+  ([course-scripts.md](course-scripts.md), "Writing one"). A scene's own code still has no hook,
+  and a course can't add a feature ([registries.md](registries.md), "Not now").*
 - **What `lysark check` can't see a scene leave** (step 17, 2026-12-03): the check watches
   frame callbacks, timers, listeners on the window and the document, and elements directly in the
   head, the body and the stage's layers ([course-scenes.md](course-scenes.md), "What the check
@@ -1194,6 +1228,23 @@ push as you feel". A patch tag, as the proposal said: `lysark/api` doesn't chang
 under src/ does, only `lysark check`. A lecture whose check lost the WebGL context once passes or
 fails on a second run now, where it failed for what three.js made as it gave the context back;
 one with no loss passes or fails as before. The extension stays 0.4.4.
+
+Decided by the author on 2026-12-14, as step 19 (a template repo and API docs) starts without a
+second course, on the author's "lets go to the next step":
+
+- The template repo is `adamleon/lysark-course-template`, which the author makes from the
+  engine's `template/` folder, which engine CI is to test on every push. Its own files (the
+  workflows, the README) are under MIT-0, so a course made from it keeps no notice of them; a
+  lecturer licenses the lectures as they like.
+- The versioning rule ([api.md](api.md)) also covers what a course's workflows call, as a course
+  made from the template never gets later fixes to them: `lysark site`, `site-pdf` and
+  `site-status` and their options, `lysark-state.json`'s `pdfTodo`, `versions.json`,
+  `_lysark/editor/`, playwright-core's Chromium install and Node 24. Breaking one is a major tag,
+  whose release note gives the lines of YAML to change.
+- A course's code may rely on the theme's named tokens and on tokens it sets itself in
+  `custom.css`, not on the engine's scene tokens (`--part-*`, `--light-*`). The test course's
+  cart scene and course-scenes.md's example, the ones to copy, move to tokens of their own, with
+  the same colours.
 
 ## 9. Open questions
 

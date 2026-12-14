@@ -285,7 +285,8 @@ the decisions; the Preview in `extension/src/extension.ts` calls it.
   (`scripts/check-extension.mjs`, below). So no engine change. One difference before v2.5.0:
   those engines report a slide reached by a link in the panel (or a change of its address) with
   the slide it left, so a link there doesn't count as a choice in the panel, and Ctrl+S goes to
-  the cursor's slide anyway; its arrow keys and overview do count. The course is on v2.14.1.
+  the cursor's slide anyway; its arrow keys and overview do count. The course was on v2.14.1
+  then; it moved to v2.22.0 on 2026-12-04.
 
 **Limits.** With `slides.md` in two editors, the cursor that counts is the one in the editor
 where you last moved it, not the one you press Ctrl+S in: clicking another editor's tab doesn't

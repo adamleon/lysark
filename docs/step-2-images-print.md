@@ -41,7 +41,9 @@ An HTML `<img src="images/arm.png">` works too, when you need a `width` or a `st
 
 The PDF uses a light print theme: white page and 3D background, dark text, and darker accent and
 plot colours that read on white and on paper. The lecture file itself, which is what you present
-and what students download, keeps the dark theme.
+and what students download, keeps the dark theme. A course's theme can change both
+([course-files.md](course-files.md)): with `base: light` the lecture file is light too, and
+`print:` sets the PDF's colours.
 
 To see the print look in the preview, add `?theme=print` to the address, for example
 `http://localhost:5173/?theme=print`. A trajectory that plays holds the end of its leg there, and

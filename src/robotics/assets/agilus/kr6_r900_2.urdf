@@ -1,5 +1,6 @@
 <?xml version="1.0"?>
 <!-- Auto-generated from kr6_r900_2_macro.xacro -->
+<!-- From KUKA's kuka_robot_descriptions, package kuka_agilus_support (https://github.com/kroshu/kuka_robot_descriptions), copyright 2025 KUKA Hungaria Kft., under the Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0; LICENSE and README.md beside this file in the Lysark repo). Changed: the mesh paths are relative, where the xacro writes package:// addresses, and the links' inertial blocks are left out. -->
 <robot name="kr6_r900_2">
 
   <link name="world"/>

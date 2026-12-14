@@ -7,8 +7,8 @@ within a few bytes of before (the names the bundler picks).
 
 ## The two doors
 
-- **`lysark/api`** (`src/api.ts`) is the public door. Course code (steps 17 and 18) will reach
-  the engine through this alone, and the engine's tags version it (below).
+- **`lysark/api`** (`src/api.ts`) is the public door. Course code (steps 17 and 18) reaches the
+  engine through this alone, and the engine's tags version it (below).
 - **The internal door** (`src/api-internal.ts`) is what the engine's own modules use besides it:
   the compiler's checks and hooks for a module's compile half, and the editor's hooks for its
   editor half. It isn't in package.json's `exports` and it is outside the versioning promise.

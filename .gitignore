@@ -5,5 +5,5 @@ dist/
 _site/
 lysark-state.json
 # raw KUKA Agilus ROS package (37 MB, all variants); only the one variant we use
-# is copied into src/assets/agilus/ and committed
+# is copied into src/robotics/assets/agilus/ and committed (its README.md says from where)
 /assets/

@@ -256,5 +256,6 @@ any motion (engine v2.29.0, the author's answer 5, 2026-12-04;
 
 Step 14 put the rest of robotics behind the same line: a module's compile and editor halves,
 and a lecture that carries only the modules it uses ([registries.md](registries.md)). Looks
-(toon shading, outlines) came with step 15 ([looks.md](looks.md)), and a course's own modules
-come with steps 17 and 18.
+(toon shading, outlines) came with step 15 ([looks.md](looks.md)), and steps 17 and 18 gave a
+course its own scenes, widgets and scripts; its scripts run through one engine feature,
+`scripts`. A course has no modules of its own ([registries.md](registries.md), "Not now").

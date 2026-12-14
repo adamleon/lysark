@@ -19,7 +19,10 @@ describes version 2, which extension 0.3.0 still speaks for courses on engine v2
 3. **The panel follows the cursor:** click in another slide's text, or jump there (Go to Line,
    a search result), and the panel shows that slide.
 4. **The panel updates when you save with Ctrl+S**, or click ▷ again. The whole panel reloads,
-   so the camera goes back to the slide's own view. Text with an error leaves the last good version
+   so the camera goes back to the slide's own view. *Since then a change of cameras only (engine
+   v2.4.0), and of joints and poses, a trajectory's ends and objects' places, goes into the
+   running deck without a reload ([scene-files.md](scene-files.md#how-it-works)); any other
+   change still reloads the panel.* Text with an error leaves the last good version
    showing, with the error in a red box. An error while a slide runs shows in the same box, with
    the slide's number ([editor-host.md](editor-host.md#the-banner)). Auto-save (on by default in github.dev) doesn't update the
    panel, or it would reload at every pause in your typing.
@@ -173,12 +176,16 @@ Reintroducing the first version's `window.parent` check makes it fail, as it sho
 
 - **Updates on save, by reloading.** The plan wants slides replaced in place while you type, so
   the camera and reveal step survive. That needs the first piece of the player API (lysark-v2.md
-  step 3) and is the next editor change.
+  step 3). *Not built: it waits in lysark-v2.md section 7, "Slide editing in the panel". As
+  cameras do here, changed joints and a trajectory's ends go into the running deck from engine
+  v2.8.0, and an object's new place from v2.12.0; any other change still reloads the panel
+  ([scene-files.md](scene-files.md#how-it-works)).*
 - **Images show as grey boxes** with their path; the extension doesn't send image files yet.
   (Real images from engine v2.4.0: [editor-host.md](editor-host.md).)
 - **The 3D view takes the panel's shape.** A narrow panel shows less to the sides than the 16:9
   projector, and the text is cut off. The saved numbers are exact, but judge the framing with the
-  panel about as wide as the projector. See the proposal below.
+  panel about as wide as the projector. See the proposal below. *From engine v2.15.0, C shows
+  the deck on the classroom's 16:9 stage in the panel ([stage.md](stage.md)).*
 - **One preview at a time**, like the deck's one live scene.
 - **Views go into the slide's frontmatter.** Named views in scene files came with engine v2.5.0
   ([scene-files.md](scene-files.md)).
@@ -208,7 +215,8 @@ Reintroducing the first version's `window.parent` check makes it fail, as it sho
   classroom. The deck has no fixed stage today; it fills the window. So this is its own small
   engine change, made before the editor relies on it. (2026-11-09: now planned as a toggle, off
   by default, with a toggle that hides the slide text; lysark-v2.md section 7, "Editor panel
-  aids".)
+  aids".) *Built as C and H, with the stage as its engine change, in engine v2.15.0
+  ([stage.md](stage.md)).*
 - In the panel, change slides without adding browser history: an engine option for the slide
   engine to replace the address's `#n` instead of adding one, with the runtime told about slide
   changes directly instead of through the address. A small player-API change for step 3.

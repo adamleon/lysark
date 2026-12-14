@@ -1994,12 +1994,18 @@ check` naming what one leaves behind.
      and the error names it and its slide (course-widgets.md, "A widget that fails").
 
 Proposals (not built):
+- The licences in what the engine builds (2026-12-14, found in step 19's first change, for the
+  author). Every lecture file with `agilus` or `agilus-duo`, and every course's editor runtime
+  (it holds every scene), carries KUKA's model, which is under the Apache License 2.0
+  (`src/robotics/assets/agilus/README.md`). Its section 4(a) asks that a copy of the licence go
+  with it; the files carry only the URDF's comment, which names KUKA's copyright, the licence
+  and its address. urdf-loader, built into the same files, is Apache 2.0 too and leaves no
+  notice in them. Proposal: the agilus scene imports the folder's `LICENSE` with `?raw` and keeps
+  it on the robot's `userData`, so the bundler can't drop it (about 11 kB a file); likewise one
+  notice for the packages the lecture file is built from. A patch tag. Waits for the author.
 - From step 2: course CI installs Chromium (~27 s) even when no lecture changed. The
   HTML job could skip the install, and the offline check, when `lysark site` has
   nothing to build.
-- Editor panel aids (the author, 2026-11-09), after the scene-file steps: hide the slide
-  text (H), and the classroom 16:9 shape as a toggle (C), which replaces step 3's always-on
-  16:9 proposal. In lysark-v2.md section 7, with what each touches.
 - Slide editing in the panel (2026-11-09): what of PowerPoint fits, in
   slide-editing-proposal.md. Future proposals fit "slide text stays text"; visual editing
   of slides is at minimum priority.
@@ -2084,13 +2090,13 @@ tool stays within 0.7 mm of the line. The pptx's rendered-equation slides 6–8 
   `vite-plugin-lecture.ts` generates its deck module (`virtual:lysark-deck`) from
   the `scene:` names, importing only those scenes, each found beside its description
   (docs/scene-catalogue.md).
-- **Time-scaling** ([src/engine/time-scaling.ts](../src/engine/time-scaling.ts)):
+- **Time-scaling** ([src/robotics/time-scaling.ts](../src/robotics/time-scaling.ts)):
   `cubic`/`quintic`/`trapezoidal`/`scurve` as pure `s(t)→{s,ṡ,s̈,⃛s}`, plus a
   `PROFILES` map. `scurve` = 7-phase bounded-jerk (accel is a trapezoid, a(0)=a(T)=0,
   finite jerk everywhere); parameterized by jerk/accel fractions, unit-jerk shape
   integrated analytically and scaled to land s(1)=1. `ProfileName` is the one source
-  of truth (slide-types/compiler/main import it; compiler derives PROFILE_NAMES from
-  `Object.keys(PROFILES)`).
+  of truth (robotics' types.ts, compile.ts, trajectory/feature.ts and the curve and compare
+  widgets import it; compile.ts derives PROFILE_NAMES from `Object.keys(PROFILES)`).
 - **Kinematic playback**: `PidChannel.playback = {x,v}` replays an exact pose,
   bypassing PID (no lag). Cleared to resume PID control.
 - **`trajectory:` frontmatter** (src/robotics/trajectory/feature.ts drives it): multi-joint `from`/`to` poses;
@@ -2108,10 +2114,12 @@ tool stays within 0.7 mm of the line. The pptx's rendered-equation slides 6–8 
   at a stop set aside (`stopsAside`), and the spare joints leaning back in the null space to
   the pose before dragging (`rest`). MoveL uses none of these options. Robust for
   slowly-moving targets (the Lin scenario).
-- **Widgets** (`src/overlay/widgets/`): `curve` (analytic profile plot + phase
+- **Widgets** (robotics' own, registered in `src/robotics/trajectory/widgets.ts`, which builds
+  `path` itself; the other five are in `src/robotics/widgets/`): `curve` (analytic profile plot + phase
   marker), `path` (s slider), `toggle` (solid/ghost swap), `transport` (Run/Pause +
   normalized-time scrub), `compare` (one selectable quantity for two profiles), and
-  `jointgraph` (q(s) per driven joint). All uPlot, marker = a DOM line in `.u-over`.
+  `jointgraph` (q(s) per driven joint). `curve`, `compare` and `jointgraph` are uPlot,
+  marker = a DOM line in `.u-over`.
 - **Scenes**: `agilus` refactored to export `parseAgilusRobot()`; `agilus-duo`
   (two overlaid robots, `setSolid(i)` swaps solid vs. green translucent ghost —
   the ghost is scaled 0.99 + `polygonOffset` so coincident poses read white, not
@@ -2120,11 +2128,11 @@ tool stays within 0.7 mm of the line. The pptx's rendered-equation slides 6–8 
 
 ## The demo lecture — regression showcase ([lectures/demo/slides.md](../lectures/demo/slides.md))
 
-12 slides, 3 scenes (arm/pendulum/agilus): title idle wave · PID control + loop
+14 slides, 3 scenes (arm/pendulum/agilus): title idle wave · PID control + loop
 SVG · overshoot slider+plot · anchored `$x_e$` · damping regimes · objects from the
-scene file (two of them models from `models/`, written by `scripts/make-demo-models.mjs`) ·
-pendulum · agilus intro + joint · scene-less outro. Every milestone's review leaned on it —
-keep it green.
+scene file (four of them models from `models/`, written by `scripts/make-demo-models.mjs`) ·
+split layout · pendulum · agilus intro + joint · two columns, scene-less · scene-less outro.
+Every milestone's review leaned on it — keep it green.
 
 ## Layout
 
@@ -2137,6 +2145,13 @@ keep it green.
   slide-keys, widget-checkers, widget-descriptions (a described widget's check, from its
   `.yaml`), modules (a module's compile half); checks (the value checks modules share).
 - `src/stage.ts` — the stage the deck draws in (docs/stage.md).
+- `src/api.ts` — `lysark/api`, the public door robotics and course code import the engine
+  through, versioned by the engine's tags (docs/api.md).
+- `src/api-internal.ts` — the internal door: what robotics' compile and editor halves use
+  besides `lysark/api`; outside the versioning promise.
+- `src/course/` — reads and checks a course's own files in `lysark/` (docs/course-files.md):
+  `course-settings` (course.yaml), `theme-file` (theme.yaml), `yaml-file` (opens either for
+  checking), and `language.js` (the language of the engine's own words).
 - `src/scene/` — scene-layer (the one persistent renderer; sizes from the stage, `setViewShift`
   for the split layout), camera-controller, dispose, **objects** (builds a scene file's objects into a scene;
   their data type is `src/engine/object-types.ts`), **models** (parses STL and GLB files
@@ -2179,6 +2194,11 @@ keep it green.
 - `extension/` — the VS Code extension: own `package.json`, esbuild bundle, `.vsix`
   via `npm run package`. Not part of the engine package (`.npmignore`).
 - `lectures/demo/` — the engine's test lecture.
+- `test/` — `course/`, the engine's test course, which CI builds as a course is built (its
+  README.md), and `failing-course/`, the course that `scripts/check-failed-*.mjs`,
+  `check-left-behind.mjs` and `check-lost-context.mjs` copy.
+- `types/` — `lysark/api`'s declarations, for type-checking course code; made by
+  `scripts/api-types.mjs` from src/, never edited by hand (docs/api.md).
 - `bin/lysark.mjs` — the `lysark` command (plain JS). `scripts/` — lectures.mjs
   (find/build lectures, dev server), check-offline.mjs, export-pdf.mjs, site.mjs
   (course CI publishing), browser.mjs (playwright-core launch), make-demo-models.mjs (writes
@@ -2190,6 +2210,9 @@ keep it green.
   `vite-plugin-scenes.ts` — the engine's scene folders and modules (`ENGINE_SCENE_FOLDERS`,
   `ENGINE_MODULES`, `modulesUsedBy`), and the virtual modules the editor and the tests import
   (scenes, widget descriptions and builders, the modules' three halves).
+  `vite-plugin-course.ts` — a course's own files (`virtual:lysark-course`, the theme's CSS).
+  `vite-plugin-api.ts` — points `lysark/api` at this engine's src/api.ts, so a course's code and
+  the engine share one copy of each engine module.
 
 ## Commands
 
@@ -2287,7 +2310,7 @@ See [step-1-split.md](step-1-split.md) for the full `lysark` command.
 - **file:// build**: no runtime fetch / dynamic import / workers-from-URL. The
   `fetch(` left in the bundle (three/urdf-loader) are dead code — `lysark check`
   proves 0 requests fire. The raw 37 MB `assets/kuka_agilus/` is gitignored; only
-  `src/assets/agilus/` (~2.9 MB) ships.
+  `src/robotics/assets/agilus/` (~2.9 MB) ships.
 
 ## Next steps
 
@@ -2323,8 +2346,11 @@ and course scripts' first part ([course-scripts.md](course-scripts.md)) as engin
 second part, `lysark check` naming what a script leaves behind, as engine v2.30.0 the same day;
 `lysark check` checking a lecture again after a lost WebGL context as engine v2.30.1, and the
 flag on Linux again as engine v2.30.2.
-Step 18 is done; step 19, a template repo and API docs, waits for a second course
-([lysark-for-others-proposal.md](lysark-for-others-proposal.md)). A media limit above 100 MB waits
+Step 18 is done. Step 19, a template repo and API docs, started on 2026-12-14 without a second
+course, on the author's word; its plan in five changes is at the end of lysark-v2.md section 6,
+and its decisions (the repo `adamleon/lysark-course-template`, MIT-0, the course workflows under
+the versioning rule, the colour rule) at the end of section 8. Change 1, the engine's README and
+the corrected docs, is built; change 2, the `template/` folder, is next. A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. The author chose to wait (2026-12-14) on two:
 naming what a script or widget leaves in its scene (course-scripts.md, "Not yet"), until a

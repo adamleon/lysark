@@ -1,9 +1,10 @@
 # Lysark — Design Document
 
-> **Status (2026-10-13):** this is the reference for how the runtime works: scene lifecycle,
+> **Status (2026-12-14):** this is the reference for how the runtime works: scene lifecycle,
 > motion, overlays, and the `file://` rules. Direction and the work order are in
-> [lysark-v2.md](lysark-v2.md), which supersedes this document where the two conflict. Sections
-> that describe things never built are marked "Outdated" in place.
+> [lysark-v2.md](lysark-v2.md), which supersedes this document where the two conflict. Parts
+> that describe things never built are marked in place: an "Outdated" note, or "Not built" in
+> italics.
 
 It consolidates the original research report and the design addendum; where
 they conflicted, the addendum's decisions won (see §12 for the resolved conflicts). The originals are
@@ -24,7 +25,7 @@ One codebase, three delivery targets:
 
 | Target | Form | Constraints |
 |---|---|---|
-| Classroom | static `dist/` folder + portable static-server binary, or the single-file build | no installer, no admin rights |
+| Classroom | the student file, opened from the course's Pages site, or a copy saved earlier | no installer, no admin rights |
 | Student offline | one self-contained HTML file | fully interactive, must work double-clicked from `file://` |
 | PDF | Playwright drives the built app, screenshots each slide at settled state | static by design |
 
@@ -66,21 +67,22 @@ Full evidence and the framework comparison table are in `docs/archive/lysark-des
 - **Versions** as researched 2026-07: `three` 0.185.0, `urdf-loader` 0.13.0, `katex` ^0.16,
   `uplot` ^1.6.24, `vite` ^7, `vite-plugin-singlefile` ^2, `playwright-chromium` (dev). Re-check
   and pin exact versions at implementation time; vendor `urdf-loader` if long-term reproducibility
-  matters.
+  matters. The versions used are pinned in `package.json`; the engine uses `playwright-core`,
+  which downloads no browser.
 
 ## 3. Deck model
 
 - A deck is an ordered list of slides. A slide either belongs to exactly one **scene** or is
   **scene-less**. Multiple scenes per deck is the normal case.
-- A scene spans a **contiguous range** of slides (e.g. slides 4–11). Authoring expresses this with
-  a per-slide `scene:` key; the compiler infers ranges from contiguous runs and errors on
-  non-contiguous use of the same scene id. (Deviation from the addendum's literal "scene declares
-  a slide range": per-slide keys survive slide insertion without renumbering; the semantics are
-  identical.)
-- **Scene-less slides are first-class**, not empty scenes: the canvas is hidden and the WebGL
-  render loop is fully stopped — zero GPU work. Only the overlay layer renders (text, KaTeX,
-  video, plots). Plots on scene-less slides show static data — live `bind:` plots require a scene
-  (§8). DOM animation may still run there via the overlay ticker (§5).
+- A scene spans a **range** of slides (e.g. slides 4–11). Authoring expresses this with a
+  per-slide `scene:` key. A scene may come back after slides without a scene, and the deck
+  restores it (§4.1), but not after another scene has run: the build stops at that slide.
+  (Deviation from the addendum's literal "scene declares a slide range": per-slide keys survive
+  slide insertion without renumbering.)
+- **Scene-less slides are first-class**, not empty scenes: the canvas is hidden and nothing is
+  rendered — zero GPU work; the frame loop stops once the slide's motion has settled (§4). Only
+  the overlay layer shows (text, KaTeX, images, video). Scene-less slides have no widgets; plots
+  with static data are postponed (lysark-v2.md section 7).
 
 ## 4. Runtime architecture
 
@@ -106,11 +108,11 @@ Full evidence and the framework comparison table are in `docs/archive/lysark-des
   session — WebGL context creation is expensive and browsers cap live contexts. What is created
   and destroyed per scene is the scene graph and its GPU resources, never the renderer.
 - **Single render loop**: fixed-timestep accumulator → `MotionSystem.step(dt)` → `renderer.render()`.
-  The loop runs only while a scene is active or a canvas fade is in progress; on scene-less slides
-  it is stopped. `MotionSystem` is decoupled from rendering: when the WebGL loop is stopped, a
-  lightweight overlay ticker (its own rAF) steps only the overlay channels — widget springs,
-  static-plot transitions — and self-suspends the moment everything is settled, so an idle
-  scene-less slide does zero rAF work. A frame that throws is reported once per message on each
+  The loop runs while a scene is active or changing, while video or audio is being joined, and on
+  a slide without a scene until its motion has settled. Then it stops, so an idle scene-less slide
+  does zero rAF work, until a key, a click, the wheel or a slide change starts it again
+  (src/main.ts). *Not built: a separate overlay ticker for scene-less slides; it is postponed
+  (lysark-v2.md section 7).* A frame that throws is reported once per message on each
   slide (at most 20 messages a slide; entering a slide forgets what was reported, so the same
   error on another slide, or on the same slide shown again, is reported again) and the loop goes
   on (src/engine/frame-loop.ts), so one bad slide can't freeze the rest of the deck.
@@ -119,8 +121,8 @@ Full evidence and the framework comparison table are in `docs/archive/lysark-des
 
 ### 4.1 Scene lifecycle
 
-- **Within a scene's range:** persistent scene behavior. Camera and robot state carry across
-  slides; each slide declares a target state and the controllers animate toward it (§5). Nothing
+- **Within a run of a scene's slides:** persistent scene behavior. Camera and robot state carry
+  across slides; each slide declares a target state and the controllers animate toward it (§5). Nothing
   reloads, nothing snaps.
 - **Across a scene boundary:** no camera continuity, no clever 3D transitions between unrelated
   scenes. The transition is a cut or a crossfade, optionally through an overlay-only slide.
@@ -163,12 +165,13 @@ Full evidence and the framework comparison table are in `docs/archive/lysark-des
 
 Two positioning modes per overlay element:
 
-- `screen:` — fixed screen-space layout. Bullets, headings, equations. Transitions are DOM
-  fades/slides. **Default mode.**
+- Screen mode, the slide's markdown body — fixed screen-space layout. Bullets, headings,
+  equations. Transitions are DOM fades/slides. **Default mode.**
 - `anchor: <node>` — the element is still DOM (crisp text, KaTeX works), but its position is
-  computed per frame by projecting a named 3D node (e.g. `robot.link6`) to screen space, plus an
-  optional screen-space pixel offset. CSS2DRenderer-style; implemented in the overlay layer, not
-  with WebGL text. Occlusion hiding via raycast is optional and off by default.
+  computed per frame by projecting a named 3D node (e.g. the arm's `end_effector`) to screen
+  space, plus an optional screen-space pixel offset. CSS2DRenderer-style; implemented in the
+  overlay layer, not with WebGL text. There is no occlusion hiding: a label shows even when its
+  node is behind something, and hides when the node is behind the camera.
 
 Text is never drawn in the WebGL scene: `lysark check` fails a lecture in which a canvas with
 text drawn in it becomes a texture (v2 step 17, [course-scenes.md](course-scenes.md)).
@@ -178,9 +181,11 @@ text drawn in it becomes a texture (v2 step 17, [course-scenes.md](course-scenes
 - Each scene owns a mutable state store. **Slides declare targets; controllers mutate actual state
   toward targets.** Slides never mutate the scene graph directly.
 - **Effective targets are cumulative.** Frontmatter targets are sparse (a slide lists only what it
-  changes), so the compiler resolves each slide's *effective* full target state: slide 1 of a
-  scene's range starts from the scene module's declared defaults; every subsequent slide inherits
-  the previous slide's effective targets and overrides only its declared keys. Navigation —
+  changes), so the compiler resolves each slide's *effective* full target state: the first slide
+  of each run of a scene's slides starts from the scene's `defaults` (on its instance, §7); every
+  later slide in that run inherits the previous slide's effective targets and overrides only its
+  declared keys. A run ends at any slide without that scene, so a scene that comes back after
+  slides without a scene (§3) starts from its defaults again. Navigation —
   forward, backward, or entering mid-range via restore — always drives toward the destination
   slide's effective state. This is what makes motion reversible: backward navigation re-applies
   the previous slide's effective targets, which include every channel any earlier slide set.
@@ -241,6 +246,8 @@ class PID {
   deliberately reachable as a teaching moment, surfaced in the UI rather than prevented, and one
   more reason the PDF exporter's per-slide settle wait needs its hard timeout (§9c).
 - **UI micro-interactions:** the same spring-damper on knobs and panel slides for physical feel.
+  *Not built: no widget uses a spring; the slider sets its channel's setpoint at once. The spring
+  moves the camera and the `split` layout's view shift.*
 - All parameters live in per-widget config so the lecturer can tune feel per slide.
 - **Settle detection:** the system is settled when every active channel has |x − target| < ε and
   |v| < ε_v for N consecutive frames, and still are: a target set between frames counts at once.
@@ -262,56 +269,54 @@ class PID {
 
 ## 7. Scene modules
 
-Each scene is a TypeScript module, statically imported (the single-file build forbids dynamic
-`import()`), registered by id in the deck manifest:
-
-```ts
-// src/content/deck.ts
-import arm from '../scenes/arm'
-import gripper from '../scenes/gripper'
-import slides from './slides.md'   // compiled to slide objects at build time (§8)
-export default defineDeck({ scenes: { arm, gripper }, slides })
-```
+Each scene is a TypeScript module with a description, `<name>.yaml`, beside it. The engine's are
+in `src/scenes/` and `src/robotics/scenes/`, a course's in `lysark/scenes/`
+([course-scenes.md](course-scenes.md)). Nobody writes a deck manifest. The build makes one from
+the `scene:` names in `slides.md` and imports each scene statically, since the student file can't
+use `import()` (`vite-plugin-lecture.ts`).
 
 ```ts
 interface SceneModule {
   id: string
-  build(ctx: SceneContext): Promise<SceneInstance>   // construct graph, load robot via parse() (§9b)
-  defaults: SlideTargets                             // effective targets for slide 1 of the range (§4.3)
-  hooks?: Record<string, (ctx: SceneContext) => void> // referenced by name from frontmatter (§8)
+  build(): SceneInstance | Promise<SceneInstance>  // construct graph, load models via parse() (§9b)
 }
 interface SceneInstance {
   root: THREE.Object3D
-  anchors: Record<string, THREE.Object3D>   // named nodes for camera lookAt / overlay anchor:
-  channels: Record<string, Channel>         // controllable scalars: joints, widget-bound values
-  serialize(): SceneState                   // joint pos/vel, camera pose, widget values
-  restore(state: SceneState): void
-  dispose(): void                           // free GPU resources (and CPU graph if fully destroying)
+  anchors: Record<string, THREE.Object3D>     // named nodes for camera lookAt / overlay anchor:
+  channels: Record<string, PidChannel>        // controllable scalars: joints and other channels (§5)
+  defaults: SlideTargets                      // effective-target base for every slide of the range (§4.3)
+  defaultGains: Record<string, GainDefaults>  // gains restored on every slide enter
+  serialize(): unknown           // the deck leaves the scene: stop what the scene's code started
+  restore(state: unknown): void  // the deck comes back, with what serialize() gave
+  dispose(): void                // a full teardown, which the engine doesn't call
 }
 ```
 
-Channels expose `measured`, `setpoint`, and derived values (e.g. `error`) so plots can bind to any
-of them (§8).
+The types are in `src/engine/scene-types.ts`; [course-scenes.md](course-scenes.md), "Writing
+one", shows a scene.
 
-In the code the defaults are on the instance, `defaults` and `defaultGains`, and need name only
-what differs from how the channels are built: the scene manager fills in every other channel
-(§4.3) by assigning new objects to both, so both must be writable properties.
+A plot can bind a channel's `measured` value (its `x`), its `setpoint` or its `error` (§8).
+
+`defaults` and `defaultGains` need name only what differs from how the channels are built: the
+scene manager fills in every other channel (§4.3) by assigning new objects to both, so both must
+be writable properties.
 
 ## 8. Content authoring model
 
 Slides are authored in Markdown with YAML frontmatter, `---`-separated. A small Vite plugin
-compiles `slides.md` into slide objects **at build time** (the `import slides from './slides.md'`
-in §7 goes through this transform): frontmatter is parsed, effective targets resolved (§4.3),
-markdown rendered to HTML, and KaTeX pre-rendered. The markdown/YAML/KaTeX machinery stays out of
-the runtime bundle — which matters for the single-file size budget — and the dev server gets HMR
-on slide edits for free. Example:
+compiles `slides.md` into slide objects **at build time** (`vite-plugin-slides.ts`; the deck
+module the build makes, §7, imports `slides.md` through it): frontmatter is parsed,
+effective targets resolved (§4.3), markdown rendered to HTML, and KaTeX pre-rendered. The
+markdown/YAML/KaTeX machinery stays out of the runtime bundle — which matters for the single-file
+size budget — and `lysark dev` loads the page again on each save of `slides.md`; the slide number
+survives in the address. Example:
 
 ```markdown
 ---
-scene: arm                   # membership; contiguous runs form the scene's range (§3)
+scene: arm                   # the slide's scene (§3)
 id: end-effector-zoom
 camera:
-  lookAt: robot.link6        # named anchor node from the scene module
+  lookAt: end_effector       # an anchor from the scene's description
   distance: 0.6
   spring: { omega: 6, zeta: 1.0 }
 joints:                      # setpoints; PID animates toward them
@@ -323,10 +328,9 @@ widgets:
     range: [-1.57, 1.57]
     pid: { kp: 12, ki: 0.0, kd: 2.5 }
   - type: plot
-    lib: uplot
     bind: joint3.error       # live-updating tracking error
 anchored:                    # anchor-mode overlay elements (§4.2)
-  - anchor: robot.link6
+  - anchor: end_effector
     offset: [24, -12]
     content: "$x_e$"
 ---
@@ -336,9 +340,9 @@ anchored:                    # anchor-mode overlay elements (§4.2)
 $$\tau = K_p e + K_i \int e\,dt + K_d \dot e$$
 ```
 
-- Scene-less slides simply omit the `scene:` key; only overlay content applies. `bind:` requires a
-  scene — on scene-less slides, plots carry static data (declared in frontmatter or an asset), not
-  live channel bindings.
+- Scene-less slides simply omit the `scene:` key; only overlay content applies. They can't have
+  `joints`, `camera`, `widgets`, `anchored`, `idle`, `script` or `trajectory`; the build stops at
+  such a slide. Plots with static data are postponed (lysark-v2.md section 7).
 - The markdown body is screen-mode overlay content; anchored elements are declared in frontmatter.
 - Fragments: a `<!-- pause -->` line in the body splits it into reveal steps (§4.3).
 - Columns: a `<!-- column -->` line starts the next column; the text before the first one spans
@@ -348,28 +352,31 @@ $$\tau = K_p e + K_i \int e\,dt + K_d \dot e$$
 - Equations: `$…$`/`$$…$$` pre-rendered by KaTeX in the compile step.
 - Media: standard markdown image/video; inlined as base64 in the single-file build.
 - `bind:` wires a widget to a scene channel so sliders and plots are declarative.
-- `onEnter: <name>` / `onLeave: <name>` per slide for anything declarative syntax can't express —
-  the name is resolved against the owning scene module's exported `hooks` map (§7); scene-less
-  slides resolve against a deck-level `hooks` map in the manifest. YAML carries only names, never
-  code.
+- `script: <name>`, or `script: { name: <name>, …settings }`, runs a course's script on a slide
+  with a scene, for anything declarative syntax can't express
+  ([course-scripts.md](course-scripts.md)). YAML carries only the name and the settings, never
+  code. *Not built: the `onEnter`/`onLeave` hooks this section first planned; scripts took their
+  place.*
 - The frontmatter schema is the one piece of design to get right early; keep it versioned.
 
 ## 9. Build pipeline — three targets
 
-One codebase, three `vite build` modes selected by env flag. `base: './'` in `vite.config.ts` for
-all builds.
+`lysark build` makes each lecture's student file, one HTML file. `lysark editor-build` makes the
+editor runtime the VS Code panel loads (`vite build --mode editor`, a multi-file site).
+`lysark pdf` makes the PDF from a student file. `base: './'` in `vite.config.ts` for both Vite
+builds.
 
-**a) Classroom (no admin rights):** `vite build` → static `dist/`. Two run options: the folder
-served by a bundled portable static-server binary (no install, no admin), or the single-file build
-opened directly. Full resolution, all interactivity.
+**a) Classroom (no admin rights):** the student file, opened from the course's Pages site, or a
+copy saved earlier with the index page's Download link (lysark-v2.md section 4, "Presenting: no
+login"). Nothing to install. Full resolution, all interactivity.
 
-**b) Student offline (one file):** `vite build --mode singlefile` with `vite-plugin-singlefile`
+**b) Student offline (one file):** `lysark build`, a `vite build` with `vite-plugin-singlefile`
 (`useRecommendedBuildConfig: true`, `removeViteModuleLoader: true`). Hard constraints:
 
 > **Outdated (2026-10):** no GLB pipeline was built, and `scripts/encode-assets.mjs` does not exist.
 > The Agilus meshes are Collada `.dae` files imported as text (`?raw`) and parsed with
 > `ColladaLoader.parse` inside a custom `URDFLoader` `loadMeshCb`. The output is
-> `dist-offline/<deck>-offline.html`, not `lysark-offline.html`. The rules themselves (no runtime
+> `dist/<lecture>.html`, not `lysark-offline.html`. The rules themselves (no runtime
 > `fetch`, no dynamic `import()`, no workers from URLs, parse from strings) still hold.
 >
 > **From engine v2.13.0** there is a GLB path, for scene files' models only (scene-files.md,
@@ -382,6 +389,11 @@ opened directly. Full resolution, all interactivity.
 > that reason: textures "embedded inside the GLB" are fetched too, as `GLTFLoader` turns each
 > image into a `blob:` URL, which `ImageBitmapLoader` (its choice in Chrome and Firefox)
 > fetches; and a Draco-compressed GLB can't be "decoded in-memory".
+>
+> **From engine v2.14.0** a GLB's own PNG and JPEG textures load, with `material: file`
+> (scene-files.md, "Models"): each image's bytes become a `data:` address that three's
+> `TextureLoader` loads, never a `blob:` one (`src/scene/models.ts`). Buffers in other files,
+> Draco and meshopt are still refused.
 >
 > **From 2026-12-02** video and audio are built in ([media.md](media.md)): each file in pieces of
 > base64 text after the page's script, which the page joins into a `blob:` address when a slide
@@ -413,7 +425,7 @@ screenshots canvas + overlay at full resolution, composites one page per slide. 
 v2.28.0 the deck runs on a clock of its own there, and holds each slide's state once it has
 settled or after 4 s of that clock, so every export makes the same pages
 ([pdf-clock.md](pdf-clock.md)).
-`node scripts/export-pdf.mjs`. All
+`lysark pdf <file.html>` makes it (`scripts/export-pdf.mjs`). All
 interactivity is lost by design. The deck runs in the print theme, which the modules are told
 (`EngineHost.printing`): a trajectory that plays holds the end of its leg there, and `idle:`
 holds where its sweep is centred instead of sweeping (engine v2.21.0), so their pages are the
@@ -464,7 +476,8 @@ vite.config.ts   (base:'./', singlefile mode, slides.md compile plugin; no wasm 
    animation on slide 1, zoom-to-end-effector with anchored label on slide 2.
 6. **M6 — Build targets.** (a) classroom static build + portable server; (b) single-file build:
    asset encoder, `parse()`-only loaders, clean-machine `file://` acceptance test; (c) Playwright
-   PDF exporter with settle detection.
+   PDF exporter with settle detection. *Not built: (a); the classroom shows the student file
+   (§9a).*
 7. **M7 — Polish.** Per-slide motion tuning, presenter niceties (slide list overview, keyboard
    shortcuts), size-optimization pass on the offline file.
 
@@ -484,7 +497,8 @@ The research report predated the addendum; the addendum won every conflict:
 - Report's milestones had no scene lifecycle, scene-less slides, or anchored overlays → M4/M5
   added.
 - Addendum's "scene declares a slide range" → expressed as per-slide `scene:` keys with inferred
-  contiguous ranges (§3); same semantics, insertion-safe authoring.
+  ranges (§3), which survive slide insertion. *Since then a scene may also come back after
+  slides without a scene, which a declared range couldn't say; not after another scene (§3).*
 - Addendum's "rebuild on re-entry" → v1 retains the CPU graph and disposes GPU only (§4.1);
   strictly better latency, same GPU guarantee.
 
@@ -502,5 +516,6 @@ The research report predated the addendum; the addendum won every conflict:
   per-slide wait is the safe fallback.
 - **three.js moves fast** (~monthly releases); pin a version, budget occasional migration. Vendor
   `urdf-loader` if long-term reproducibility matters.
-- **A custom engine is code owned forever.** It's small (~300 lines of engine) with no plugin
-  ecosystem — an accepted trade given the unusual requirements.
+- **A custom engine is code owned forever.** It is about 19,000 lines of TypeScript under `src/`
+  (2026-12, tests not counted), with no plugin ecosystem — an accepted trade given the unusual
+  requirements.

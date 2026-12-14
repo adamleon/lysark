@@ -55,7 +55,7 @@ import { buildStage, PID, PidChannel, sceneColor, THREE, type SceneModule } from
 function build() {
   const root = new THREE.Group()
   root.add(buildStage())   // the floor, the grid and the lights every scene has
-  // … the scene's parts, coloured with sceneColor('--part-dark') and the other tokens
+  // … the scene's parts, coloured with sceneColor('--cart-body') and the other tokens the course sets in custom.css
   return { root, anchors: { cart }, channels: { x: new PidChannel({ … }) }, … }
 }
 
@@ -66,7 +66,10 @@ export default scene
 The hard rules hold for a course's scene as for the engine's (lysark-design.md): it never
 fetches anything and never imports anything while it runs, so the lecture file still opens from
 disk; it draws no text in the 3D view (labels are the slide's `anchored:`); and its colours are
-the theme's tokens, read with `sceneColor()` when it builds.
+tokens, read with `sceneColor()` when it builds: the theme's named ones, or ones the course sets
+in `lysark/custom.css`, never the engine's scene tokens (`--part-*`, `--light-*`), which a later
+engine may change (lysark-v2.md section 8, 2026-12-14). *The test course's cart scene still reads
+`--part-*`; it moves to tokens of its own with step 19's `lysark/api` reference.*
 
 ## The rules the build holds a course to
 

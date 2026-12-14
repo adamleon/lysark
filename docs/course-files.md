@@ -6,7 +6,7 @@ folder, `lysark/` at the top of the course repo, next to `lectures/`:
 
 ```
 lysark/
-  course.yaml   the course's settings: the language of the engine's words
+  course.yaml   the course's settings: the language of the engine's words, the media limit
   theme.yaml    colours and fonts by name (the easy level)
   custom.css    any CSS, at your own risk (the advanced level), and the files it names
   logo.svg      the course's logo, in the lower right corner of every slide (or .png, .webp, .jpg)
@@ -244,7 +244,8 @@ the twin itself).
 
 ## Moved out of step 7
 
-"One copy of three.js" was listed under step 7 in the proposal. Today only the engine imports
-three.js, so a course's build has one copy already; the risk is a course's own code (step 17)
-importing it from the course's `node_modules`. Vite's `resolve.dedupe: ['three']` is the fix,
-and it is added in step 17, where course code exists to check it with.
+"One copy of three.js" was listed under step 7 in the proposal. Until step 17 only the engine
+imported three.js, so a course's build had one copy already. Since step 17 a course's own code
+may import it too, and Vite's `resolve.dedupe: ['three']` (vite.config.ts) gives that code the
+engine's copy; `lysark check` fails a lecture file with a second one
+([course-scenes.md](course-scenes.md), "One three.js").

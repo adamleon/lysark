@@ -6,7 +6,9 @@ in `src/main.ts`. Now layouts are a table the engine fills, and slide keys and w
 lists the engine and its modules fill. Robotics fills its part of them as a module, and general
 code under `src/` no longer imports robotics anywhere (`src/robotics/boundary.test.ts`'s list
 is empty); only the build's plugin, `vite-plugin-scenes.ts`, names it, in its list of the
-engine's modules. A course will fill them the same way later (steps 17 and 18).
+engine's modules. Since step 18 a course's widgets join the widget types the same way
+([course-widgets.md](course-widgets.md)); a course adds no layouts or modules ("Not now",
+below), and no slide keys of its own ([api.md](api.md), "What a course can't do yet").
 
 Nothing a lecture or a student sees changed: the compiled slides of the demo, the test course's
 lectures and Baneplanlegging are the same JSON as before step 13. One check is stricter: a
@@ -25,7 +27,8 @@ layout has its CSS ([layouts.md](layouts.md)). Only the engine adds layouts unti
 
 `compileLecture` reads the built-in keys itself: `id`, `scene`, `layout`, `joints`, `camera`,
 `widgets` and `anchored`. Every other key is an entry (`src/compiler/slide-keys.ts`): the
-engine's `idle:`, then the modules' (robotics' `trajectory:`). An entry says:
+engine's `idle:` and `script:` (a course's script, [course-scripts.md](course-scripts.md)), then
+the modules' (robotics' `trajectory:`). An entry says:
 
 - its `name`, and whether only a slide with a scene may have it (`sceneOnly`);
 - `parse(raw, ctx)`: it reads what the slide wrote and gives what the compiled slide carries
@@ -128,8 +131,8 @@ the file.
   `src/robotics/editor.test.ts`), the modules a deck carries (`vite-plugin-lecture.test.ts`,
   `vite-plugin-scenes.test.ts`), the packages the compile halves stay clear of
   (`src/compiler/stays-out.test.ts`), and the robotics line (`src/robotics/boundary.test.ts`).
-- The root plugins (`vite-plugin-scenes.ts`, `vite-plugin-lecture.ts`) run in their tests but
-  aren't type-checked: `tsconfig.json` covers `src/` only (a proposal in handover.md).
+- The root plugins (`vite-plugin-scenes.ts`, `vite-plugin-lecture.ts`) run in their tests, and
+  from 2026-12-03 `tsconfig.node.json` type-checks them too ([typecheck.md](typecheck.md)).
 - The compiled slides of every lecture are the same JSON as before step 13; `lysark check`,
   `check-trajectories`, `check-test-course`, `check-editor` in Chromium and Firefox, and
   `check-extension` pass.

@@ -4,8 +4,8 @@ The author wants Lysark to become software other lecturers can use (2026-11-29):
 their own course repo, writes lectures, and writes the scenes and scripts that work for them,
 without sending the author a pull request. The engine stays the author's project and the place
 general features are built, and it runs most of the code. The author's answers to the questions
-this raised are recorded below (decided 2026-11-29 and 2026-11-30); **the work order is proposed,
-for the author's review**.
+this raised are recorded below (decided 2026-11-29 and 2026-11-30); the work order was proposed
+for the author's review, and is now worked from (lysark-v2.md section 6).
 
 It comes from a map of the code (six readers, one area each, then a synthesis and a critique
 that checked the synthesis against the code, 2026-11-29) and a check of browser and GitHub limits
@@ -124,9 +124,10 @@ How it works under the hard rules:
   only bundles it. Whether a scene's `.yaml` matches what its code builds is checked by
   `lysark check` in the browser, for engine and course scenes alike (Node can't run the URDF and
   Collada loaders: they need DOMParser).
-- **The editor panel.** The course's editor build includes the course's code (today it can't
-  see the course: scripts/lectures.mjs:86). Course CI publishes it as now, so a change to course
-  code reaches the panel after a push, in about a minute plus about 20 s per lecture, or at once
+- **The editor panel.** The course's editor build includes the course's code (it has the
+  course's files from step 7, docs/course-files.md, and its scenes, widgets and scripts from
+  steps 17 and 18). Course CI publishes it as now, so a change to course code reaches the
+  panel after a push, in about a minute plus about 20 s per lecture, or at once
   from a local editor build through `lysark.editorUrl`. The panel's security policy
   (src/editor/panel-page.js:102-110) is never loosened: no live TypeScript in the panel.
 - **Names.** A course's scene, widget or script may share a name with the engine's; the course's
@@ -138,8 +139,8 @@ How it works under the hard rules:
   the engine can't silently break a course. The engine's own modules use a second, internal door
   for compile and editor hooks, outside that promise.
 - **Who needs what.** Writing lectures still needs nothing installed. Writing course code needs a
-  clone with Node. Type-checking course code needs TypeScript and three.js's types, which courses
-  don't install today; the API step decides how.
+  clone with Node. Type-checking course code needs TypeScript and three.js's types, which a
+  course installs itself if it wants the check (docs/api.md, "How course code is type-checked").
 - **Safety.** Course code adds no new kind of trust: slide HTML can already run script in the
   student file (compile-slides.ts:44, src/overlay/overlay.ts:93), and the panel already runs the
   course site's code once the user allows that site (extension/src/extension.ts:173-191).
@@ -257,6 +258,9 @@ the course's files, CI rebuilding on a change there, and the test course; "one c
 moves to step 17, where course code exists to check it with. Its second part, the theme
 (`theme.yaml` and `custom.css`, the token review), is built too, which finishes step 7.
 
+**Status (2026-12-14):** steps 4 to 18 are built and released (lysark-v2.md section 6), apart
+from what a step's note below leaves open; step 19 started on 2026-12-14.
+
 Continuing lysark-v2.md section 6 (steps 0 to 3 are done). Every step that touches the student
 file is gated on the demo's and Baneplanlegging's PDF screenshots and compiled slides staying the
 same, `lysark check`, and the editor checks in Chromium and Firefox.
@@ -302,6 +306,7 @@ same, `lysark check`, and the editor checks in Chromium and Firefox.
     `every-scene` lecture in the test course.*
 13. **The feature hook** (several days): the camera, anchored labels and `idle:` as general
     features, trajectories in robotics.
+    *Built 2026-12-02 (docs/features.md).*
 14. **Registries** (several days): widgets (a checker and a builder per type), slide keys,
     layouts and looks; one engine widget moves onto the declarative `.yaml` form courses will
     use, so that path is proven on engine code first. The import test's list becomes empty.
@@ -320,10 +325,19 @@ same, `lysark check`, and the editor checks in Chromium and Firefox.
     *Built 2026-12-03 (docs/api.md): `lysark/api` and the internal door, robotics through them,
     the names pinned, the versioning rule. How course code is type-checked is proposed there
     (declarations for the API, `typescript` and `@types/three` in the course), for the author.*
+    *(Decided 2026-12-03 and built with step 17: docs/api.md, "How course code is
+    type-checked".)*
 17. **Course scenes** (several days), with `lysark check` freeing and counting everything a
     course scene can create, and the model size limits for course scene assets.
+    *Built 2026-12-03 in five parts (docs/course-scenes.md), released as engine v2.22.0.*
 18. **Course widgets, then course and lecture scripts** (several days each).
+    *Built 2026-12-04 (docs/course-widgets.md) and 2026-12-07 (docs/course-scripts.md). Lecture
+    scripts are not built: they wait for a course that wants code tied to one lecture (the
+    author's answer 2 of 2026-12-04, lysark-v2.md section 8).*
 19. **A template repo and API docs** (a day), once a second course exists.
+    *Started 2026-12-14 without a second course, on the author's word (lysark-v2.md section 8).
+    The template repo is to be `adamleon/lysark-course-template`, made from a `template/` folder
+    in the engine that engine CI tests; neither the folder nor its check is built yet.*
 
 H and the panel's 16:9 toggle were on hold (2026-11-29) while this was discussed; in this order
 the stage comes in step 4, and the toggle and H in step 5.

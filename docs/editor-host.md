@@ -18,8 +18,10 @@ engine v2.4.0.
   split second between pressing V and VS Code applying it, nothing is written and the panel
   says to try again. If the slide already has that view, the panel says so and writes nothing.
 - **Scene Actions…** A new button with a list icon on the panel's title bar (or F1, "Lysark:
-  Scene Actions…") shows what the panel can do. Today that's one entry, saving the camera view.
-  Later steps add "Save view as…", poses and objects here, with no new extension.
+  Scene Actions…") shows what the panel can do. At this release that was one entry, saving the
+  camera view. Now it lists, for the slide shown: save the view (V) or Save view as…, save the
+  robot's pose (P) or Save pose as… where the slide can be posed, and H and C
+  ([stage.md](stage.md)). Moving objects (M) is not in it.
 - **The panel follows more than slides.md.** Saving a scene file (`scenes/*.yaml`) with Ctrl+S,
   or creating, deleting or renaming one in VS Code, sends it to the panel too, with `slides.md`
   as last sent: typing in `slides.md` still waits for its own Ctrl+S. Undoing (Ctrl+Z) an edit
@@ -265,4 +267,6 @@ is, and the extension and the engine can be released in either order.
   the panel calls outside the lecture folder, on any computer.
 - **Scene files** are used from engine v2.5.0: named camera views, which V saves into the scene
   file through the same edit request ([scene-files.md](scene-files.md)).
-- **The panel still loads afresh** for any change but a camera change, as before.
+- **The panel still loads afresh** for any change but a camera change, as before. *Since then
+  joints and poses, a trajectory's ends, and the places of objects in the scene shown go into the
+  running deck too ([scene-files.md](scene-files.md)); any other change still loads it afresh.*
