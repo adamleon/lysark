@@ -15,6 +15,20 @@ const PROFILE_NAMES = Object.keys(PROFILES)
 const CURVE_SERIES = ['s', 'v', 'a']
 
 /**
+ * The keys a slide's `trajectory:` may have, and each of the six widgets, which docs/slides.md
+ * lists and slides-doc.test.ts holds it to.
+ */
+export const TRAJECTORY_KEYS: readonly string[] = ['from', 'to', 'control', 'profile', 'duration', 'dwell', 'compare', 'space', 'trace']
+export const WIDGET_KEYS: Readonly<Record<string, readonly string[]>> = {
+  curve: ['type', 'profile', 'show', 'label'],
+  path: ['type', 'label'],
+  toggle: ['type', 'labels', 'label'],
+  transport: ['type', 'label'],
+  compare: ['type', 'profiles', 'labels', 'quantities', 'label'],
+  jointgraph: ['type', 'label'],
+}
+
+/**
  * A widget's `label`, which it shows as its title or caption: text, as a plot's is
  * (src/overlay/widgets/plot.yaml). A number must be quoted (`label: "2024"`), and a list or a
  * mapping, which would show "[object Object]", is an error.
@@ -27,7 +41,7 @@ function labelOf(w: Record<string, unknown>, type: string, slideNo: number): { l
 
 function validatePath(w: Record<string, unknown>, slideNo: number): WidgetSpec {
   for (const key of Object.keys(w)) {
-    if (!['type', 'label'].includes(key)) {
+    if (!WIDGET_KEYS.path.includes(key)) {
       throw new Error(`slides: slide ${slideNo} path widget has unknown key '${key}'`)
     }
   }
@@ -36,7 +50,7 @@ function validatePath(w: Record<string, unknown>, slideNo: number): WidgetSpec {
 
 function validateToggle(w: Record<string, unknown>, slideNo: number): WidgetSpec {
   for (const key of Object.keys(w)) {
-    if (!['type', 'labels', 'label'].includes(key)) {
+    if (!WIDGET_KEYS.toggle.includes(key)) {
       throw new Error(`slides: slide ${slideNo} toggle widget has unknown key '${key}'`)
     }
   }
@@ -56,7 +70,7 @@ function validateToggle(w: Record<string, unknown>, slideNo: number): WidgetSpec
 
 function validateTransport(w: Record<string, unknown>, slideNo: number): WidgetSpec {
   for (const key of Object.keys(w)) {
-    if (!['type', 'label'].includes(key)) {
+    if (!WIDGET_KEYS.transport.includes(key)) {
       throw new Error(`slides: slide ${slideNo} transport widget has unknown key '${key}'`)
     }
   }
@@ -65,7 +79,7 @@ function validateTransport(w: Record<string, unknown>, slideNo: number): WidgetS
 
 function validateJointGraph(w: Record<string, unknown>, slideNo: number): WidgetSpec {
   for (const key of Object.keys(w)) {
-    if (!['type', 'label'].includes(key)) {
+    if (!WIDGET_KEYS.jointgraph.includes(key)) {
       throw new Error(`slides: slide ${slideNo} jointgraph widget has unknown key '${key}'`)
     }
   }
@@ -74,7 +88,7 @@ function validateJointGraph(w: Record<string, unknown>, slideNo: number): Widget
 
 function validateCompare(w: Record<string, unknown>, slideNo: number): WidgetSpec {
   for (const key of Object.keys(w)) {
-    if (!['type', 'profiles', 'labels', 'quantities', 'label'].includes(key)) {
+    if (!WIDGET_KEYS.compare.includes(key)) {
       throw new Error(`slides: slide ${slideNo} compare widget has unknown key '${key}'`)
     }
   }
@@ -110,7 +124,7 @@ function validateCompare(w: Record<string, unknown>, slideNo: number): WidgetSpe
 
 function validateCurve(w: Record<string, unknown>, slideNo: number): WidgetSpec {
   for (const key of Object.keys(w)) {
-    if (!['type', 'profile', 'show', 'label'].includes(key)) {
+    if (!WIDGET_KEYS.curve.includes(key)) {
       throw new Error(`slides: slide ${slideNo} curve widget has unknown key '${key}'`)
     }
   }
@@ -154,7 +168,7 @@ function validateTrajectory(raw: unknown, slideNo: number): TrajectorySpec | und
     throw new Error(`slides: slide ${slideNo} 'trajectory' must be a mapping`)
   }
   for (const key of Object.keys(raw)) {
-    if (!['from', 'to', 'control', 'profile', 'compare', 'space', 'trace', 'duration', 'dwell'].includes(key)) {
+    if (!TRAJECTORY_KEYS.includes(key)) {
       throw new Error(`slides: slide ${slideNo} trajectory has unknown key '${key}'`)
     }
   }

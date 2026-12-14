@@ -49,8 +49,10 @@ $$u(t) = f(t)$$
 The controller acts on the error.
 ```
 
-A `##` heading before the first column line is the slide's title, in the title band at the top,
-as on any slide; a `##` inside a column stays at the top of its column.
+A `##` heading outside the columns is the slide's title, in the title band at the top, as on
+any slide of the `panel`, `graph` and `split` layouts (`center` keeps it in the text); a `##`
+inside a column stays at the top of its column. Every `##` outside a column goes to the band, so
+a slide has one.
 
 Reveal steps work as before: a `<!-- pause -->` line starts the next step. A column line only
 moves on to the next column, so the steps run in reading order, down a column and then the next:

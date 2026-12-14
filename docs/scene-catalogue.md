@@ -22,8 +22,8 @@ anchors: [base, end_effector]
 
 | Key | What it says |
 | --- | --- |
-| `joints` | the joints a slide can set, in order (a pose written as a list sets them in this order), each with its limits in radians |
-| `channels` | the scene's other channels, by name: ones a slide can name too (`joints:`, `bind:`, `idle:`), but that aren't joints a pose sets or the editor poses. Only agilus-duo has them: `channels: [ghost_joint_1, …, ghost_joint_6]`, the other robot's joints, which a trajectory's comparison moves (from engine v2.21.0) |
+| `joints` | the joints a slide can set, in order (a pose written as a list sets them in this order), each with its limits in the joint's unit: radians for one that turns, as all the engine's do, metres for one that slides |
+| `channels` | the scene's other channels, by name: ones a slide can name too (`joints:`, `bind:`, `idle:`, an anchored vector's `joints:`, a trajectory's `from:` and `to:`), but that aren't joints a pose sets or the editor poses. Only agilus-duo has them: `channels: [ghost_joint_1, …, ghost_joint_6]`, the other robot's joints, which a trajectory's comparison moves (from engine v2.21.0) |
 | `anchors` | the points a slide can look at (`lookAt:`) and label (`anchored:`) by name |
 | `parents` | the anchors an object in a scene file can hang on (`parent:`); all of them unless it says. agilus-duo has `parents: []`: both its anchors are on the robot a slide can draw as the ghost, and an object on it would turn ghost too |
 

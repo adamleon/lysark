@@ -21,8 +21,8 @@ export { MAX_METRES }
 
 /**
  * A lecture's scene files (scene-files-proposal.md, docs/scene-files.md):
- * `scenes/<name>.yaml` next to slides.md, building on one of the engine's
- * scenes and adding named camera views, robot poses and objects. The compiler never reads files: the
+ * `scenes/<name>.yaml` next to slides.md, building on a scene, the engine's
+ * or the course's own, and adding named camera views, robot poses and objects. The compiler never reads files: the
  * caller passes their text in, keyed by path (`scenes/agilus.yaml`), and this
  * checks them, with the file and line in every error.
  */

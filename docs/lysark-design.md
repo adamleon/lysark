@@ -340,17 +340,23 @@ anchored:                    # anchor-mode overlay elements (§4.2)
 $$\tau = K_p e + K_i \int e\,dt + K_d \dot e$$
 ```
 
+Every key a slide can have, and the engine's widget types and scenes, are listed in
+[slides.md](slides.md), held to the code by a test.
+
 - Scene-less slides simply omit the `scene:` key; only overlay content applies. They can't have
   `joints`, `camera`, `widgets`, `anchored`, `idle`, `script` or `trajectory`; the build stops at
   such a slide. Plots with static data are postponed (lysark-v2.md section 7).
 - The markdown body is screen-mode overlay content; anchored elements are declared in frontmatter.
-- Fragments: a `<!-- pause -->` line in the body splits it into reveal steps (§4.3).
+- Fragments: a `<!-- pause -->` line in the body, from its first character and outside code
+  blocks, splits it into reveal steps (§4.3).
 - Columns: a `<!-- column -->` line starts the next column; the text before the first one spans
   the slide, and reveal steps run in reading order ([layouts.md](layouts.md)). A `layout:` other
   than `panel`, `center`, `graph` or `split` is an error at its line; `split` puts the text in the
   left half and centres the 3D view in the right half by shifting the view.
 - Equations: `$…$`/`$$…$$` pre-rendered by KaTeX in the compile step.
-- Media: standard markdown image/video; inlined as base64 in the single-file build.
+- Media: a Markdown image, or HTML `<img>`, `<video>` and `<audio>`. Images are inlined as
+  base64 in the page's script; video and audio are stored in pieces after it and joined into a
+  `blob:` the first time a slide shows them ([media.md](media.md)).
 - `bind:` wires a widget to a scene channel so sliders and plots are declarative.
 - `script: <name>`, or `script: { name: <name>, …settings }`, runs a course's script on a slide
   with a scene, for anything declarative syntax can't express

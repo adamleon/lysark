@@ -13,7 +13,7 @@ export type { JointInfo, SceneDescription }
  */
 let scenes = new Map<string, SceneDescription>()
 
-/** the scenes there are, from now on: the engine's (and later a course's own) */
+/** the scenes there are, from now on: the engine's and a course's own (docs/course-scenes.md) */
 export function useScenes(descriptions: readonly SceneDescription[]): void {
   scenes = new Map(descriptions.map((d) => [d.name, d]))
 }

@@ -2030,7 +2030,47 @@ Proposals (not built):
   the other checks. Waits for the author.
 - Engine CI's time limit (2026-12-14): 30 minutes was about three times the checks' 8 to 10
   (the author's yes, 2026-12-04); since 2026-12-05 they take 11 to 19, and the template check
-  adds about 2. Proposal: 45 minutes, to keep three times. Waits for the author.
+  adds about 1 (72 s on its first run). Proposal: 45 minutes, to keep three times. Waits for
+  the author.
+- What `slides.md` lets through (2026-12-14, found writing docs/slides.md, step 19's fourth
+  change). The doc's "What the build doesn't check yet" lists those a lecturer meets, and
+  `slides-doc.test.ts` fails when the build starts refusing one, so the doc changes with the fix.
+  Each is a small change of its own; I'd take them in this order:
+  1. `scene: ""` is refused, as a `scene:` with nothing after it is. Today it builds, the build's
+     unknown-scene check skips it, and the slide fails as it is shown.
+  2. A scene's description says whether it solves for its joints (`ik: true`, arm and agilus),
+     and the build refuses `space: task` or `trace:` on a scene without it. Today the robot moves
+     in its joints with a console warning, and no line is drawn; `lysark check` passes.
+  3. The build refuses a `path` widget on a slide whose trajectory isn't `control: slider`, a
+     `transport` whose isn't `control: time`, and a `jointgraph` without a trajectory (which
+     today is left out without a word, though a builder that gives no widget is to say why in
+     the console). A `toggle` on a scene without a second robot needs a description key too.
+  4. `idle:`, `script:` and `trajectory:` on the same joint fight over it; the build could refuse
+     it, as it refuses a joint a script drives in `joints:`.
+  5. A YAML mistake (a key twice) names the `slides.md` line and the slide, as the compiler's
+     own messages about names do. Today it is the YAML reader's message, whose line 1 is the
+     slide's first settings line. A value's message could name its line too: the compiler knows
+     each key's line (`lineOf`), but only its messages about names, a script's, and a few of a
+     trajectory's use it.
+  6. A heading inside an HTML comment isn't taken as the slide's title, or the lecture's.
+  7. HTML that names a file in other ways (`<link href>`, an SVG `<use href>`, `@import` or
+     `url()` in a `<style>`, a relative `<a href>` to a file) stops the build, as a CSS `url()`
+     in a tag does. That check (`OTHER_IMAGE` in compile-slides.ts) also refuses `url(` in any
+     tag's text, an `alt=` or a link's address, which it could leave alone.
+  8. Code blocks and headings as CommonMark has them, where the compiler finds slides, titles,
+     steps and math: a fence closed only by one like it, at least as long (so a code block can
+     show a ```` ``` ```` line, and neither a `---` in it nor the slides after it are run
+     together without a word); a fence line indented four spaces or more being text; a code
+     block's `$` kept whatever its fences (an indented one, one in a list, one left open); a
+     heading indented up to three spaces taken as the title; and only a closing `#` run with a
+     space before it taken off a title (`/^#{1,6}\s+(.+?)(?:\s+#+)?\s*$/`), so `## C#` is
+     titled C#, as the lecture's title already is.
+  9. Smaller: `id: ""` refused (the extension takes an empty id for none); a slider's `label`
+     must be text, as the other widgets' are; a pose outside its limits says "(radians)" for a
+     joint in metres, and the slider's readout says "rad" for one; an unknown key in a slider's
+     `pid:` says it "must be a non-negative number"; `$…$` in a link's address spoils the link
+     without a word; an empty `slides.md` builds a lecture with no slides.
+  Waits for the author.
 - From step 2: course CI installs Chromium (~27 s) even when no lecture changed. The
   HTML job could skip the install, and the offline check, when `lysark site` has
   nothing to build.
@@ -2383,8 +2423,9 @@ the versioning rule, the colour rule) at the end of section 8. Change 1, the eng
 the corrected docs, is built (c632ae9); change 2, the `template/` folder, is built too
 (docs/template.md); change 3, engine CI making a course from it and publishing it twice
 (scripts/check-template.mjs), with the course workflows' part of the versioning rule in api.md
-and a tag's message as its release note (step-1-split.md), is built too; change 4, the
-`slides.md` reference, is next. Until the template repo exists, a new course
+and a tag's message as its release note (step-1-split.md), is built too; so is change 4, the
+`slides.md` reference ([slides.md](slides.md), held to the code by `slides-doc.test.ts`).
+Change 5, the `lysark/api` reference with the colour rule and the cart's own tokens, is next. Until the template repo exists, a new course
 copies `template/` from `main` (README.md, "Starting a course"); once a tag contains the folder,
 that copy could come from the newest tag instead, so it never runs ahead of the engine it pins.
 A media limit above 100 MB waits

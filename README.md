@@ -69,9 +69,11 @@ site.
 Writing slides needs no programming. Start here:
 
 - [lectures/demo/slides.md](lectures/demo/slides.md), the engine's demo lecture, as an example.
-  Each slide is a settings block between `---` lines, then its Markdown
-  ([docs/lysark-design.md, section 8](docs/lysark-design.md#8-content-authoring-model)). In class,
-  → and space step forward and ← back, as do PageDown and PageUp, so a clicker works.
+  Each slide is a settings block between `---` lines, then its Markdown. In class, → and space
+  step forward and ← back, as do PageDown and PageUp, so a clicker works.
+- [docs/slides.md](docs/slides.md): everything a `slides.md` can hold, in one place: the text,
+  every setting a slide can give, the widget types, and the engine's scenes with their joints and
+  anchors.
 - [docs/step-1-split.md](docs/step-1-split.md): the course repo, the `lysark` command, publishing.
 - [docs/lysark-v2.md, section 4](docs/lysark-v2.md#4-ways-of-working): presenting, fixing a
   lecture in github.dev, and building one on your computer.
@@ -80,7 +82,7 @@ Writing slides needs no programming. Start here:
 - [docs/media.md](docs/media.md): video and audio. [docs/links.md](docs/links.md): links to
   web pages and to other slides.
 - [docs/scene-files.md](docs/scene-files.md): a lecture's own scene files (named views, poses,
-  objects, models from STL and GLB), and the list of a slide's settings.
+  objects, models from STL and GLB).
 - [docs/features.md](docs/features.md#a-feature): what the camera, anchored labels and `idle:`
   do on a slide. [docs/widgets.md](docs/widgets.md): the widget types.
 - [docs/course-files.md](docs/course-files.md): the course's `lysark/` folder: language, logo,

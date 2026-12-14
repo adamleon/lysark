@@ -22,7 +22,7 @@ export interface SliderWidgetSpec {
     bind: string;
     label?: string;
     range?: [number, number];
-    /** per-widget gain overrides, restored to scene defaults on slide exit */
+    /** per-widget gain overrides; the next slide with a scene starts from the scene's gains again (slide-engine.ts) */
     pid?: {
         kp?: number;
         ki?: number;
@@ -83,7 +83,7 @@ export interface AnchoredVectorSpec {
 export type AnchoredSpec = AnchoredLabelSpec | AnchoredVectorSpec;
 /** one declarative idle oscillation channel (reference example, §11) */
 export interface IdleOsc {
-    /** amplitude in radians */
+    /** amplitude, in the channel's own unit: radians for a joint that turns, metres for one that slides */
     amp: number;
     /** cycles per second */
     freq: number;

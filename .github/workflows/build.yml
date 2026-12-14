@@ -19,7 +19,7 @@ name: Engine checks
 # minutes for the checks, then about three times their 8 to 10, and 10 for the
 # extension, which takes under one, so that a slow runner doesn't fail it. The
 # checks have taken 11 to 19 minutes since 2026-12-05, and the template's about
-# 2 more.
+# 1 more (72 s on its first run, 2026-12-14).
 #
 # The extension job builds the VS Code extension (extension/), which uses
 # engine code, and uploads the .vsix that is published to the Marketplace.

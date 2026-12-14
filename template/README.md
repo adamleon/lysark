@@ -47,7 +47,8 @@ there is no `package-lock.json` yet ("Dependencies lock file is not found"). The
   see [SETUP.md](SETUP.md).
 
 What a slide can hold, from text and images to scenes, sliders and plots, is in the engine's
-[README](https://github.com/adamleon/lysark#for-lecturers-what-to-read).
+[reference for slides.md](https://github.com/adamleon/lysark/blob/main/docs/slides.md), and what
+else to read in its [README](https://github.com/adamleon/lysark#for-lecturers-what-to-read).
 
 ## Images
 

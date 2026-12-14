@@ -26,16 +26,19 @@ import type {
 
 /**
  * Build-time slide compiler (spec §8): markdown + YAML frontmatter →
- * CompiledSlide[]. Runs in the Vite plugin and in tests — never in the
- * browser, so markdown-it/yaml/katex stay out of the runtime bundle.
+ * CompiledSlide[]. Runs in the Vite plugin, in the editor runtime (the VS Code
+ * panel compiles in the browser) and in tests — never in a lecture's page, so
+ * markdown-it/yaml/katex stay out of the lecture's runtime bundle. Everything a
+ * slide can hold is listed in docs/slides.md (slides-doc.test.ts holds it here).
  *
  * Authoring rules enforced here:
  * - Slides are separated by frontmatter blocks (`---` fences). `---` inside
  *   fenced code blocks is fine; use `***` for a horizontal rule in prose.
- * - `<!-- pause -->` on its own line (outside code fences) splits the body
- *   into fragments (§4.3).
- * - `$…$` / `$$…$$` are KaTeX, pre-rendered here. `$` inside code spans and
- *   fenced blocks is left alone. For a literal `$` in prose, escape as `\$`.
+ * - `<!-- pause -->` on a line of its own, from its first character, outside
+ *   code fences, splits the body into fragments (§4.3).
+ * - `$…$` / `$$…$$` are KaTeX, pre-rendered here. `$` inside single-backtick
+ *   code spans and fenced blocks that start a line is left alone. For a
+ *   literal `$` in prose, escape as `\$`.
  * - A scene spans one contiguous slide range (§3): non-contiguous reuse of a
  *   scene id is a compile error, effective targets reset at every scene
  *   boundary (§4.3), and scene-less slides carry overlay content only.
@@ -236,6 +239,19 @@ function validateJoints(raw: unknown, slideNo: number): Record<string, number> {
   return raw as Record<string, number>
 }
 
+/**
+ * The keys each part of a slide's settings may have, which docs/slides.md lists and
+ * slides-doc.test.ts holds it to: a slide's `camera:` and its `spring:`, a slider widget and its
+ * `pid:`, an `anchored:` element and its `vector:`, and each channel of `idle:`.
+ */
+export const CAMERA_KEYS: readonly string[] = ['lookAt', 'offset', 'distance', 'spring']
+export const SPRING_KEYS: readonly string[] = ['omega', 'zeta']
+export const SLIDER_KEYS: readonly string[] = ['type', 'bind', 'label', 'range', 'pid']
+export const PID_KEYS: readonly string[] = ['kp', 'ki', 'kd']
+export const ANCHORED_KEYS: readonly string[] = ['anchor', 'offset', 'content', 'vector']
+export const VECTOR_KEYS: readonly string[] = ['symbol', 'joints', 'digits']
+export const IDLE_KEYS: readonly string[] = ['amp', 'freq', 'phase', 'center']
+
 function validateCamera(raw: unknown, slideNo: number): CameraTargetSpec | undefined {
   if (raw === undefined) return undefined
   if (!isMapping(raw)) {
@@ -243,7 +259,7 @@ function validateCamera(raw: unknown, slideNo: number): CameraTargetSpec | undef
   }
   const cam = raw
   for (const key of Object.keys(cam)) {
-    if (!['lookAt', 'offset', 'distance', 'spring'].includes(key)) {
+    if (!CAMERA_KEYS.includes(key)) {
       throw new Error(`slides: slide ${slideNo} camera has unknown key '${key}'`)
     }
   }
@@ -264,7 +280,7 @@ function validateCamera(raw: unknown, slideNo: number): CameraTargetSpec | undef
       throw new Error(`slides: slide ${slideNo} camera.spring must be a mapping`)
     }
     for (const [key, value] of Object.entries(cam.spring)) {
-      if (!['omega', 'zeta'].includes(key) || !isFiniteNumber(value) || value <= 0) {
+      if (!SPRING_KEYS.includes(key) || !isFiniteNumber(value) || value <= 0) {
         throw new Error(`slides: slide ${slideNo} camera.spring.${key} must be a positive number`)
       }
     }
@@ -384,7 +400,7 @@ export const ENGINE_CODE_WIDGET_TYPES: readonly string[] = ENGINE_WIDGETS.map((c
 
 function validateSlider(w: Record<string, unknown>, slideNo: number): WidgetSpec {
   for (const key of Object.keys(w)) {
-    if (!['type', 'bind', 'label', 'range', 'pid'].includes(key)) {
+    if (!SLIDER_KEYS.includes(key)) {
       throw new Error(`slides: slide ${slideNo} slider widget has unknown key '${key}'`)
     }
   }
@@ -394,7 +410,7 @@ function validateSlider(w: Record<string, unknown>, slideNo: number): WidgetSpec
   if (w.pid !== undefined) {
     if (!isMapping(w.pid)) throw new Error(`slides: slide ${slideNo} widget pid must be a mapping`)
     for (const [key, value] of Object.entries(w.pid)) {
-      if (!['kp', 'ki', 'kd'].includes(key) || !isFiniteNumber(value) || value < 0) {
+      if (!PID_KEYS.includes(key) || !isFiniteNumber(value) || value < 0) {
         throw new Error(`slides: slide ${slideNo} widget pid.${key} must be a non-negative number`)
       }
     }
@@ -410,7 +426,7 @@ function validateAnchored(raw: unknown, slideNo: number): AnchoredSpec[] {
       throw new Error(`slides: slide ${slideNo} each anchored element must be a mapping`)
     }
     for (const key of Object.keys(entry)) {
-      if (!['anchor', 'offset', 'content', 'vector'].includes(key)) {
+      if (!ANCHORED_KEYS.includes(key)) {
         throw new Error(`slides: slide ${slideNo} anchored element has unknown key '${key}'`)
       }
     }
@@ -448,7 +464,7 @@ function validateAnchoredVector(
     throw new Error(`slides: slide ${slideNo} anchored '${anchor}' vector must be a mapping`)
   }
   for (const key of Object.keys(raw)) {
-    if (!['symbol', 'joints', 'digits'].includes(key)) {
+    if (!VECTOR_KEYS.includes(key)) {
       throw new Error(`slides: slide ${slideNo} anchored '${anchor}' vector has unknown key '${key}'`)
     }
   }
@@ -485,7 +501,7 @@ function validateIdle(raw: unknown, slideNo: number): Record<string, IdleOsc> | 
       throw new Error(`slides: slide ${slideNo} idle channel '${name}' must be a mapping`)
     }
     for (const key of Object.keys(spec)) {
-      if (!['amp', 'freq', 'phase', 'center'].includes(key)) {
+      if (!IDLE_KEYS.includes(key)) {
         throw new Error(`slides: slide ${slideNo} idle channel '${name}' has unknown key '${key}'`)
       }
     }

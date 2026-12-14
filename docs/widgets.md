@@ -65,8 +65,10 @@ a function from what the slide wrote to the spec. The function also gets `channe
 which checks a channel the widget names under its `key` against the slide's scene (the slider
 checks its `bind:` so). The slider's is code because its `pid` is a
 mapping of gains, which the slide engine applies to the channel. Robotics' six are code in its
-compile half (`src/robotics/compile.ts`), because their parameters come from the trajectory
-(profile names, which curves to draw).
+compile half (`src/robotics/compile.ts`), because their parameters include a choice of a few
+words (a profile's name) and lists (which curves to draw), which a description can't say yet
+([course-widgets.md](course-widgets.md#not-yet)). The keys each takes are listed in
+[slides.md](slides.md#widget-types).
 
 Each of robotics' six takes a `label`. The three plots, `curve`, `compare` and `jointgraph`,
 show it as their title, in place of the one they make in the course's language

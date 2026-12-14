@@ -9,7 +9,7 @@ import { parseAgilusRobot, type AgilusRobot } from './agilus'
  *
  * Robot 0's joints are channels `joint_1..6`; robot 1's are `ghost_joint_1..6`,
  * so the trajectory's primary `profile` drives robot 0 and `compare` drives
- * robot 1 (main.ts maps `joint_j` → `ghost_joint_j`). One scene, one GPU
+ * robot 1 (the trajectory feature maps `joint_j` → `ghost_joint_j`, trajectory/feature.ts). One scene, one GPU
  * lifetime (spec §4.1) — the second robot is just two more meshes, no fetch.
  */
 

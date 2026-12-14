@@ -192,7 +192,8 @@ export function createTrajectory(world: THREE.Object3D, printing = false): { fea
     const taskMode = spec.space === 'task' && ik !== null
     if (spec.control === 'slider') {
       // manual scrub: hold at fraction s; the path widget sets it. There is no
-      // time here, so it stays at 0, and so do the time plots' markers
+      // time here, so it stays at 0, and so do the time plots' markers, unless a
+      // transport on the slide scrubs it
       moves = false
       if (taskMode) applyTaskIk(state.s)
       else for (const t of tracks) applyTrack(t, state.s, 0)
