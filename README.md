@@ -42,6 +42,8 @@ Pages site, and then adds their PDFs. A lecture that fails keeps its previous ve
 
 `lysark/api`, what a course's own code uses, follows a versioning rule
 ([docs/api.md](docs/api.md#the-versioning-rule)): only a major tag may break code that uses it.
+The same rule covers the `lysark` commands a course's workflows run; a major tag's message on the
+[tags page](https://github.com/adamleon/lysark/tags) says what a course changes.
 
 ## Starting a course
 

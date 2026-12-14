@@ -2014,6 +2014,23 @@ Proposals (not built):
   notice in them. Proposal: the agilus scene imports the folder's `LICENSE` with `?raw` and keeps
   it on the robot's `userData`, so the bundler can't drop it (about 11 kB a file); likewise one
   notice for the packages the lecture file is built from. A patch tag. Waits for the author.
+- `lysark site`, `site-pdf` and `site-status` refuse options they don't know (2026-12-14, from
+  the review of step 19's third change). Today `bin/lysark.mjs` takes any `--key` and `site`
+  reads only `--out` and `--live`. A major tag that renamed `--live` would let a course's old
+  line run without a word: no live site read, every lecture taken for a first publish, a lecture
+  failing on the new engine dropped from the site. Refusing an unknown option makes that run fail
+  before it publishes anything, which the versioning rule's release note can then say. A minor
+  tag (a course's workflow passes only known options). Waits for the author.
+- A failed unit test step readable without signing in (2026-12-14). Engine CI's unit tests failed
+  once on c632ae9 with no annotation but "exit code 1" (they passed on the next push, and on
+  Linux here at that commit three times, once on 4 CPUs as CI has): vitest's own GitHub reporter
+  leaves out an error with no line in the repo, such as a worker that stops or a test that times
+  out, and the log needs a sign-in. A small reporter of the engine's, added to the step, would
+  annotate every failed test and every error with its message, as `scripts/ci-note.mjs` does for
+  the other checks. Waits for the author.
+- Engine CI's time limit (2026-12-14): 30 minutes was about three times the checks' 8 to 10
+  (the author's yes, 2026-12-04); since 2026-12-05 they take 11 to 19, and the template check
+  adds about 2. Proposal: 45 minutes, to keep three times. Waits for the author.
 - From step 2: course CI installs Chromium (~27 s) even when no lecture changed. The
   HTML job could skip the install, and the offline check, when `lysark site` has
   nothing to build.
@@ -2364,9 +2381,10 @@ course, on the author's word; its plan in five changes is at the end of lysark-v
 and its decisions (the repo `adamleon/lysark-course-template`, MIT-0, the course workflows under
 the versioning rule, the colour rule) at the end of section 8. Change 1, the engine's README and
 the corrected docs, is built (c632ae9); change 2, the `template/` folder, is built too
-(docs/template.md); change 3, engine CI making a course from it, is next. Change 3 also writes
-how a major tag announces a change to the course workflows (api.md), which template.md's
-one-commit refresh of the template repo refers to. Until the template repo exists, a new course
+(docs/template.md); change 3, engine CI making a course from it and publishing it twice
+(scripts/check-template.mjs), with the course workflows' part of the versioning rule in api.md
+and a tag's message as its release note (step-1-split.md), is built too; change 4, the
+`slides.md` reference, is next. Until the template repo exists, a new course
 copies `template/` from `main` (README.md, "Starting a course"); once a tag contains the folder,
 that copy could come from the newest tag instead, so it never runs ahead of the engine it pins.
 A media limit above 100 MB waits

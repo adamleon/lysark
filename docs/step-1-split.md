@@ -94,7 +94,10 @@ followed by committing both files does the same.
    (`github:adamleon/lysark#v2.1.0`); the unit tests fail until it is moved ([template.md](template.md)).
    Commit and push to `main`. The engine's CI typechecks, runs the tests, builds the demo lecture,
    and offline-checks it.
-2. When the CI is green, tag that commit: `git tag v2.1.0` and `git push origin v2.1.0`.
+2. When the CI is green, tag that commit with a message, which is the release note a lecturer
+   reads on the tags page: `git tag -a v2.1.0 -m "Engine v2.1.0: <what changed>"` and
+   `git push origin v2.1.0`. A major tag says in it what a course changes: its code, or the
+   lines of YAML in its workflows ([api.md](api.md#the-versioning-rule)).
 3. Run **Update engine** in each course that should get it, and in the template repo. Then copy
    into the template repo, from the new tag (not `main`), every other file in `template/` that
    changed since the last release

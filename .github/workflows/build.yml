@@ -11,12 +11,15 @@ name: Engine checks
 # Pages-like server into a cross-origin-isolated page (scripts/check-editor.mjs).
 # The engine's test course (test/course) is built the same way, and its own
 # files in lysark/ must reach its lecture and its editor runtime
-# (scripts/check-test-course.mjs, docs/course-files.md).
+# (scripts/check-test-course.mjs, docs/course-files.md). The course template
+# (template/) is made into a course and published (scripts/check-template.mjs).
 #
 # Each job has a time limit, so a check that hangs fails within it instead of
 # running to GitHub's default of six hours (the author's yes, 2026-12-04): 30
-# minutes for the checks, about three times their 8 to 10, and 10 for the
-# extension, which takes under one, so that a slow runner doesn't fail it.
+# minutes for the checks, then about three times their 8 to 10, and 10 for the
+# extension, which takes under one, so that a slow runner doesn't fail it. The
+# checks have taken 11 to 19 minutes since 2026-12-05, and the template's about
+# 2 more.
 #
 # The extension job builds the VS Code extension (extension/), which uses
 # engine code, and uploads the .vsix that is published to the Marketplace.
@@ -103,6 +106,14 @@ jobs:
           # Firefox finds no OpenGL on the GPU-less runner when headless; in a
           # window on a virtual display it uses Mesa's software OpenGL
           xvfb-run -a node "$GITHUB_WORKSPACE/scripts/check-editor.mjs" editor lectures/demo/slides.md --browser firefox --headed
+
+      # the course template (template/, docs/template.md) made into a course as a new lecturer
+      # makes one, with the engine packed above: its build script, lysark check, typecheck and
+      # lysark dev, then its Publish lectures workflow's commands: a first publish, a second that
+      # finds the lecture unchanged, and a third in which it fails and keeps what was published
+      # (scripts/check-template.mjs)
+      - name: Make a course from the template and publish it
+        run: node scripts/check-template.mjs --tgz "$(ls "$RUNNER_TEMP"/lysark-*.tgz)"
 
       # the engine's test course (test/course) has its own files in lysark/
       # (docs/course-files.md); they must reach its lecture and the editor

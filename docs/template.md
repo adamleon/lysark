@@ -63,8 +63,30 @@ the lecture file: no images, no models.
   course has; links into the engine are whole addresses, and never name a tag or a commit, as a
   course keeps them long after the engine's docs move on.
 
-Its first lecture builds and passes `lysark check` like any other (checked 2026-12-14). Engine CI
-making a whole course from it, as a course installs the engine, is step 19's next change.
+Engine CI makes a course from it on every push (`scripts/check-template.mjs`, step 19's third
+change), with the engine packed and installed as a course installs it: the template's files, the
+hidden ones too, in a fresh folder with its own git history; its `npm run build`, then
+`lysark check` on each lecture and `lysark typecheck`, which passes with nothing installed, and
+its first lecture opened in `lysark dev` with the engine in its `node_modules`, as `npm run dev`
+runs it (`scripts/check-dev.mjs`). Then the commands its Publish lectures workflow runs, with the
+live site's address as Pages gives a project site's, a path with no slash at its end:
+
+- `lysark site` against a server that answers 404, as Pages does before a first publish, which
+  must build every lecture and the editor runtime and leave each lecture's PDF to make;
+  `lysark site-pdf`; `lysark site-status`.
+- The next push with nothing changed: `lysark site` again, served the first publish's site from
+  a copy, which must find each lecture unchanged, copy it and its PDF back byte for byte, leave
+  no PDF to make, and build the editor runtime again.
+- A push in which the first lecture no longer builds (an image that isn't there): `lysark site`
+  must keep its published HTML and PDF and the site's `versions.json` as they were, and
+  `lysark site-status` must fail, naming the lecture.
+
+The check runs on a computer too: `node scripts/check-template.mjs` packs the checkout itself;
+it needs Chromium.
+
+What it doesn't run is GitHub's part: Pages, the upload and the deploy, the workflow's YAML
+itself, and Update engine. The template repo's own runs, which the author starts at each release,
+are where those are seen.
 
 ## Keeping the template repo in step
 
@@ -85,5 +107,6 @@ itself, so copy `package.json` only after it, and only for its other fields.
 A major tag whose release note changes the workflows or the first lecture needs both at once: the
 publish Update engine starts would run the old workflows on the new engine. For such a tag the
 author refreshes the template repo in one commit from a clone of it: copy the changed files from
-the tag, run `npm install github:adamleon/lysark#<tag>`, and commit everything together. How such
-a tag is announced is step 19's next change (the versioning rule in api.md).
+the tag, run `npm install github:adamleon/lysark#<tag>`, and commit everything together. Such a
+tag's release note, its message on the tags page, gives the lines of YAML that change
+([api.md](api.md#the-versioning-rule), "A course's workflows").

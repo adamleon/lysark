@@ -852,7 +852,7 @@ changes, each landed on its own:
    2026-12-14; the release routine moves its pin with the version (step-1-split.md).
 3. An engine CI check that makes a course from `template/`, as a course installs the engine, and
    builds, checks and publishes it, with the versioning rule's new part (section 8, 2026-12-14)
-   written into api.md.
+   written into api.md. Built 2026-12-14 (`scripts/check-template.mjs`, template.md).
 4. A reference for `slides.md`: every slide key, the widget types and their keys, the engine's
    scenes with their joints and anchors, each held to the code by a test.
 5. A reference for `lysark/api`, one entry per export, held to `src/api.ts` by a test, with the

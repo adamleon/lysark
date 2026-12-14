@@ -199,6 +199,31 @@ The internal door and everything else under `src/` are outside the promise and m
 any release. Lectures and course files (slides, `lysark/*.yaml`, `custom.css`) keep the
 promises they already have, unchanged by this step.
 
+**A course's workflows.** A course keeps the two workflows it started with (Publish lectures and
+Update engine): a course made from the template repo gets its files, not its history, so no later
+fix to them reaches it ([template.md](template.md)). What they call is under the same rule (the
+author's yes, 2026-12-14):
+
+- the commands `lysark site`, `lysark site-pdf` and `lysark site-status`, and their options;
+- `pdfTodo` in `lysark-state.json`, which the workflow reads to decide whether to make PDFs;
+- `versions.json`, which a publish leaves on the site and the next one reads back;
+- the editor runtime at `_lysark/editor/` on the site, where the VS Code extension loads it;
+- Chromium as `npx playwright-core install --with-deps chromium` installs it;
+- Node.js 24.
+
+Changing one of them so that a course's workflow stops working is a major tag, and its release
+note gives the lines of YAML a course changes. No order of the two keeps every publish working:
+the publish that Update engine starts runs the old lines on the new engine, and lines changed
+first run on the old one. So the release note also says what that one publish does (fails and
+publishes nothing, or what it publishes instead), and a course with a clone can change the lines
+and run `npm install github:adamleon/lysark#<tag>` in one commit, as the template repo is
+refreshed ([template.md](template.md#keeping-the-template-repo-in-step)). Adding an option or a
+field is a minor tag. The release note is the tag's message,
+on the engine's [tags page](https://github.com/adamleon/lysark/tags), where a course's README
+sends a lecturer to pick a tag. Engine CI holds the engine to it on every push: it makes a course
+from `template/`, whose workflows are the ones a new course gets, and runs what they run, a
+first publish and a second (`scripts/check-template.mjs`).
+
 Since the API hands out three.js, an update of three.js is part of it. three.js renames and
 removes things in most of its releases (its migration guide lists them), so the rule (the
 author's yes, 2026-12-03) is: an update of three.js is a major tag when its migration guide
