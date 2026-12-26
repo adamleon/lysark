@@ -2437,12 +2437,16 @@ the corrected docs, is built (c632ae9); change 2, the `template/` folder, is bui
 (scripts/check-template.mjs), with the course workflows' part of the versioning rule in api.md
 and a tag's message as its release note (step-1-split.md), is built too; so is change 4, the
 `slides.md` reference ([slides.md](slides.md), held to the code by `slides-doc.test.ts`).
-Change 5 goes in two parts: the first, the test course's scenes on tokens of their own
-(`--cart-*` and `--parts-*` in its custom.css, the colours they had) with `theme-tokens.test.ts`
-holding the course and the template to the colour rule, is built; the second, the `lysark/api`
-reference, is next. Until the template repo exists, a new course
-copies `template/` from `main` (README.md, "Starting a course"); once a tag contains the folder,
-that copy could come from the newest tag instead, so it never runs ahead of the engine it pins.
+Change 5 is built in two parts: the test course's scenes on tokens of their own (`--cart-*` and
+`--parts-*` in its custom.css, the colours they had) with `theme-tokens.test.ts` holding the
+course and the template to the colour rule, and the `lysark/api` reference
+([api-reference.md](api-reference.md), held to the declarations by `api-reference.test.ts`).
+Step 19's five changes are built; what is left of it is the author's: make
+`adamleon/lysark-course-template` from `template/`, turn on its Pages, run its Update engine, and
+make one course from it. Until the template repo exists, a new course copies `template/`
+(README.md, "Starting a course"). No tag has the folder yet (v2.30.2 came before it): the next
+release is the first, and the template repo is best made from that tag's copy, which never runs
+ahead of the engine it pins (step-1-split.md).
 A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. The author chose to wait (2026-12-14) on two:

@@ -41,6 +41,9 @@ and naming it lets code write it down:
 | a module's page half | `createSlider` | `EngineModule`, `EngineHost`, `Feature`, `Features`, `SlideEntry`, `WidgetBuilder`, `WidgetBuilders`, `WidgetContext`, `WidgetHandle`, `Slider`, `SliderOptions` |
 | a compiled slide | | `CompiledSlide`, `SlideTargets`, `WidgetSpec`, `WidgetSpecs` |
 
+Each name's entry, with its signature or its members, is in
+[api-reference.md](api-reference.md), which `api-reference.test.ts` holds to the declarations.
+
 `src/api.test.ts` pins these names, so adding, removing or renaming one fails it until the list
 is changed too, and the list's change is the reminder of which tag the release needs. It reads
 the names from `api.ts` with TypeScript's parser, and `api.ts` therefore holds only two forms,

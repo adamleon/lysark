@@ -100,6 +100,8 @@ A course can also have its own code: 3D scenes, widgets and scripts in TypeScrip
 
 - [docs/api.md](docs/api.md): what `lysark/api` holds, how its versions work, how course code is
   type-checked, and what a course can't do yet.
+- [docs/api-reference.md](docs/api-reference.md): every name in `lysark/api`, with its signature
+  or its members, and what a course's code does with it.
 - [docs/course-scenes.md](docs/course-scenes.md), with
   [docs/scene-catalogue.md](docs/scene-catalogue.md) for a scene's description.
 - [docs/course-widgets.md](docs/course-widgets.md), with [docs/widgets.md](docs/widgets.md) for

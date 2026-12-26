@@ -859,7 +859,11 @@ changes, each landed on its own:
    the keys a setting or a widget takes are exported for it, and what the build lets through
    that it might not is a proposal in the handover.
 5. A reference for `lysark/api`, one entry per export, held to `src/api.ts` by a test, with the
-   colour rule and the test course's cart scene moved to tokens of its own.
+   colour rule and the test course's cart scene moved to tokens of its own. Built 2026-12-26:
+   the test course's two scenes read `--cart-*` and `--parts-*`, which its `custom.css` sets,
+   with `theme-tokens.test.ts` holding the test course and the template to the colour rule; and
+   [api-reference.md](api-reference.md), held by `api-reference.test.ts` to the declarations a
+   course is type-checked against, with the colour rule in its `themeColor` and `sceneColor`.
 
 Then the author makes `adamleon/lysark-course-template` from `template/`, turns on its Pages and
 runs its Update engine, and makes one course from it to try it end to end.
