@@ -865,6 +865,10 @@ changes, each landed on its own:
    [api-reference.md](api-reference.md), held by `api-reference.test.ts` to the declarations a
    course is type-checked against, with the colour rule in its `themeColor` and `sceneColor`.
 
+The five are released as engine v2.31.0 (2026-12-26), a minor tag and the first with `template/`
+in it: `lysark/api` doesn't change, and src/ only in comments and in the compiler's and robotics'
+lists of keys, exported for the slides.md test.
+
 Then the author makes `adamleon/lysark-course-template` from `template/`, turns on its Pages and
 runs its Update engine, and makes one course from it to try it end to end.
 

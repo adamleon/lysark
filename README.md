@@ -25,7 +25,7 @@ A **course repo** holds one course, for example
 [adamleon/ais2105-lectures](https://github.com/adamleon/ais2105-lectures):
 
 ```
-package.json        the engine's version: "lysark": "github:adamleon/lysark#v2.30.2"
+package.json        the engine's version: "lysark": "github:adamleon/lysark#v2.31.0"
 package-lock.json   the commit that tag points to; CI installs exactly that
 lectures/<name>/    one folder per lecture, with its slides.md, images, models and scene files
 assets/             files several lectures share

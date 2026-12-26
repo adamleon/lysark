@@ -8,6 +8,6 @@
     "build": "lysark build"
   },
   "dependencies": {
-    "lysark": "github:adamleon/lysark#v2.30.2"
+    "lysark": "github:adamleon/lysark#v2.31.0"
   }
 }

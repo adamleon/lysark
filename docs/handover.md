@@ -1326,6 +1326,26 @@ counts the frames that come while the panel enters, and asks for the widget's er
 there was one; when none came, it says that this part was not checked, as it does for the other
 parts a lecture can't show (scripts/check-editor.mjs, 2i).
 
+The demo's two PDF exports differed once on engine CI (2026-12-26), on 938ae9a, step 19's last
+change (run 51922212388, "Export the demo to PDF twice, the same file"). The change can't have
+caused it: it builds `dist/demo.html` byte for byte as 28c90bb does, whose run passed the step an
+hour before, and the step took 267 s against 271 s then, so the runner wasn't slow. Here the
+check passed four times over, eight exports, on Windows with SwiftShader. Which pages differed,
+and by how many pixels, is in the job's log and in its artifact `demo-pdfs-that-differ`, which
+GitHub shows only to a signed-in account: not read yet. It is the step's first failure on engine
+CI since the check came (2e3e290, 2026-12-05); every other failed run since failed in another
+step. The one difference seen before was here, page 13 by 771 pixels while a mutant of the clock
+was tried (above), likely the floor grid as the GPU drew it, a level apart. If the log names a
+page with a scene, the GPU's drawing is the likely cause again, and the check may need to allow
+it; a page without one would point at the clock or the page.
+
+Released as engine v2.31.0 (2026-12-26), on the author's "Tag and push as you feel": a minor tag,
+the first with `template/`, the files a new course starts from, pinned to it. With it come step
+19's README and references (docs/slides.md and docs/api-reference.md, each held to the code by a
+test). `lysark/api` doesn't change, and src/ only in comments and in the compiler's and robotics'
+lists of keys, exported for those tests; what a lecture's page does is as before. The extension
+stays 0.4.4. AIS2105 can move to it without a change of its own.
+
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
 lectures live in per-course repos and the engine is a package with a `lysark`
@@ -2441,12 +2461,11 @@ Change 5 is built in two parts: the test course's scenes on tokens of their own 
 `--parts-*` in its custom.css, the colours they had) with `theme-tokens.test.ts` holding the
 course and the template to the colour rule, and the `lysark/api` reference
 ([api-reference.md](api-reference.md), held to the declarations by `api-reference.test.ts`).
-Step 19's five changes are built; what is left of it is the author's: make
+Step 19's five changes are built and released as engine v2.31.0; what is left of it is the author's: make
 `adamleon/lysark-course-template` from `template/`, turn on its Pages, run its Update engine, and
 make one course from it. Until the template repo exists, a new course copies `template/`
-(README.md, "Starting a course"). No tag has the folder yet (v2.30.2 came before it): the next
-release is the first, and the template repo is best made from that tag's copy, which never runs
-ahead of the engine it pins (step-1-split.md).
+(README.md, "Starting a course"). v2.31.0 is the first tag with the folder: the template repo is
+best made from that tag's copy, which never runs ahead of the engine it pins (step-1-split.md).
 A media limit above 100 MB waits
 for an 8 GB laptop and Safari. The rest of section 7 waits for a lecture that needs it, and the
 proposals above wait for the author's call. The author chose to wait (2026-12-14) on two:

@@ -99,7 +99,7 @@ and the run tried the publish again and got it out. Only a red ✗ means somethi
 
 The engine version is pinned in `package.json` and `package-lock.json`. Editing the version in
 `package.json` alone has no effect. To change it, open the Actions tab, pick **Update engine**,
-press **Run workflow**, and type the version tag (for example `v2.30.2`). The engine's tags are
+press **Run workflow**, and type the version tag (for example `v2.31.0`). The engine's tags are
 at https://github.com/adamleon/lysark/tags; its README says which tags can need a change here.
 
 ## When the course gets code
