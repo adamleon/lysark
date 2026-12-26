@@ -2415,7 +2415,8 @@ The author answered step 16's list on 2026-12-03 (above), and engine v2.20.0 has
 the author's answers to the proposals the same late morning are in v2.21.0.
 Step 17, course scenes, is built (2026-12-03 and 2026-12-04), with the declarations for
 type-checking course code ([api.md](api.md)) and the fix for a failed change of scene, and
-released as engine v2.22.0, which the course pins since 2026-12-04. The author answered step
+released as engine v2.22.0, which the course pinned from 2026-12-04 (it pins v2.30.2 since
+2026-12-26, moved by its Update engine workflow, and published with it, HTML and PDF). The author answered step
 17's proposals the same day (lysark-v2.md section 8): what came of them is in v2.23.0. Step
 18's first part, a course's widgets ([course-widgets.md](course-widgets.md)), is built and
 released as engine v2.24.0 (2026-12-04); its second part, `lysark check` saying what a widget
@@ -2436,7 +2437,10 @@ the corrected docs, is built (c632ae9); change 2, the `template/` folder, is bui
 (scripts/check-template.mjs), with the course workflows' part of the versioning rule in api.md
 and a tag's message as its release note (step-1-split.md), is built too; so is change 4, the
 `slides.md` reference ([slides.md](slides.md), held to the code by `slides-doc.test.ts`).
-Change 5, the `lysark/api` reference with the colour rule and the cart's own tokens, is next. Until the template repo exists, a new course
+Change 5 goes in two parts: the first, the test course's scenes on tokens of their own
+(`--cart-*` and `--parts-*` in its custom.css, the colours they had) with `theme-tokens.test.ts`
+holding the course and the template to the colour rule, is built; the second, the `lysark/api`
+reference, is next. Until the template repo exists, a new course
 copies `template/` from `main` (README.md, "Starting a course"); once a tag contains the folder,
 that copy could come from the newest tag instead, so it never runs ahead of the engine it pins.
 A media limit above 100 MB waits

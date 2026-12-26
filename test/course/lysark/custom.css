@@ -4,6 +4,18 @@
 :root {
   /* theme.yaml sets plot-1 too: this one wins */
   --plot-1: #654321;
+
+  /* the colours of the course's own scenes, which their code reads with sceneColor(): a
+     course's code reads tokens of its own and the theme's names, never the engine's own
+     scene tokens (--part-*, --light-*), which a later engine may change
+     (docs/course-scenes.md). Set on :root, they are the same on screen and in the PDF. */
+  --cart-body: #f5c542; /* lysark/scenes/cart.ts: signal yellow, */
+  --cart-rail: #b2b6bc; /* steel, */
+  --cart-dark: #383c44; /* and graphite: the wheels and the stop */
+  --parts-dark: #383c44; /* lysark/scenes/parts.ts */
+  --parts-steel: #b2b6bc;
+  --parts-signal: #f5c542;
+  --parts-light: #ffffff; /* its spot light and its bulb */
 }
 
 .slide-content h1 {

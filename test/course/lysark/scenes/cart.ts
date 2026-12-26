@@ -2,7 +2,8 @@
 // its one joint, x, moves along the rail. It is written as a course writes one,
 // against lysark/api alone, and engine CI builds it in the test course with the
 // engine installed as a course installs it; lysark check compares it with
-// cart.yaml beside it and counts what it leaves on the GPU.
+// cart.yaml beside it and counts what it leaves on the GPU. Its colours are the
+// course's own tokens, which lysark/custom.css sets.
 import { buildStage, disposeSceneGraph, PID, PidChannel, sceneColor, THREE, type SceneInstance, type SceneModule } from 'lysark/api'
 
 interface CartState {
@@ -14,9 +15,9 @@ function build(): SceneInstance {
   root.name = 'scene:cart'
   root.add(buildStage())
 
-  const graphite = new THREE.MeshStandardMaterial({ color: sceneColor('--part-dark'), roughness: 0.6 })
-  const steel = new THREE.MeshStandardMaterial({ color: sceneColor('--part-steel'), roughness: 0.35, metalness: 0.4 })
-  const signal = new THREE.MeshStandardMaterial({ color: sceneColor('--part-signal'), roughness: 0.45 })
+  const graphite = new THREE.MeshStandardMaterial({ color: sceneColor('--cart-dark'), roughness: 0.6 })
+  const steel = new THREE.MeshStandardMaterial({ color: sceneColor('--cart-rail'), roughness: 0.35, metalness: 0.4 })
+  const signal = new THREE.MeshStandardMaterial({ color: sceneColor('--cart-body'), roughness: 0.45 })
 
   const rail = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.04, 0.12), steel)
   rail.position.y = 0.02

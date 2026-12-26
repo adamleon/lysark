@@ -205,7 +205,8 @@ the twin itself).
   any token the engine uses that the stylesheet doesn't define.
 - The 3D scenes' own lights and materials take their colours from tokens too (step 15): the
   stage's lights and floor shadow and the pendulum's parts (`--light-*`, `--ground-shadow`,
-  `--part-*`), not in a theme's names, so set in `custom.css` if at all; the outline look's line
+  `--part-*`), not in a theme's names, so set in `custom.css` if at all, and never read by a
+  course's own code, which has tokens of its own (course-scenes.md); the outline look's line
   is one (`outline`, [looks.md](looks.md)). The robots' colours
   are in their model files (the arm's URDF, the KUKA's meshes) and stay there. The objects in
   scene files follow the theme already.

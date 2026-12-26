@@ -68,8 +68,10 @@ fetches anything and never imports anything while it runs, so the lecture file s
 disk; it draws no text in the 3D view (labels are the slide's `anchored:`); and its colours are
 tokens, read with `sceneColor()` when it builds: the theme's named ones, or ones the course sets
 in `lysark/custom.css`, never the engine's scene tokens (`--part-*`, `--light-*`), which a later
-engine may change (lysark-v2.md section 8, 2026-12-14). *The test course's cart scene still reads
-`--part-*`; it moves to tokens of its own with step 19's `lysark/api` reference.*
+engine may change (lysark-v2.md section 8, 2026-12-14). The test course's scenes do so: its
+custom.css sets `--cart-*` and `--parts-*` for its two scenes, in the colours the engine's
+pendulum has, and `theme-tokens.test.ts` fails on a token the course's code reads that is
+neither.
 
 ## The rules the build holds a course to
 

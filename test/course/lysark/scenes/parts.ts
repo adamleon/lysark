@@ -42,9 +42,9 @@ async function build(): Promise<SceneInstance> {
   marker.updateMatrixWorld(true)
   marker.position.y -= new THREE.Box3().setFromObject(marker).min.y
 
-  const dark = sceneColor('--part-dark')
-  const steel = sceneColor('--part-steel')
-  const signal = sceneColor('--part-signal')
+  const dark = sceneColor('--parts-dark')
+  const steel = sceneColor('--parts-steel')
+  const signal = sceneColor('--parts-signal')
   const shadows = (object: THREE.Object3D) => object.traverse((node) => (node.castShadow = true))
 
   // a row of instanced boxes, each its own colour and its own share of a morph target (taller)
@@ -94,7 +94,7 @@ async function build(): Promise<SceneInstance> {
   arm.position.set(0, 0.2, 0)
 
   // a mesh whose shadow draws with its own materials: holes in it, from a picture's alpha
-  const holes = picture(['--part-dark', '--part-signal'], 4)
+  const holes = picture(['--parts-dark', '--parts-signal'], 4)
   for (let i = 3; i < holes.image.data!.length; i += 8) holes.image.data![i] = 0
   const screen = new THREE.Mesh(
     new THREE.PlaneGeometry(0.3, 0.3),
@@ -105,14 +105,14 @@ async function build(): Promise<SceneInstance> {
   screen.position.set(-0.35, 0.25, 0.1)
 
   // a sprite, points and a line loop, each with a picture or a colour
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: picture(['--part-signal', '--part-steel'], 2) }))
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: picture(['--parts-signal', '--parts-steel'], 2) }))
   sprite.scale.setScalar(0.08)
   sprite.position.set(0.35, 0.3, 0.1)
   const dots = new THREE.BufferGeometry().setAttribute(
     'position',
     new THREE.Float32BufferAttribute([0.3, 0.02, 0.25, 0.35, 0.02, 0.25, 0.4, 0.02, 0.25], 3),
   )
-  const points = new THREE.Points(dots, new THREE.PointsMaterial({ size: 0.03, map: picture(['--part-steel'], 1) }))
+  const points = new THREE.Points(dots, new THREE.PointsMaterial({ size: 0.03, map: picture(['--parts-steel'], 1) }))
   const sides = Number(ringSides.trim())
   const ring = new THREE.LineLoop(
     new THREE.BufferGeometry().setFromPoints(
@@ -134,8 +134,8 @@ async function build(): Promise<SceneInstance> {
     new THREE.PlaneGeometry(0.24, 0.12),
     new THREE.ShaderMaterial({
       uniforms: {
-        maps: { value: [picture(['--part-dark', '--part-steel'], 2), picture(['--part-signal'], 1)] },
-        layer: { value: { map: picture(['--part-steel', '--part-signal'], 2), weight: 0.5 } },
+        maps: { value: [picture(['--parts-dark', '--parts-steel'], 2), picture(['--parts-signal'], 1)] },
+        layer: { value: { map: picture(['--parts-steel', '--parts-signal'], 2), weight: 0.5 } },
       },
       vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: [
@@ -155,12 +155,12 @@ async function build(): Promise<SceneInstance> {
 
   // a spot light that throws a picture (three only throws one with its shadow), and a point
   // light whose shadow the screen's distance material draws
-  const spot = new THREE.SpotLight(sceneColor('--light-key'), 2, 2, Math.PI / 6, 0.3)
+  const spot = new THREE.SpotLight(sceneColor('--parts-light'), 2, 2, Math.PI / 6, 0.3)
   spot.position.set(0.2, 0.9, 0.4)
   spot.target.position.set(0, 0, 0)
-  spot.map = picture(['--light-key', '--part-dark'], 4)
+  spot.map = picture(['--parts-light', '--parts-dark'], 4)
   spot.castShadow = true
-  const bulb = new THREE.PointLight(sceneColor('--light-key'), 0.4, 1.5)
+  const bulb = new THREE.PointLight(sceneColor('--parts-light'), 0.4, 1.5)
   bulb.position.set(-0.5, 0.5, 0.4)
   bulb.castShadow = true
 
