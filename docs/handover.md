@@ -1344,7 +1344,8 @@ the first with `template/`, the files a new course starts from, pinned to it. Wi
 19's README and references (docs/slides.md and docs/api-reference.md, each held to the code by a
 test). `lysark/api` doesn't change, and src/ only in comments and in the compiler's and robotics'
 lists of keys, exported for those tests; what a lecture's page does is as before. The extension
-stays 0.4.4. AIS2105 can move to it without a change of its own.
+stays 0.4.4. AIS2105 can move to it without a change of its own. Engine CI passed on the release
+commit 2eb4cfe (run 51924506261), the demo's two PDF exports the same file there.
 
 **v2 is under way.** Step 0 of [lysark-v2.md](lysark-v2.md) is done, and the author
 confirmed the section 8 decisions. **Step 1 (the split) is done (2026-10-14):**
